@@ -1,49 +1,61 @@
 # Memoria
 
-**One dashboard for every gacha you play: what are you about to waste, and when?**
+**A local-first app and sync engine that keeps one dataset consistent across a Windows PC, an Android phone and the browser: offline by default, no account, and no server that ever holds plaintext.**
 
-Memoria tracks energy, dailies, weeklies, events and banners across ten preset games (Genshin Impact, Honkai: Star Rail, Zenless Zone Zero, Wuthering Waves, Neverness to Everness, Love and Deepspace, Umamusume: Pretty Derby, Goddess of Victory: NIKKE, Arknights: Endfield and CookieRun: Crumble) plus custom games, each on its own server clock. It runs on Windows, Android and the web, works offline by default, and never touches game memory or hooks game processes. Opt-in on-device **Connections** add HoYoLAB and SKPORT live numbers, one-tap check-in and code claiming, read-only pull history import (local PC cache or UIGF v4 / WuWa JSON), and multi-field confirm-before-save screenshot reading.
+Memoria is a personal planner for recurring resets, capped resources and deadlines, each running in its own time zone. The engineering is in the parts users never see: deterministic merging of offline edits, encrypted device-to-device sync, and schedule calculations across IANA time zones. About 50 people have tried it on Windows and Android; the interface was reworked after their early feedback.
 
-**[Download the latest release](https://github.com/JanKonradK/Memoria/releases/latest)** · [Guide](docs/guide.md) · [Report a problem](https://github.com/JanKonradK/Memoria/issues)
+**[Download the latest release](https://github.com/JanKonradK/Memoria/releases/latest)** · [Developer guide](docs/development.md) · [Security model](docs/publisher-trust.md)
 
-![Today: every game ranked by what caps first, a coin flip and a daily ticked off](docs/screenshots/clip-today.png)
+## Architecture
 
-## What it does
+```
+ app/  React + Vite UI         desktop/tauri  Rust host (WebView2)      android/  Capacitor
+            \                          |  loopback API, per-run token           /
+             '------------ shared/  TypeScript domain core -------------------'
+                  types · Zod validation · schema migrations · HLC merge · time zones
+ Storage  IndexedDB (browser/WebView) · local state file (Windows) · JSON backups
+ Sync     Wi-Fi :17820  X25519 → HKDF-SHA256 → XChaCha20-Poly1305
+          · Tailscale (100.64.0.0/10) · optional Cloudflare Durable Object relay (relay/)
+```
 
-- **Today** ranks your games by what is lost first and lists everything that caps, ends or resets in the next two days.
-- **Timeline** holds every event, banner, reset and livestream, from a calendar that updates between releases.
-- **Quests** follows each game's story: main-story acts, world-quest series and character stories, ticked off part by part, with the characters in each.
-- **Pulls & Codes** tracks savings, pity (UIGF v4 / WuWa JSON import and Windows read-only cache scans) and free F2P pulls per version, plus a dedicated **Codes** tab on each game with one-tap HoYoLAB claiming when linked.
-- **Connections (optional)** reads HoYoLAB Real-Time Notes (Genshin, HSR, ZZZ) and SKPORT (Endfield) via an isolated window, the bundled **Memoria Browser Connect** extension or pasted cookies (sealed with Windows DPAPI / Android Keystore, never in backups or sync), and captures bars, tasks, endgame cycles and savings from screenshots (`Ctrl+Shift+M` / `Shift+S` / Android Share) with confirmation before saving.
-- **Appearance** offers eight looks, six colour palettes, an infinity-to-M mark with selectable colours, shadings and tiles, and six app backdrops.
-- **Reminders** arrive before resets, caps and event ends, as anything from a silent note to a ringing alarm with snooze.
-- **Sync** keeps a PC and a phone in step over Wi-Fi (or away from home over Tailscale or a self-hosted encrypted Cloudflare relay), end-to-end encrypted, with no server holding plaintext.
-- **Keyboard** shortcuts include `A/S/D/F` energy stepping, `Enter` to move down Today steps, `Shift+S` / `Ctrl+Shift+M` screenshot capture, `Alt+1..5` navigation and `?` for the full reference.
+## Design decisions
 
-### Timeline and Pulls
+- **One merge implementation.** The Rust host runs the same bundled TypeScript core in QuickJS (`desktop/tauri/src/core.rs`), so there is no second copy of the merge rules to drift.
+- **Hybrid logical clocks per row** (`shared/src/hlc.ts`). `(wall, counter, device)` gives a total order with deterministic tie-breaks, so concurrent offline edits on two devices converge the same way everywhere, even with a skewed clock.
+- **Deletes are tombstones**, kept for 365 days and slimmed to the required fields after 90 (`shared/src/merge.ts`), so a device that comes back late cannot resurrect deleted rows.
+- **One serialized state writer** is shared by the loopback and Wi-Fi listeners.
+- **Safe first sync.** The phone reads before it writes. If each side holds data the other has never seen, the user decides before anything is merged.
+- **Versioned schema.** Every payload is validated with Zod and upgraded through explicit migrations (`shared/src/migrations.ts`).
+- **Time zones.** Every schedule carries its own IANA zone (Luxon), and resets are computed in that zone.
 
-![The Timeline of events and banners, then free pulls per version across games](docs/screenshots/clip-timeline-pulls.png)
+## Security
 
-### Quests
+- QR pairing uses a temporary code. Validation rejects unrelated codes and non-local addresses, and the app never scans the network.
+- App-level authenticated encryption (X25519 key agreement, HKDF-SHA256, XChaCha20-Poly1305; `shared/src/lan-crypto.ts`, `desktop/tauri/src/lan.rs`) replaces self-signed certificate pinning. Request and reply keys are derived separately and bound to both device identities.
+- Local API: a new token is minted each run and sent in a header, never stored on disk.
+- Updates: Ed25519-signed manifests are verified before install. Android also checks the APK signature.
+- Stored credentials are sealed with Windows DPAPI or the Android Keystore, and excluded from backups and sync.
 
-![Following a main-story act part by part, done or partly done](docs/screenshots/clip-quests.png)
+## Quality
 
-### On a phone, and reminders
-
-<p align="center">
-  <img src="docs/screenshots/clip-phone.png" width="300" alt="Memoria on a phone: Today, Timeline, Pulls and Quests" />
-  <img src="docs/screenshots/phone-today.png" width="300" alt="Today on a phone" />
-</p>
-
-![Reminder styles, from silent to a ringing alarm](docs/screenshots/reminders.png)
+- 186 test and spec files: Vitest unit tests for the shared core, the app and the desktop bundle; Playwright end-to-end tests for responsive layouts, keyboard control and accessibility (axe-core); Rust tests via `cargo test`.
+- `npm run check` runs lint, formatting, type checks, all unit and Rust tests, builds and PWA checks in one command.
 
 ## Install
 
-- **Windows:** download `Memoria-setup-x64.exe` and run it. No administrator prompt; it updates itself. If Windows SmartScreen warns, choose **More info → Run anyway** (the installer is not code-signed yet).
-- **Android:** download `Memoria-android.apk` on the phone and open it (Android 7+). Updates install over the existing app, or through [Obtainium](https://obtainium.imranr.dev).
+- **Windows:** `Memoria-setup-x64.exe` from the [latest release](https://github.com/JanKonradK/Memoria/releases/latest). No administrator prompt, and it updates itself. If SmartScreen warns, choose **More info → Run anyway** (the installer is not code-signed yet).
+- **Android 7+:** `Memoria-android.apk` from the latest release. Updates install over the existing app.
 
-Then add your games, type in your energy, and tick dailies as you finish them. The [guide](docs/guide.md) covers syncing a phone, reminders, backups and the rest.
+The [user guide](docs/guide.md) covers syncing a phone, reminders and backups.
 
 ## Development
 
-React, TypeScript and Vite, with a Rust (Tauri) Windows host and a Capacitor Android app; domain logic lives in `shared/`. See the [developer guide](docs/development.md) and the [roadmap](docs/roadmap.md).
+```sh
+npm install && npm run dev       # web app
+npm run check                    # lint, types, unit + Rust tests, builds
+npm run test:e2e                 # Playwright
+npm run desktop                  # Rust/Tauri Windows host
+npm run build:android            # signed APK (JDK 21, Android SDK)
+```
+
+Built with AI coding assistants (Claude Code, Codex); architecture, testing and release decisions are mine.
