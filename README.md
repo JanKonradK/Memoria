@@ -1,8 +1,8 @@
 # Memoria
 
-**A local-first app and sync engine that keeps one dataset consistent across a Windows PC, an Android phone and the browser: offline by default, no account, and no server that ever holds plaintext.**
+**A local-first app and sync engine that keeps one dataset consistent across a Windows PC, an Android phone and the browser: offline by default, no account, and an optional relay that only ever sees ciphertext.**
 
-Memoria is a personal planner for recurring resets, capped resources and deadlines, each running in its own time zone. The engineering is in the parts users never see: deterministic merging of offline edits, encrypted device-to-device sync, and schedule calculations across IANA time zones. About 50 people have tried it on Windows and Android; the interface was reworked after their early feedback.
+Memoria is a personal planner for recurring schedules, limits and deadlines, each running in its own time zone. The engineering is in the parts users never see: deterministic merging of offline edits, encrypted device-to-device sync, and schedule calculations across IANA time zones. About 50 people have tried it on Windows and Android; the interface was reworked after their early feedback.
 
 **[Download the latest release](https://github.com/JanKonradK/Memoria/releases/latest)** · [Developer guide](docs/development.md) · [Security model](docs/publisher-trust.md)
 
