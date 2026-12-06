@@ -7,6 +7,7 @@ import {
   useRef,
   useState,
   type CSSProperties,
+  type HTMLAttributes,
   type RefObject,
   type ReactElement,
   type ReactNode,
@@ -25,8 +26,12 @@ import { useGround } from '../theme';
  * clearance align at any viewport. `className` is for vertical spacing only —
  * width and horizontal padding overrides won't win against the defaults reliably.
  */
-export function Page({ children, className = '' }: { children: ReactNode; className?: string }) {
-  return <div className={`app-page w-full px-3 pb-8 pt-3 sm:px-4 ${className}`}>{children}</div>;
+export function Page({ children, className = '', ...props }: HTMLAttributes<HTMLDivElement>) {
+  return (
+    <div {...props} className={`app-page w-full px-3 pb-8 pt-3 sm:px-4 ${className}`}>
+      {children}
+    </div>
+  );
 }
 
 /** Compact game identity, tinted against the current theme. */

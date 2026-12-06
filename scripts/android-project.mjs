@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process';
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { withAndroidPolicy } from './android-csp.mjs';
 
@@ -29,6 +29,12 @@ export function syncWebAssets() {
     [join(root, 'node_modules', '@capacitor', 'cli', 'bin', 'capacitor'), 'sync', 'android'],
     join(root, 'app'),
   );
+
+  // Clear cached Gradle asset intermediates so Vite case changes (e.g. Notes-*.css -> notes-*.css)
+  // never collide in :app:mergeDirectDebugAssets on case-insensitive Windows volumes.
+  for (const dir of ['assets', 'merged_assets']) {
+    rmSync(join(androidDir, 'app', 'build', 'intermediates', dir), { recursive: true, force: true });
+  }
 
   // The WebView has no response headers, so the content policy rides in the page.
   const page = join(androidDir, 'app', 'src', 'main', 'assets', 'public', 'index.html');

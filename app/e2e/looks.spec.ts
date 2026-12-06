@@ -45,7 +45,7 @@ test('Minimal hides explanations and dock names from the screen, never from assi
   // Clipped to a pixel: off the screen, still in the accessibility tree.
   expect(await hint.evaluate((node) => node.getBoundingClientRect().width <= 1)).toBe(true);
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const place of ['Calendar', 'Games', 'Today', 'Notes', 'Settings']) {
+  for (const place of ['Calendar', 'Games', 'Today', 'Backlog', 'Settings']) {
     await expect(nav.getByRole('button', { name: place, exact: true })).toBeAttached();
   }
   await page.reload();

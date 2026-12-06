@@ -1,8 +1,8 @@
 import { useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import type { GameEditorSection } from '../../ui-store';
+import { useUI, type GameEditorSection } from '../../ui-store';
 import type { Cadence, Game } from '@memoria/shared';
 import { missingPresetTasks, presetForGame, resolveGameLayout } from '@memoria/shared';
-import { FONT_OPTIONS, titleFontOption, titleStyle } from '../../fonts';
+import { FONT_OPTIONS, titleFontOption, titleStyle, useTitleFont } from '../../fonts';
 import { gameTitleInk, trioOf, type GameColors } from '../../game-color';
 import { useApp } from '../../store';
 import { useGround } from '../../theme';
@@ -36,22 +36,25 @@ import {
 const WEEKDAYS = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
 const SETTINGS_DRAFT_FIELDS = ['name', 'short', 'notes'] as const;
 
-type EditorTabId = 'resources' | 'tasks' | 'events' | 'reminders' | 'game';
+type EditorTabId = 'game' | 'resources' | 'tasks' | 'reminders';
 const EDITOR_TABS: readonly EditorTab<EditorTabId>[] = [
-  { id: 'resources', label: 'Energy' },
-  { id: 'tasks', label: 'Tasks' },
-  { id: 'events', label: 'Events' },
-  { id: 'reminders', label: 'Reminders' },
   { id: 'game', label: 'Game' },
+  { id: 'resources', label: 'Resets & resources' },
+  { id: 'tasks', label: 'Tasks' },
+  { id: 'reminders', label: 'Reminders' },
 ];
-/** Quick spends adjust energy and resets belong to the game, so each lives in that tab. */
+/**
+ * Quick spends adjust energy and the server sets the resets, so both share the
+ * resources tab. Events are added in the Backlog now; the Game tab keeps a way
+ * to manage the game's own.
+ */
 const TAB_OF: Record<GameEditorSection, EditorTabId> = {
   resources: 'resources',
   spend: 'resources',
+  resets: 'resources',
   tasks: 'tasks',
-  events: 'events',
+  events: 'game',
   reminders: 'reminders',
-  resets: 'game',
   game: 'game',
 };
 const FIELD_LABEL = 'mb-1 block text-meta font-medium text-muted';
@@ -85,6 +88,7 @@ function GamePreview({ game, name, short }: { game: Game; name: string; short: s
   // A name is never blank on a card, so it is never blank here either.
   const displayName = name.trim() || game.name.trim() || 'Untitled game';
   const displayShort = short.trim() || game.short.trim() || '?';
+  useTitleFont(game.titleFont);
 
   return (
     <div className="flex items-center gap-3 border-b border-line-hairline pb-4">
@@ -250,10 +254,6 @@ export function GameEditor({
       />
 
       <EditorTabPanel idBase={tabsId} tab={tab}>
-        {tab === 'events' && (
-          <GameEvents key={game.id} game={game} now={Date.now()} onBeforeOpen={() => !dirty || confirmDiscard()} />
-        )}
-
         {tab === 'game' && (
           <div className="space-y-6">
             <GamePreview game={game} name={draft.name} short={draft.short} />
@@ -277,53 +277,6 @@ export function GameEditor({
                   </Field>
                 </div>
                 {accountControls && <div className="sm:col-span-2">{accountControls}</div>}
-              </div>
-            </section>
-
-            <section ref={resetsRef}>
-              <SectionTitle>Server and resets</SectionTitle>
-              <p className="mb-3 text-meta text-muted">
-                Next daily reset{' '}
-                <span className="numeral text-fg">{localResetLabel(game, state.settings.localTz, Date.now())}</span>
-              </p>
-              {serverControl && <div className="mb-3">{serverControl}</div>}
-              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-                <Field label="Daily reset hour">
-                  <NumInput
-                    value={String(game.dailyResetHour)}
-                    min={0}
-                    max={23}
-                    onChange={(event) =>
-                      updateGame(game.id, {
-                        dailyResetHour: Math.min(23, Math.max(0, intOr(event.target.value, 4))),
-                      })
-                    }
-                  />
-                </Field>
-                <Field label="Weekly reset day">
-                  <Select
-                    value={String(game.weeklyResetDay)}
-                    onChange={(event) => updateGame(game.id, { weeklyResetDay: intOr(event.target.value, 1) })}
-                  >
-                    {WEEKDAYS.map((day, index) => (
-                      <option key={day} value={String(index + 1)}>
-                        {day}
-                      </option>
-                    ))}
-                  </Select>
-                </Field>
-                <Field label="Monthly reset day">
-                  <NumInput
-                    value={String(game.monthlyResetDay)}
-                    min={1}
-                    max={28}
-                    onChange={(event) =>
-                      updateGame(game.id, {
-                        monthlyResetDay: Math.min(28, Math.max(1, intOr(event.target.value, 1))),
-                      })
-                    }
-                  />
-                </Field>
               </div>
             </section>
 
@@ -423,6 +376,24 @@ export function GameEditor({
               />
             </section>
 
+            <section>
+              <SectionTitle>Events</SectionTitle>
+              <p className="mb-3 text-meta text-muted">
+                Add events with + in the Backlog, beside the game's other quests and events.
+              </p>
+              <Btn
+                className="mb-3"
+                onClick={async () => {
+                  if (dirty && !(await confirmDiscard())) return;
+                  useUI.getState().closeSheet();
+                  useUI.getState().openBacklog({ gameId: game.id, preset: 'all' });
+                }}
+              >
+                Manage events in Backlog
+              </Btn>
+              <GameEvents key={game.id} game={game} now={Date.now()} onBeforeOpen={() => !dirty || confirmDiscard()} />
+            </section>
+
             <LaunchSettings game={game} />
 
             <section>
@@ -442,6 +413,53 @@ export function GameEditor({
 
         {tab === 'resources' && (
           <div className="space-y-6">
+            <section ref={resetsRef}>
+              <SectionTitle>Server and resets</SectionTitle>
+              <p className="mb-3 text-meta text-muted">
+                Next daily reset{' '}
+                <span className="numeral text-fg">{localResetLabel(game, state.settings.localTz, Date.now())}</span>
+              </p>
+              {serverControl && <div className="mb-3">{serverControl}</div>}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                <Field label="Daily reset hour">
+                  <NumInput
+                    value={String(game.dailyResetHour)}
+                    min={0}
+                    max={23}
+                    onChange={(event) =>
+                      updateGame(game.id, {
+                        dailyResetHour: Math.min(23, Math.max(0, intOr(event.target.value, 4))),
+                      })
+                    }
+                  />
+                </Field>
+                <Field label="Weekly reset day">
+                  <Select
+                    value={String(game.weeklyResetDay)}
+                    onChange={(event) => updateGame(game.id, { weeklyResetDay: intOr(event.target.value, 1) })}
+                  >
+                    {WEEKDAYS.map((day, index) => (
+                      <option key={day} value={String(index + 1)}>
+                        {day}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+                <Field label="Monthly reset day">
+                  <NumInput
+                    value={String(game.monthlyResetDay)}
+                    min={1}
+                    max={28}
+                    onChange={(event) =>
+                      updateGame(game.id, {
+                        monthlyResetDay: Math.min(28, Math.max(1, intOr(event.target.value, 1))),
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+            </section>
+
             <section>
               <SectionTitle>Resources</SectionTitle>
               <ResourceEditor game={game} resources={resources} />

@@ -1267,6 +1267,19 @@ input[type='number'] {
     background: var(--color-surface-1);
     backdrop-filter: none;
   }
+  .sheet-scrim {
+    backdrop-filter: none;
+  }
+}
+/* Blur lives only on fixed chrome (bars, the dock, sheets, notices), never on
+   what scrolls. The Android WebView recomputes it every scroll frame even
+   under a mouse or stylus, so there it is off everywhere; tints stay. */
+:root[data-native='android'] :is(.glass, .sheet-scrim, .page-bar, .app-rail, .rail-shelf, .app-toasts *) {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+:root[data-native='android'] .glass {
+  background: var(--color-surface-1);
 }
 
 @media (max-width: 767px) {

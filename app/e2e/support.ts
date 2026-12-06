@@ -52,9 +52,7 @@ export async function editFromQuickView(page: Page): Promise<void> {
 }
 
 /**
- * The Calendar's Timeline (its lanes), every lane unfolded so its bars can be
- * found. A phone opens the Calendar on its Agenda, and a stacked lane folds
- * unless something in it ends within two days, so both are undone here.
+ * The Calendar's Timeline (its lanes), every lane unfolded so its bars can be found.
  */
 export async function showTimeline(page: Page): Promise<void> {
   const timeline = page
@@ -180,6 +178,69 @@ export async function mergePresetCalendar(page: Page, now: number, keys: readonl
   await page.getByRole('button', { name: 'Merge backup', exact: true }).click();
   await expect(page.getByText('Backup merged.')).toBeVisible();
   return state;
+}
+
+/** Reads the saved AppState from IndexedDB, assembling sliced storage keys when present. */
+export async function readStoredState(page: Page): Promise<AppState | undefined> {
+  return page.evaluate(
+    () =>
+      new Promise<AppState | undefined>((resolve) => {
+        const open = indexedDB.open('keyval-store');
+        open.onerror = () => resolve(undefined);
+        open.onsuccess = () => {
+          const db = open.result;
+          if (!db.objectStoreNames.contains('keyval')) {
+            db.close();
+            resolve(undefined);
+            return;
+          }
+          try {
+            const store = db.transaction('keyval', 'readonly').objectStore('keyval');
+            const keysReq = store.getAllKeys();
+            const valsReq = store.getAll();
+            let keys: IDBValidKey[] | undefined;
+            let vals: unknown[] | undefined;
+            const finish = () => {
+              if (!keys || !vals) return;
+              const byKey = new Map<string, unknown>();
+              keys.forEach((key, index) => byKey.set(String(key), vals![index]));
+              const meta = byKey.get('memoria-s:meta') as { schemaVersion?: number } | undefined;
+              if (meta && typeof meta.schemaVersion === 'number') {
+                const assembled: Record<string, unknown> = { schemaVersion: meta.schemaVersion };
+                for (const [key, value] of byKey) {
+                  if (key.startsWith('memoria-s:') && key !== 'memoria-s:meta') {
+                    assembled[key.slice('memoria-s:'.length)] = value;
+                  }
+                }
+                resolve(assembled as unknown as AppState);
+              } else {
+                resolve(byKey.get('memoria-state') as AppState | undefined);
+              }
+              db.close();
+            };
+            keysReq.onsuccess = () => {
+              keys = keysReq.result;
+              finish();
+            };
+            valsReq.onsuccess = () => {
+              vals = valsReq.result;
+              finish();
+            };
+            keysReq.onerror = () => {
+              db.close();
+              resolve(undefined);
+            };
+            valsReq.onerror = () => {
+              db.close();
+              resolve(undefined);
+            };
+          } catch {
+            db.close();
+            resolve(undefined);
+          }
+        };
+      }),
+  );
 }
 
 /** Axe findings on the Calendar: serious and critical ones, or every one with `all`. */

@@ -1,7 +1,7 @@
 import { emptyState, PRESETS } from '@memoria/shared';
 import { describe, expect, it } from 'vitest';
 import { makeGame } from '../../shared/test/helpers';
-import { migrateLegacyIdentity } from '../src/store';
+import { migrateLegacyIdentity } from '../src/legacy-import';
 
 const zzz = PRESETS.find((preset) => preset.key === 'zzz')!;
 

@@ -23,6 +23,13 @@ const idb = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock('idb-keyval', () => ({
   get: vi.fn(async (key: string) => idb.get(key)),
+  getMany: vi.fn(async (keys: string[]) => keys.map((key) => idb.get(key))),
+  setMany: vi.fn(async (entries: [string, unknown][]) => {
+    for (const [key, value] of entries) idb.set(key, value);
+  }),
+  delMany: vi.fn(async (keys: string[]) => {
+    for (const key of keys) idb.delete(key);
+  }),
   set: vi.fn(async (key: string, value: unknown) => {
     idb.set(key, value);
   }),

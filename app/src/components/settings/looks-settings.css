@@ -1,48 +1,22 @@
-/* Settings → Appearance: a card per look, each a working miniature of Today
-   and the dock drawn under that look (the look's own rules reach inside, see
-   looks/looks.css). */
+/* Settings -> Appearance: miniature previews, mark stage, icon pickers and Pro notices.
+   Shared card grid states, selection rings, hover, lock and reduced-motion rules
+   live in .ws-swatch-* (workspace.css). */
+
 .look-grid {
-  display: grid;
   grid-template-columns: repeat(auto-fill, minmax(168px, 1fr));
   gap: 12px;
-  width: 100%;
 }
 .look-option {
-  display: grid;
   gap: 2px;
   padding: 6px 6px 10px;
   border-radius: 22px;
-  text-align: left;
-  color: var(--color-fg);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  transition:
-    box-shadow var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
 }
-@media (hover: hover) {
-  .look-option:hover {
-    background: var(--color-fill-1);
-  }
-}
-.look-option:active {
-  transform: scale(0.985);
-}
-.look-option[data-state='on'] {
-  background: var(--color-fill-2);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-.look-option-name {
+.look-option .ws-swatch-name {
   margin-top: 6px;
   padding-inline: 6px;
-  font-size: var(--text-meta);
-  font-weight: 650;
 }
-.look-option-blurb {
+.look-option .ws-swatch-blurb {
   padding-inline: 6px;
-  font-size: var(--text-caption);
-  line-height: 1.3;
-  color: var(--color-muted);
 }
 
 /* The miniature: its own ground, a title, a rule, two steps, then the dock. */
@@ -166,43 +140,7 @@
   color: var(--dock-pill-fg);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .look-option {
-    transition: none;
-  }
-  .look-option:active {
-    transform: none;
-  }
-}
-
-/* Icons and game icons: a card per set or style, showing itself. */
-.icon-set-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  width: 100%;
-}
-.icon-set-option {
-  display: grid;
-  gap: 2px;
-  padding: 8px 8px 10px;
-  border-radius: 18px;
-  text-align: left;
-  color: var(--color-fg);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  transition:
-    box-shadow var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) {
-  .icon-set-option:hover {
-    background: var(--color-fill-1);
-  }
-}
-.icon-set-option[data-state='on'] {
-  background: var(--color-fill-2);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
+/* Icons and per-game style pickers. */
 .icon-set-preview {
   display: flex;
   justify-content: space-between;
@@ -233,19 +171,6 @@
   border-radius: 12px;
   background: var(--color-surface-0);
 }
-.icon-set-name {
-  margin-top: 6px;
-  padding-inline: 4px;
-  font-size: var(--text-meta);
-  font-weight: 650;
-}
-.icon-set-blurb {
-  padding-inline: 4px;
-  font-size: var(--text-caption);
-  line-height: 1.3;
-  color: var(--color-muted);
-}
-
 .game-icon-list {
   display: grid;
   gap: 6px;
@@ -313,9 +238,7 @@
   box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
-/* ── The mark and the backdrop (MarkPicker.tsx) ────────────────────────────
-   Every shadow, ring and glow lives here, never inline: the mark's own light
-   is drawn inside its SVG. */
+/* ── The mark and the backdrop (MarkPicker.tsx) ─────────────────────────── */
 .brand-stage-card {
   display: flex;
   flex-wrap: wrap;
@@ -327,7 +250,6 @@
   background: var(--color-fill-1);
   box-shadow: inset 0 0 0 1px var(--color-line);
 }
-/* A swatch of a backdrop: the same rules as the page's, scaled down. */
 .backdrop-preview {
   --backdrop-scale: 0.32;
   background: var(--backdrop, none), var(--backdrop-ground, var(--color-surface-0));
@@ -366,55 +288,20 @@
   gap: 6px;
   margin-top: 6px;
 }
-
 .brand-picker {
   display: grid;
   width: 100%;
 }
-.brand-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-  gap: 10px;
-  width: 100%;
-}
-.brand-grid-compact {
-  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
-  gap: 8px;
-}
-.brand-option {
-  display: grid;
-  align-content: start;
-  gap: 4px;
-  padding: 8px 8px 10px;
-  border-radius: 18px;
-  text-align: left;
-  color: var(--color-fg);
-  box-shadow: inset 0 0 0 1px var(--color-line);
-  transition:
-    box-shadow var(--dur-fast) var(--ease-out),
-    background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) {
-  .brand-option:hover {
-    background: var(--color-fill-1);
-  }
-}
-.brand-option:active {
-  transform: scale(0.985);
-}
-.brand-option[data-state='on'] {
-  background: var(--color-fill-2);
-  box-shadow: inset 0 0 0 2px var(--color-accent);
-}
-/* Colours: a swatch beside its name, so nine fit a phone. */
-.brand-grid-compact .brand-option {
+.brand-option-compact {
   grid-template-columns: 30px minmax(0, 1fr);
   align-items: center;
   gap: 10px;
   min-height: 48px;
   padding: 8px 10px;
   border-radius: 16px;
+}
+.brand-option-compact .ws-swatch-name {
+  padding-inline: 0;
 }
 .mark-colour-swatch {
   display: block;
@@ -444,31 +331,8 @@
   border-radius: 12px;
   box-shadow: inset 0 0 0 1px var(--color-line-hairline);
 }
-.brand-option-name,
-.look-option-name,
-.palette-option-name {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
-}
-.brand-option-name {
-  padding-inline: 4px;
-  font-size: var(--text-meta);
-  font-weight: 650;
-  line-height: 1.25;
-}
-.brand-grid-compact .brand-option-name {
-  padding-inline: 0;
-}
-.brand-option-blurb {
-  padding-inline: 4px;
-  font-size: var(--text-caption);
-  line-height: 1.3;
-  color: var(--color-muted);
-}
 
-/* Pro: a quiet gold tag, and while the store preview is on, a dimmed face. */
+/* Pro pills and feature list. */
 .pro-pill {
   display: inline-flex;
   align-items: center;
@@ -483,14 +347,6 @@
   background: color-mix(in oklab, var(--color-gold) 10%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 42%, transparent);
 }
-:is(.brand-option, .look-option, .palette-option)[data-locked='true'] {
-  cursor: not-allowed;
-}
-/* Dimmed, never greyed: the preview still shows what Pro would give. */
-:is(.brand-option, .look-option, .palette-option)[data-locked='true'] > :first-child {
-  opacity: 0.6;
-}
-/* A live region from the first render, so its words are announced; empty, it takes no room. */
 .pro-notice {
   margin: 0;
   color: var(--color-fg-soft);
@@ -502,7 +358,6 @@
   background: color-mix(in oklab, var(--color-gold) 9%, transparent);
   box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-gold) 30%, transparent);
 }
-
 .pro-features {
   width: 100%;
 }
@@ -535,13 +390,4 @@
   grid-column: 2;
   grid-row: 1;
   color: var(--color-muted);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .brand-option {
-    transition: none;
-  }
-  .brand-option:active {
-    transform: none;
-  }
 }

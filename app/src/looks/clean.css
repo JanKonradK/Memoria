@@ -21,98 +21,46 @@
     --place-current-fill: var(--color-fg);
     --place-current-edge: transparent;
     --place-current-fg: var(--color-fg-invert);
-  }
-  .page-bar,
-  .settings-row,
-  .settings-group,
-  .view-switch {
-    border-color: transparent;
-  }
-  :is(.page-title h1, .look-preview-h1) {
-    font-size: 1.75rem;
-  }
-  :is(.today-steps-rule h2, .look-rule-label, .tab-label, .look-preview-h2) {
-    font-size: var(--text-meta);
-    font-weight: 700;
-    color: var(--color-muted);
-  }
-  .today-steps-rule::after,
-  .look-rule-line,
-  .tab-label::after {
-    display: none;
-  }
-  :is(.today-step, .look-row) {
-    margin-bottom: 6px;
-    border-radius: 22px;
-    background: var(--color-surface-1);
-  }
-  @media (hover: hover) {
-    :is(.today-step, .look-row):hover {
-      background: var(--color-surface-2);
-    }
+    --look-h1-size: 1.75rem;
+    --look-bar-border: transparent;
+    --look-rule-weight: 700;
+    --look-rule-line-display: none;
+    --look-row-mb: 6px;
+    --look-row-bg: var(--color-surface-1);
+    --look-row-hover-bg: var(--color-surface-2);
+    --look-row-radius: 22px;
+    --look-when-tracking: -0.02em;
+    --look-when-urgent-pad: 2px 9px;
+    --look-when-urgent-radius: 999px;
+    --look-when-urgent-bg: var(--color-rose);
+    --look-when-urgent-color: var(--color-fg-invert);
+    --look-meter-h: 6px;
+    --look-meter-fill-image: linear-gradient(
+      90deg,
+      color-mix(in oklch, var(--meter-ink) 55%, var(--color-fg)),
+      var(--meter-ink)
+    );
+    --look-rail-meter-h: 4px;
+    /* The coin is the game's colour, its name in the ink that reads on it. */
+    --look-logo-ring-opacity: 0;
+    --look-logo-coin-inset: 0;
+    --look-logo-face-bg: var(--logo-a, var(--color-surface-2));
+    --look-logo-face-fg: var(--logo-on-a, var(--color-fg-invert));
+    --look-logo-face-shadow: none;
+    --look-switch-bg: var(--color-surface-1);
+    --look-switch-border: transparent;
+    --look-switch-radius: 999px;
+    --look-switch-btn-radius: 999px;
+    --look-switch-btn-weight: 700;
+    --look-switch-active-bg: var(--color-fg);
+    --look-switch-active-fg: var(--color-fg-invert);
+    --look-group-bg: var(--color-surface-1);
+    --look-group-border: transparent;
+    --look-group-radius: 22px;
+    --look-group-pad: 4px 12px;
+    --look-settings-row-border: transparent;
   }
   .today-step-what {
     font-weight: 700;
-  }
-  .today-step-when b {
-    font-weight: 700;
-    letter-spacing: -0.02em;
-  }
-  .today-step-when:is([data-tone='rose'], [data-tone='danger']) b {
-    justify-self: end;
-    padding: 2px 9px;
-    border-radius: 999px;
-    background: var(--color-rose);
-    color: var(--color-fg-invert);
-  }
-  .meter {
-    min-height: 6px;
-    background: var(--color-fill-3);
-  }
-  .meter > .meter-fill {
-    background-image: linear-gradient(
-      90deg,
-      color-mix(in srgb, var(--meter-ink) 55%, var(--color-fg)),
-      var(--meter-ink)
-    ) !important;
-  }
-  .rail-meter {
-    height: 4px;
-  }
-  /* The coin is the game's colour, its name in the ink that reads on it. */
-  .game-logo-ring {
-    opacity: 0;
-  }
-  .game-logo-coin {
-    inset: 0;
-  }
-  .game-logo-face {
-    background: var(--logo-a, var(--color-surface-2));
-    color: var(--logo-on-a, var(--color-fg-invert));
-    box-shadow: none;
-  }
-  .game-logo-back {
-    background: var(--logo-b, var(--color-surface-2));
-    color: var(--logo-on-b, var(--color-fg-invert));
-  }
-  .view-switch {
-    border-radius: 999px;
-    background: var(--color-surface-1);
-  }
-  .view-switch button {
-    border-radius: 999px;
-    font-weight: 700;
-  }
-  .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
-    background: var(--color-fg);
-    color: var(--color-fg-invert);
-  }
-  .settings-group {
-    padding: 4px 12px;
-    border-radius: 22px;
-    background: var(--color-surface-1);
-  }
-  .settings-row {
-    border-bottom: 0;
   }
 }

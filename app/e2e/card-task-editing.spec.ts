@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { chooseFromEdit, openGame, addFromShell, showTodayGames } from './support';
+import { chooseFromEdit, openGame, addFromShell, readStoredState, showTodayGames } from './support';
 
 /** Game settings, on its Tasks tab. */
 async function openTaskSettings(page: Page, game: string) {
@@ -59,29 +59,11 @@ test('daily task rules can change on the card, including count targets and new t
   for (let count = 0; count < 5; count++) await nests.click();
   await expect(nests).toHaveAccessibleName('Tacet Discord Nests: 5 of 5 done, complete — click to reset');
   await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<number | undefined>((resolve, reject) => {
-            const open = indexedDB.open('keyval-store');
-            open.onerror = () => reject(open.error);
-            open.onsuccess = () => {
-              const db = open.result;
-              const request = db.transaction('keyval').objectStore('keyval').get('memoria-state');
-              request.onerror = () => {
-                db.close();
-                reject(request.error);
-              };
-              request.onsuccess = () => {
-                const state = request.result as import('@memoria/shared').AppState;
-                const task = state.tasks.find((item) => item.name === 'Tacet Discord Nests');
-                resolve(state.completions.find((item) => item.taskId === task?.id)?.countDone);
-                db.close();
-              };
-            };
-          }),
-      ),
-    )
+    .poll(async () => {
+      const state = await readStoredState(page);
+      const task = state?.tasks.find((item) => item.name === 'Tacet Discord Nests');
+      return state?.completions.find((item) => item.taskId === task?.id)?.countDone;
+    })
     .toBe(5);
   await page.reload();
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Today', exact: true }).click();

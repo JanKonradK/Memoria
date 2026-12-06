@@ -114,3 +114,23 @@ export function useDerived(now: number): Derived {
   }
   return cache.derived;
 }
+
+let scopedCache: { state: AppState; now: number; gameId: string; derived: Derived } | undefined;
+
+/**
+ * The derived data of one game alone, for a page scoped to it: every list built
+ * from the roster (the steps, the ranked games, the agenda, the codes) then
+ * holds that game only. Null, or a game that has gone, is every game.
+ */
+export function useScopedDerived(now: number, gameId: string | null): Derived {
+  const derived = useDerived(now);
+  const { state } = derived;
+  if (!gameId || !state.games.some((game) => game.id === gameId && !game.deleted)) return derived;
+  if (!scopedCache || scopedCache.state !== state || scopedCache.now !== now || scopedCache.gameId !== gameId) {
+    const scoped = createDerived({ ...state, games: state.games.filter((game) => game.id === gameId) }, now);
+    // The same one-entry cache as useDerived, for the scoped view.
+    // eslint-disable-next-line react-hooks/globals
+    scopedCache = { state, now, gameId, derived: scoped };
+  }
+  return scopedCache.derived;
+}

@@ -14,6 +14,7 @@ export const RECORD_COLLECTIONS = [
   'questMarks',
   'customQuests',
   'notes',
+  'achievementLedgers',
 ] as const;
 export const UNKNOWN_DEVICE = 'Unknown device';
 export function legacyHlc(at = 0): Hlc {
@@ -41,8 +42,22 @@ export function stateClocks(state: AppState): Hlc[] {
   return [
     recordHlc(state.settings),
     ...Object.values(state.settings.fieldHlc ?? {}),
-    ...RECORD_COLLECTIONS.flatMap((key) => state[key].map(recordHlc)),
+    // Older documents and partial test states may lack a newer collection.
+    ...RECORD_COLLECTIONS.flatMap((key) => (state[key] ?? []).map(recordHlc)),
+    ...(state.achievementLedgers ?? []).flatMap((ledger) => {
+      const newest = newestEntryClock(ledger.e);
+      return newest ? [newest] : [];
+    }),
   ];
+}
+/** The newest clock among a ledger's entries; each entry is `[state, wall, counter, device]`. */
+export function newestEntryClock(entries: Record<string, readonly [number, number, number, string]>): Hlc | null {
+  let newest: Hlc | null = null;
+  for (const [, wall, counter, device] of Object.values(entries ?? {})) {
+    const clock = { wall, counter, device };
+    if (!newest || compareHlc(clock, newest) > 0) newest = clock;
+  }
+  return newest;
 }
 export class SyncProtocolError extends Error {
   constructor() {

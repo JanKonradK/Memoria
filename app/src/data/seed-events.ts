@@ -1,5 +1,5 @@
 import type { AppState, BannerKind, EventType, Game, GameEvent, RemoteEventFeed } from '@memoria/shared';
-import { parseServerDateTime, presetForGame } from '@memoria/shared';
+import { eventStatus, parseServerDateTime, presetForGame } from '@memoria/shared';
 import { SEED_EVENTS, SEED_UPDATED, SEED_WITHDRAWN_KEYS, type SeedEvent } from './seed-feed';
 
 // Keep the public import path stable. Update event facts in seed-feed.ts.
@@ -128,9 +128,26 @@ export function pruneRetiredSeedEvents(state: AppState, before: number): AppStat
   return kept.length === state.events.length ? state : { ...state, events: kept };
 }
 
-export function planSeedImport(state: AppState, now: number, feed?: RemoteEventFeed): PlannedSeed[] {
+/** The feed bundled with the app: its events, review date and withdrawn keys. */
+export interface SeedBundle {
+  events: readonly SeedEvent[];
+  updated: string;
+  withdrawn: readonly string[];
+}
+const BUNDLE: SeedBundle = { events: SEED_EVENTS, updated: SEED_UPDATED, withdrawn: SEED_WITHDRAWN_KEYS };
+
+/**
+ * What a load or a remote feed changes in the saved events. `bundle` is the
+ * app's own feed; tests pass an older one to replay a past release's facts.
+ */
+export function planSeedImport(
+  state: AppState,
+  now: number,
+  feed?: RemoteEventFeed,
+  bundle: SeedBundle = BUNDLE,
+): PlannedSeed[] {
   // Never roll a reviewed remote correction back when an older installed app loads.
-  if (!feed && state.settings.remoteFeedVersion && state.settings.remoteFeedVersion.seedUpdated >= SEED_UPDATED)
+  if (!feed && state.settings.remoteFeedVersion && state.settings.remoteFeedVersion.seedUpdated >= bundle.updated)
     return [];
   const out: PlannedSeed[] = [];
   const live = state.events.filter((e) => !e.deleted);
@@ -160,12 +177,12 @@ export function planSeedImport(state: AppState, now: number, feed?: RemoteEventF
     const current = byKey.get(key);
     if (!current || (current.deleted && !event.deleted)) byKey.set(key, event);
   }
-  const version = feed?.seedUpdated ?? SEED_UPDATED;
+  const version = feed?.seedUpdated ?? bundle.updated;
   const refreshSeeds = state.settings.seedImportedVersion !== version;
   // Ids the current bundle still accounts for; anything stamped and missing from
   // this set has been dropped upstream.
   const seenKeys = new Set<string>();
-  for (const seed of feed?.events ?? SEED_EVENTS) {
+  for (const seed of feed?.events ?? bundle.events) {
     for (const game of gamesByPreset.get(seed.game) ?? []) {
       const start = parseServerDateTime(seed.start, seed.startTimezone ?? seed.timezone ?? game.tz);
       const end = parseServerDateTime(seed.end, seed.endTimezone ?? seed.timezone ?? game.tz);
@@ -239,10 +256,10 @@ export function planSeedImport(state: AppState, now: number, feed?: RemoteEventF
       if (
         feed
           ? !feed.withdrawn.includes(event.sourceKey ?? '')
-          : !refreshSeeds && !SEED_WITHDRAWN_KEYS.includes(event.sourceKey ?? '')
+          : !refreshSeeds && !bundle.withdrawn.includes(event.sourceKey ?? '')
       )
         continue;
-      if (event.deleted || event.done || seenKeys.has(event.id)) continue;
+      if (event.deleted || eventStatus(state, event) === 'done' || seenKeys.has(event.id)) continue;
       if (!isPristine(event)) continue;
       out.push({ kind: 'remove', eventId: event.id, gameId: event.gameId });
     }

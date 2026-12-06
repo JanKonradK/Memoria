@@ -108,7 +108,7 @@ test('game settings protect unfinished tasks and reminders through dismissal and
   await confirm.getByRole('button', { name: 'Keep editing', exact: true }).click();
   await expect(confirm).toHaveCount(0);
   await expect(editor.getByLabel('Reminder message')).toHaveValue('Keep this reminder');
-  await editor.getByRole('tab', { name: 'Events', exact: true }).click();
+  await editor.getByRole('tab', { name: 'Game', exact: true }).click();
   await editor.getByRole('button', { name: 'Add event', exact: true }).click();
   await expect(confirm).toBeVisible();
   await confirm.getByRole('button', { name: 'Keep editing', exact: true }).click();
@@ -163,7 +163,10 @@ test('event and reminder forms save from Enter and explain invalid dates', async
   await expect(page.getByRole('button', { name: 'Edit reminder Keyboard reminder', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Done', exact: true }).click();
   await expect(page.locator('[data-layer=sheet]')).toHaveCount(0);
-  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
-  await page.getByRole('radio', { name: 'Agenda', exact: true }).click();
-  await expect(page.locator('.cal-agenda .cal-row-main').filter({ hasText: 'Keyboard event' }).first()).toBeVisible();
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'By deadline', exact: true })
+    .click();
+  await expect(page.locator('.backlog-day .ws-row-title').filter({ hasText: 'Keyboard event' }).first()).toBeVisible();
 });

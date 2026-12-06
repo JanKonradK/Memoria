@@ -74,8 +74,7 @@
 /* The game list folds away under Games. Down the side the fold is one layout
    step, not one per frame: the list's room opens at once and the rows slide
    and fade in; folding, they fade and lift first, then the room closes
-   behind them. Only opacity and transform move. (The dock's shelf grows
-   instead; it is contained, below.) */
+   behind them. Only opacity and transform move, on the dock too. */
 .rail-shelf {
   display: grid;
   /* minmax(0, …): a bare fr track would keep its content's height as a floor. */
@@ -646,12 +645,13 @@
   .rail-mark {
     display: none;
   }
-  /* The shelf rises out of the dock as one object with it, so here its room
-     grows rather than opening at once. The dock contains its own layout and
-     paint, so the growth never reaches the page. */
+  /* The shelf rises out of the dock as one object with it. Its room opens in
+     one layout step (contained by the dock, so it never reaches the page),
+     then the logos glide up and are uncovered from the places row; folding,
+     they sink and are covered first, then the room closes. */
   .rail-shelf {
     grid-area: shelf;
-    transition: grid-template-rows var(--dur-3) var(--ease-move);
+    transition: grid-template-rows 0s linear var(--dur-base);
   }
   .rail-games {
     flex-direction: row;
@@ -668,16 +668,20 @@
     border-bottom: 1px solid color-mix(in srgb, var(--dock-edge) 70%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 22px), transparent);
     transform: translateY(10px);
+    clip-path: inset(100% 0 0 0);
     transition:
       opacity var(--dur-fast) var(--ease-out),
       transform var(--dur-base) var(--ease-out),
+      clip-path var(--dur-base) var(--ease-out),
       visibility 0s linear var(--dur-base);
   }
   .app-rail[data-shelf] .rail-games {
     transform: none;
+    clip-path: inset(0);
     transition:
       opacity var(--dur-fast) var(--ease-out),
       transform var(--dur-base) var(--ease-out),
+      clip-path var(--dur-base) var(--ease-out),
       visibility 0s;
   }
   .rail-games::-webkit-scrollbar {
@@ -1200,8 +1204,9 @@
 }
 
 /* Last, so it outlasts the dock's own blur above. A blur behind the dock is
-   recomputed on every scroll frame; touch screens get the solid tint. */
-@media (pointer: coarse) {
+   recomputed on every scroll frame; touch screens get the solid tint, and so
+   does anyone who asked for less transparency. */
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
   .app-rail,
   .rail-shelf {
     -webkit-backdrop-filter: none;

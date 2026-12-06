@@ -1,8 +1,6 @@
-import { memo, useCallback, useDeferredValue, useEffect, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useState, type FormEvent } from 'react';
 import {
   availableQuests,
-  CatalogQuestSchema,
-  catalogLine,
   customLine,
   nextPartState,
   presetForGame,
@@ -28,8 +26,8 @@ import { ProgressBar, Tick } from './primitives';
 import '../history.css';
 import '../quests.css';
 import { SwipeRow } from '../swipe-row';
-
-const catalogs = import.meta.glob<{ default: unknown }>('../data/quests/*.json');
+import { useEvents } from '../event-status';
+import { useQuestCatalog } from '../data/quest-catalogs';
 
 export const KIND_LABELS: Record<QuestKind, string> = {
   main: 'Main story',
@@ -38,61 +36,6 @@ export const KIND_LABELS: Record<QuestKind, string> = {
   side: 'Side',
   event: 'Events',
 };
-
-interface LoadedCatalog {
-  key: string;
-  lines: QuestLine[];
-  reviewed: string | null;
-  /** Entries the file carried that failed validation and were left out. */
-  skipped: number;
-  error: string;
-}
-
-/** The bundled catalog of one preset, validated quest by quest so one bad entry costs only itself. */
-function useCatalog(key: string | null): LoadedCatalog | null {
-  const [loaded, setLoaded] = useState<LoadedCatalog | null>(null);
-  useEffect(() => {
-    let live = true;
-    const load = key ? catalogs[`../data/quests/${key}.json`] : undefined;
-    if (!key || !load) {
-      setLoaded(key ? { key, lines: [], reviewed: null, skipped: 0, error: '' } : null);
-      return;
-    }
-    load()
-      .then((module) => {
-        const raw = module.default as { reviewed?: unknown; quests?: unknown };
-        const quests = Array.isArray(raw?.quests) ? raw.quests : [];
-        const lines: QuestLine[] = [];
-        const seen = new Set<string>();
-        let skipped = 0;
-        for (const item of quests) {
-          const parsed = CatalogQuestSchema.safeParse(item);
-          if (!parsed.success || seen.has(parsed.data.id)) skipped++;
-          else {
-            seen.add(parsed.data.id);
-            lines.push(catalogLine(parsed.data));
-          }
-        }
-        if (live)
-          setLoaded({
-            key,
-            lines,
-            reviewed: typeof raw?.reviewed === 'string' ? raw.reviewed : null,
-            skipped,
-            error: '',
-          });
-      })
-      .catch(
-        () =>
-          live &&
-          setLoaded({ key, lines: [], reviewed: null, skipped: 0, error: 'The quest list could not be loaded.' }),
-      );
-    return () => {
-      live = false;
-    };
-  }, [key]);
-  return loaded?.key === key ? loaded : null;
-}
 
 type StatusFilter = 'all' | 'open' | 'started' | 'done';
 
@@ -115,7 +58,7 @@ export function GameQuestsView({ game }: { game: Game }) {
 
 function GameQuests({ game, ink }: { game: Game; ink: string }) {
   const presetKey = game.presetKey ?? presetForGame(game)?.key ?? null;
-  const catalog = useCatalog(presetKey);
+  const catalog = useQuestCatalog(presetKey);
   const marks = useApp((s) => s.state.questMarks);
   const customQuests = useApp((s) => s.state.customQuests);
   const index = useMemo(() => questMarkIndex(marks, game.id), [marks, game.id]);
@@ -547,7 +490,7 @@ const QuestRow = memo(function QuestRow({
 
 /** The game's events running now, with their parts, so event quests sit next to the story. */
 function EventsNow({ game, ink }: { game: Game; ink: string }) {
-  const events = useApp((s) => s.state.events);
+  const events = useEvents();
   const toggleEventDone = useApp((s) => s.toggleEventDone);
   const setEventPartsDone = useApp((s) => s.setEventPartsDone);
   const now = useNow(60_000);

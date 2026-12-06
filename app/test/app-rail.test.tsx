@@ -40,7 +40,7 @@ afterEach(() => useApp.setState({ load: originalLoad, state: emptyState() }));
 
 const renderRail = (node: ReactElement = <AppRail />) => render(<TooltipProvider>{node}</TooltipProvider>);
 
-it('runs Today, Calendar, Notes, Games, then the games, ends with Settings, and adds a game from the rail', () => {
+it('runs Today, Backlog, Calendar, Games, then the games, ends with Settings, and adds a game from the rail', () => {
   useUI.setState({ tab: 'today' });
   renderRail();
   const nav = screen.getByRole('navigation', { name: 'Primary' });
@@ -48,13 +48,17 @@ it('runs Today, Calendar, Notes, Games, then the games, ends with Settings, and 
     .getAllByRole('button')
     .map((button) => button.getAttribute('aria-label') ?? button.textContent);
   // A wide screen (the test's): Today leads, Games comes last so its list opens beneath it.
-  expect(names.slice(0, 4)).toEqual(['Today', 'Calendar', 'Notes', 'Games']);
+  expect(names.slice(0, 4)).toEqual(['Today', 'Backlog', 'Calendar', 'Games']);
+  expect(within(nav).queryByRole('button', { name: 'Notes' })).toBeNull();
   expect(names.at(-1)).toBe('Settings');
   expect(names).toContain('Add game');
   // Pulls and Quests live inside each game now.
   expect(within(nav).queryByRole('button', { name: 'Pulls' })).toBeNull();
   fireEvent.click(within(nav).getByRole('button', { name: 'Calendar' }));
   expect(useUI.getState().tab).toBe('timeline');
+  useUI.setState({ backlogPreset: 'deadline' });
+  fireEvent.click(within(nav).getByRole('button', { name: 'Backlog' }));
+  expect(useUI.getState()).toMatchObject({ tab: 'backlog', backlogPreset: 'all' });
   fireEvent.click(within(nav).getByRole('button', { name: 'Settings' }));
   expect(useUI.getState().tab).toBe('settings');
   fireEvent.click(within(nav).getByRole('button', { name: 'Add game' }));
@@ -188,8 +192,8 @@ it('floors rail countdowns like Today and tones them by how soon they come', () 
   expect(railCountdown(0)).toMatchObject({ short: 'now', tone: 'now' });
 });
 
-it('keeps Alt+1..5 on Today, Calendar, Notes, Games and Settings even when the dock reorders', () => {
-  // Upright: the dock shows Calendar, Games, Today, Notes, Settings.
+it('keeps Alt+1..5 on Today, Backlog, Calendar, Games and Settings even when the dock reorders', () => {
+  // Upright: the dock shows Calendar, Games, Today, Backlog, Settings.
   const fallback = window.matchMedia;
   vi.stubGlobal('matchMedia', (query: string) => ({
     ...fallback(query),
@@ -200,13 +204,18 @@ it('keeps Alt+1..5 on Today, Calendar, Notes, Games and Settings even when the d
     useUI.setState({ lastGameId: null });
     renderRail();
     const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
-    expect(nav.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-keyshortcuts', 'Alt+2');
-    expect(nav.getByRole('button', { name: 'Notes' })).toHaveAttribute('aria-keyshortcuts', 'Alt+3');
+    const places = nav
+      .getAllByRole('button')
+      .filter((button) => button.classList.contains('rail-place'))
+      .map((button) => button.textContent);
+    expect(places).toEqual(['Calendar', 'Games', 'Today', 'Backlog', 'Settings']);
+    expect(nav.getByRole('button', { name: 'Backlog' })).toHaveAttribute('aria-keyshortcuts', 'Alt+2');
+    expect(nav.getByRole('button', { name: 'Calendar' })).toHaveAttribute('aria-keyshortcuts', 'Alt+3');
     expect(nav.getByRole('button', { name: 'Settings' })).toHaveAttribute('aria-keyshortcuts', 'Alt+5');
     fireEvent.keyDown(document, { key: '2', altKey: true });
-    expect(useUI.getState().tab).toBe('timeline');
+    expect(useUI.getState().tab).toBe('backlog');
     fireEvent.keyDown(document, { key: '3', altKey: true });
-    expect(useUI.getState().tab).toBe('notes');
+    expect(useUI.getState().tab).toBe('timeline');
     fireEvent.keyDown(document, { key: '4', altKey: true });
     expect(useUI.getState()).toMatchObject({ tab: 'home', focusedGameId: 'first' });
     fireEvent.keyDown(document, { key: '5', altKey: true });
@@ -283,4 +292,11 @@ it("upright, wears the open game's coin on Games, and the shelf only rises when 
   } finally {
     vi.unstubAllGlobals();
   }
+});
+
+it('marks Backlog current on the old Notes place too', () => {
+  useUI.setState({ tab: 'notes' });
+  renderRail();
+  const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
+  expect(nav.getByRole('button', { name: 'Backlog' })).toHaveAttribute('aria-current', 'page');
 });

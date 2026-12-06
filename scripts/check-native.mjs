@@ -446,7 +446,7 @@ try {
 
   // Phone pairing, through the real Wi-Fi listener. A wide window shows one Settings section at a time.
   const sections = page.getByRole('navigation', { name: 'Settings sections' });
-  if (await sections.isVisible()) await sections.getByRole('button', { name: /^Device sync/ }).click();
+  if (await sections.isVisible()) await sections.getByRole('button', { name: /^This device & sync/ }).click();
   await page.getByRole('button', { name: 'Connect my phone or tablet', exact: true }).click();
   const code = page.getByRole('img', { name: 'Scan this code with Memoria on your phone or tablet to connect' });
   await expect(code).toBeVisible();

@@ -1,8 +1,16 @@
 import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
 import { DateTime } from 'luxon';
-import { isPredictedWindow, morningOf, packSpans, shownEnd, type Game, type GameEvent } from '@memoria/shared';
+import {
+  eventRef,
+  isPredictedWindow,
+  morningOf,
+  packSpans,
+  shownEnd,
+  type Game,
+  type GameEvent,
+} from '@memoria/shared';
 import { useApp } from '../store';
-import { useElementWidth, useMediaQuery, useReducedMotion } from '../hooks';
+import { useElementWidth, useMediaQuery, useNow, useReducedMotion } from '../hooks';
 import { useUI } from '../ui-store';
 import { claimPointer, releasePointer } from '../gestures';
 import { Pill } from './primitives';
@@ -14,12 +22,14 @@ import { CalendarToolbar } from './CalendarToolbar';
 import { CalendarFeedStatus } from './CalendarFeedStatus';
 import { CalendarBehindNote } from './CalendarBehind';
 import { GameScope } from './GameScope';
-import { TimelineList } from './TimelineList';
 import { MonthView } from './calendar/MonthView';
-import { SoonView } from './calendar/SoonView';
+import { openGame } from '../workspace-navigation';
+import { GameScopeChip } from './workspace/GameScopeChip';
+import { GameStrip } from './workspace/GameStrip';
+import { useContextMenu, type ContextMenuEntry } from './workspace/ContextMenu';
 import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
 import { PinnedEvents } from './PinnedEvents';
-import { PinMark } from './EventPeek';
+import { PinMark, togglePinned } from './EventPeek';
 import { NightMark } from './NightMark';
 import { gameServerLabel } from '../server-choice';
 import { assignGameInks, legible } from '../game-color';
@@ -37,6 +47,8 @@ import {
 } from '../timeline-window';
 import '../timeline.css';
 import '../pinned.css';
+import { resolveEvents } from '../event-status';
+import { ActiveNowChips } from './today/ActiveNow';
 
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
@@ -97,8 +109,6 @@ function PausedTimelineGame({ game, now, onResume }: { game: Game; now: number; 
 
 /** When the Calendar stacks: a narrow window, or a tablet held upright. Matches timeline.css. */
 const STACKED = '(max-width: 1023px), (orientation: portrait) and (pointer: coarse)';
-/** A phone opens the Calendar on its Agenda: a week of lanes leaves a bar no room for its name. */
-const PHONE = '(max-width: 639px)';
 /** A stacked lane opens by itself only for something unfinished ending this soon. */
 const OPEN_LANE_WITHIN = 48 * HOUR;
 /** How far the board follows a sideways finger before letting go steps the week. */
@@ -165,6 +175,46 @@ const TimelineBar = memo(function TimelineBar({
   const stream = ev.type === 'livestream';
   const countdown = barCountdown(ev, now, we, localTz, morning);
   const description = scheduleText(ev, localTz);
+  const barMenu = useContextMenu<HTMLDivElement>(() => {
+    const ui = useUI.getState();
+    const items: ContextMenuEntry[] = [];
+    if (!stream && ev.type !== 'maintenance') {
+      items.push({
+        id: 'done',
+        label: ev.done ? 'Restore' : 'Mark done',
+        onSelect: () => onToggleEvent(ev),
+      });
+    }
+    items.push(
+      { id: 'pin', label: ev.pinned ? 'Unpin' : 'Pin to top', onSelect: () => togglePinned(ev) },
+      {
+        id: 'peek',
+        label: 'Quick view',
+        onSelect: () => ui.openSheet({ kind: 'eventPeek', eventId: ev.id }),
+      },
+    );
+    if (ev.type === 'banner') {
+      items.push({ id: 'pulls', label: 'Open Pulls', onSelect: () => ui.openDrawer(ev.gameId, 'pulls') });
+    } else if (ev.type !== 'maintenance' && ev.type !== 'livestream') {
+      items.push({
+        id: 'backlog',
+        label: 'Open in Backlog',
+        onSelect: () => {
+          if (ev.category === 'miliastra') ui.setShowMiliastra(true);
+          ui.openBacklog({ gameId: ev.gameId, preset: 'all', focusRef: eventRef(ev) });
+        },
+      });
+    }
+    items.push(
+      { kind: 'separator', id: 'sep' },
+      {
+        id: 'edit',
+        label: 'Edit event',
+        onSelect: () => ui.openSheet({ kind: 'event', gameId: ev.gameId, eventId: ev.id }),
+      },
+    );
+    return { label: ev.name, items };
+  });
   const open = (
     <Tooltip content={`${ev.name}. ${description}`}>
       <button
@@ -186,6 +236,7 @@ const TimelineBar = memo(function TimelineBar({
         className="tl-milestone"
         data-done={ev.done || undefined}
         style={{ left: pct(left), '--ink': ink } as CSSProperties}
+        {...barMenu}
       >
         {open}
         <span data-event-bar aria-hidden className="tl-diamond" />
@@ -218,6 +269,7 @@ const TimelineBar = memo(function TimelineBar({
           '--ink': ink,
         } as CSSProperties
       }
+      {...barMenu}
     >
       {open}
       <span data-event-bar data-pinned={ev.pinned || undefined} className="tl-face">
@@ -382,6 +434,20 @@ const TimelineLane = memo(function TimelineLane({
     return list;
   }, []);
 
+  const laneMenu = useContextMenu<HTMLButtonElement>(() => ({
+    label: game.name,
+    items: [
+      { id: 'toggle', label: open ? 'Collapse lane' : 'Expand lane', onSelect: () => onOpenChange(!open) },
+      { id: 'open', label: `Open ${game.name}`, onSelect: () => openGame(game.id) },
+      { id: 'drawer', label: 'Open drawer', onSelect: () => useUI.getState().openDrawer(game.id) },
+      {
+        id: 'add',
+        label: `Add event for ${game.short || game.name}`,
+        onSelect: () => useUI.getState().openSheet({ kind: 'event', gameId: game.id }),
+      },
+    ],
+  }));
+
   return (
     <section
       id={`timeline-game-${game.id}`}
@@ -398,6 +464,7 @@ const TimelineLane = memo(function TimelineLane({
             aria-expanded={open}
             aria-controls={contentId}
             onClick={() => onOpenChange(!open)}
+            {...laneMenu}
           >
             <GameLogo game={game} size={compact ? 24 : 28} />
             <span className="tl-head-text">
@@ -563,7 +630,10 @@ function Ruler({
   );
 }
 
-export function TimelinePage({ now }: { now: number }) {
+/** The Calendar, on the minute clock unless given a fixed `now`. */
+export function TimelinePage({ now: fixedNow }: { now?: number }) {
+  const ticking = useNow(60_000);
+  const now = fixedNow ?? ticking;
   const state = useApp((s) => s.state);
   const toggleEventDone = useApp((s) => s.toggleEventDone);
   const updateGame = useApp((s) => s.updateGame);
@@ -572,12 +642,13 @@ export function TimelinePage({ now }: { now: number }) {
   const localTz = state.settings.localTz;
   const morning = morningOf(state.settings);
   const [trackRef, trackPx] = useElementWidth();
-  // Latched when the page opens: turning or resizing the window never swaps the
-  // view under the player, and a view they chose always wins.
-  const [phoneFirst] = useState(() => window.matchMedia(PHONE).matches);
+  // Latched when the page opens: turning or resizing the window never refolds the lanes.
   const [compactFirst] = useState(() => window.matchMedia(STACKED).matches);
   const [openedAt] = useState(() => Math.floor(now / MINUTE) * MINUTE);
-  const view = useUI((s) => s.timelineView) ?? (phoneFirst ? 'agenda' : 'lanes');
+  const view = useUI((s) => s.timelineView) ?? 'lanes';
+  const scopedGameId = useUI((s) => s.scopedGameId);
+  const setScopedGameId = useUI((s) => s.setScopedGameId);
+  const openDrawer = useUI((s) => s.openDrawer);
   const reducedMotion = useReducedMotion();
   // Narrow windows and upright touch screens stack names above their lanes and fold the bar's tools.
   const compact = useMediaQuery(STACKED);
@@ -593,6 +664,20 @@ export function TimelinePage({ now }: { now: number }) {
   const [justDone, setJustDone] = useState<ReadonlySet<string>>(new Set());
 
   const peekEvent = useCallback((event: GameEvent) => openSheet({ kind: 'eventPeek', eventId: event.id }), [openSheet]);
+  // A bar leads to where its work is: a banner to the game's pulls, anything
+  // with steps to its branch in the Backlog. Maintenance and streams have
+  // neither, so they keep the quick view.
+  const openEvent = useCallback(
+    (event: GameEvent) => {
+      if (event.type === 'banner') openDrawer(event.gameId, 'pulls');
+      else if (event.type === 'maintenance' || event.type === 'livestream') peekEvent(event);
+      else {
+        if (event.category === 'miliastra') useUI.getState().setShowMiliastra(true);
+        useUI.getState().openBacklog({ gameId: event.gameId, preset: 'all', focusRef: eventRef(event) });
+      }
+    },
+    [openDrawer, peekEvent],
+  );
   const toggleEvent = useCallback(
     (event: GameEvent) => {
       if (!event.done) setJustDone((current) => new Set(current).add(event.id));
@@ -608,12 +693,16 @@ export function TimelinePage({ now }: { now: number }) {
     () => rangeWindow(hourBucket * HOUR, localTz, range, weeks),
     [hourBucket, localTz, range, weeks],
   );
+  // One game in scope shows that game whatever the lanes hide; the hidden lanes stay as chosen.
+  const roster = useMemo(() => rosterGames(state.games), [state.games]);
+  const scopedGame = scopedGameId ? roster.find((game) => game.id === scopedGameId) : undefined;
   const games = useMemo(
-    () => rosterGames(state.games).filter((game) => !hidden.includes(game.id)),
-    [state.games, hidden],
+    () => (scopedGame ? [scopedGame] : roster.filter((game) => !hidden.includes(game.id))),
+    [roster, scopedGame, hidden],
   );
+  const shownGameIds = useMemo(() => new Set(games.map((game) => game.id)), [games]);
   const { events, eventsByGame } = useMemo(() => {
-    const live = state.events.filter((event) => !event.deleted);
+    const live = resolveEvents(state).filter((event) => !event.deleted);
     const open = new Set(games.filter((game) => !game.paused).map((game) => game.id));
     const byGame = new Map<string, GameEvent[]>();
     for (const event of live) {
@@ -624,7 +713,7 @@ export function TimelinePage({ now }: { now: number }) {
     }
     // The undeleted set the other views show, so every view counts the same events.
     return { events: live.filter((event) => open.has(event.gameId)), eventsByGame: byGame };
-  }, [state.events, games, ws, we]);
+  }, [state, games, ws, we]);
 
   const laneInk = useMemo(() => assignGameInks(games, ground), [games, ground]);
   const identityColors = useIdentityColors(state.games);
@@ -717,34 +806,37 @@ export function TimelinePage({ now }: { now: number }) {
     <Page className="timeline-page">
       <PageBar className="calendar-bar">
         <PageTitle>Calendar</PageTitle>
+        <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
         {compact ? (
           <PageBarEnd>
-            <button
-              type="button"
-              className="calendar-tool"
-              data-icon-only
-              aria-label="Choose games"
-              aria-expanded={filtersOpen}
-              aria-controls="calendar-game-filter"
-              onClick={() => setFiltersOpen((open) => !open)}
-            >
-              <svg
-                viewBox="0 0 20 20"
-                fill="none"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                className="icon h-5 w-5"
-                aria-hidden
+            {!scopedGame && (
+              <button
+                type="button"
+                className="calendar-tool"
+                data-icon-only
+                aria-label="Choose games"
+                aria-expanded={filtersOpen}
+                aria-controls="calendar-game-filter"
+                onClick={() => setFiltersOpen((open) => !open)}
               >
-                <path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />
-              </svg>
-            </button>
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.6"
+                  strokeLinecap="round"
+                  className="icon h-5 w-5"
+                  aria-hidden
+                >
+                  <path d="M3.5 5.5h13M6 10h8M8.5 14.5h3" />
+                </svg>
+              </button>
+            )}
             {addButton}
           </PageBarEnd>
         ) : null}
         <CalendarToolbar view={view} />
-        {compact ? (
+        {scopedGame ? null : compact ? (
           filtersOpen && <GameScope id="calendar-game-filter" className="calendar-games-panel" />
         ) : (
           <>
@@ -759,6 +851,14 @@ export function TimelinePage({ now }: { now: number }) {
           </>
         )}
       </PageBar>
+      {scopedGame && (
+        <GameStrip
+          gameId={scopedGame.id}
+          now={now}
+          onOpenDrawer={() => openDrawer(scopedGame.id)}
+          onSwitchAccount={setScopedGameId}
+        />
+      )}
       <div className="timeline-caption flex flex-wrap items-center gap-x-3 gap-y-2 text-meta text-muted">
         <span>
           {visibleCount} {visibleCount === 1 ? 'event' : 'events'}
@@ -776,6 +876,7 @@ export function TimelinePage({ now }: { now: number }) {
         )}
       </div>
 
+      <ActiveNowChips events={events} now={now} gameIds={shownGameIds} className="timeline-active-now" />
       <PinnedEvents events={events} games={games} now={now} onOpen={peekEvent} />
 
       {games.length > 0 && games.every((game) => game.paused) ? null : view === 'month' ? (
@@ -786,29 +887,7 @@ export function TimelinePage({ now }: { now: number }) {
           localTz={state.settings.localTz}
           morning={morning}
           showFinished={showFinished}
-          onOpenEvent={peekEvent}
-          onToggleEvent={toggleEvent}
-        />
-      ) : view === 'soon' ? (
-        <SoonView
-          games={games}
-          events={events}
-          now={now}
-          localTz={state.settings.localTz}
-          morning={morning}
-          showFinished={showFinished}
-          onOpenEvent={peekEvent}
-          onToggleEvent={toggleEvent}
-        />
-      ) : view === 'agenda' ? (
-        <TimelineList
-          games={games}
-          events={events}
-          now={now}
-          localTz={localTz}
-          morning={morning}
-          showFinished={showFinished}
-          onOpenEvent={peekEvent}
+          onOpenEvent={openEvent}
           onToggleEvent={toggleEvent}
         />
       ) : (
@@ -916,7 +995,7 @@ export function TimelinePage({ now }: { now: number }) {
                   localTz={localTz}
                   morning={morning}
                   compact={compact}
-                  onOpenEvent={peekEvent}
+                  onOpenEvent={openEvent}
                   onToggleEvent={toggleEvent}
                 />
               );

@@ -1,5 +1,6 @@
 import { checklistFor, emptyState, PRESETS, type Game, type GameEvent } from '@memoria/shared';
 import { describe, expect, it } from 'vitest';
+import type { RemoteEventFeed } from '@memoria/shared';
 import {
   eventFingerprint,
   planSeedImport,
@@ -8,14 +9,23 @@ import {
   SEED_RETENTION_MS,
   SEED_UPDATED,
 } from '../src/data/seed-events';
+import { HISTORICAL_SEED_BUNDLE as HISTORICAL } from './fixtures/historical-seed-bundle';
+
+const planHistorical = (state: Parameters<typeof planSeedImport>[0], now: number, feed?: RemoteEventFeed) =>
+  planSeedImport(state, now, feed, HISTORICAL);
+
+it('replays the pre-archive bundle exactly', () => {
+  expect(HISTORICAL.events.every(Boolean)).toBe(true);
+  expect(HISTORICAL.events).toHaveLength(469);
+});
 
 const genshin = PRESETS.find((preset) => preset.key === 'genshin')!;
-const maintenance = SEED_EVENTS.find((seed) => seed.sourceKey === 'genshin:21901')!;
+const maintenance = HISTORICAL.events.find((seed) => seed.sourceKey === 'genshin:21901')!;
 const beforeMaintenance = Date.parse('2026-08-07T00:00:00Z');
 
 it.each(['UTC+1', 'UTC+8', 'UTC-5'])('keeps permanent Genshin cycles continuous in %s', (tz) => {
   const state = { ...emptyState(), games: [account('cycle-account', tz)] };
-  const planned = planSeedImport(state, Date.parse('2026-06-01T00:00:00Z'));
+  const planned = planHistorical(state, Date.parse('2026-06-01T00:00:00Z'));
   for (const name of ['Spiral Abyss', 'Imaginarium Theater']) {
     const cycles = planned.filter((entry) => entry.seed?.name === name).sort((a, b) => a.start! - b.start!);
     expect(cycles.length).toBeGreaterThan(1);
@@ -86,7 +96,7 @@ describe('planSeedImport', () => {
       settings: { ...emptyState().settings, seedImportedVersion: SEED_UPDATED },
     };
     const now = Date.parse('2026-10-03T12:00:00Z');
-    const plan = planSeedImport(state, now).find((row) => row.eventId === lost.id);
+    const plan = planHistorical(state, now).find((row) => row.eventId === lost.id);
     expect(plan?.seed).toMatchObject({
       name: 'Across the Frozen Wilds, Honing One’s Edge — choose a standard 5★',
       category: 'teyvat',
@@ -98,7 +108,7 @@ describe('planSeedImport', () => {
       { ...lost, category: 'miliastra' as const },
       { ...lost, deleted: true },
     ]) {
-      expect(planSeedImport({ ...state, events: [edited] }, now).some((row) => row.eventId === lost.id)).toBe(false);
+      expect(planHistorical({ ...state, events: [edited] }, now).some((row) => row.eventId === lost.id)).toBe(false);
     }
   });
 
@@ -121,14 +131,14 @@ describe('planSeedImport', () => {
       settings: { ...emptyState().settings, seedImportedVersion: SEED_UPDATED },
     };
     const now = Date.parse('2026-10-03T12:00:00Z');
-    const corrected = planSeedImport(state, now).find((row) => row.eventId === 'cosmetic');
+    const corrected = planHistorical(state, now).find((row) => row.eventId === 'cosmetic');
     expect(corrected?.seed).toMatchObject({ type: 'banner', bannerKind: 'other', category: 'miliastra' });
     expect(corrected?.end).toBe(previous.end);
     for (const event of [
       { ...old, name: 'My draw' },
       { ...old, deleted: true },
     ]) {
-      const plans = planSeedImport({ ...state, events: [event] }, now);
+      const plans = planHistorical({ ...state, events: [event] }, now);
       expect(plans.some((row) => row.eventId === old.id || row.seed?.sourceKey === old.sourceKey)).toBe(false);
     }
   });
@@ -136,7 +146,7 @@ describe('planSeedImport', () => {
   it('keeps a personal Stygian task tied to the full rotation rather than the Resin cutoff', () => {
     const game = account('eu', 'UTC+1');
     const now = Date.parse('2026-10-03T12:00:00Z');
-    const plans = planSeedImport({ ...emptyState(), games: [game] }, now);
+    const plans = planHistorical({ ...emptyState(), games: [game] }, now);
     const events = plans
       .filter(
         (row) =>
@@ -170,7 +180,7 @@ describe('planSeedImport', () => {
       ...account(key, tz),
       presetKey: key,
     }));
-    const plans = planSeedImport({ ...emptyState(), games }, Date.parse('2026-09-20T00:00:00Z'));
+    const plans = planHistorical({ ...emptyState(), games }, Date.parse('2026-09-20T00:00:00Z'));
     const row = (key: string) => plans.find((entry) => entry.seed?.sourceKey === key)!;
     const offset = tz === 'UTC+1' ? '+01:00' : tz === 'UTC+8' ? '+08:00' : '-05:00';
     expect(row('seed:genshin:7.1-silverwing').start).toBe(Date.parse(`2026-09-24T10:00:00${offset}`));
@@ -192,7 +202,7 @@ describe('planSeedImport', () => {
 
   it.each(['UTC+1', 'UTC+8', 'UTC-5'])('keeps newly verified WuWa rewards on the %s server clock', (tz) => {
     const game = { ...account('wuwa-account', tz), presetKey: 'wuwa', name: 'Wuthering Waves', short: 'WW' };
-    const rows = planSeedImport({ ...emptyState(), games: [game] }, Date.parse('2026-09-20T22:00:00Z'));
+    const rows = planHistorical({ ...emptyState(), games: [game] }, Date.parse('2026-09-20T22:00:00Z'));
     const chord = rows.find((row) => row.seed?.sourceKey === 'seed:wuwa:3.6-chord')!;
     const gifts = rows.find((row) => row.seed?.sourceKey === 'seed:wuwa:3.7-singing-drizzle')!;
     const offset = tz === 'UTC+1' ? '+01:00' : tz === 'UTC+8' ? '+08:00' : '-05:00';
@@ -211,7 +221,7 @@ describe('planSeedImport', () => {
     };
     // The Miliastra play phase closes at 03:59 server time on every server, so
     // Asia's window has shut by 21:00 UTC on 12-14 while Europe and America run on.
-    const plans = planSeedImport(state, Date.parse('2026-12-14T21:00:00Z'));
+    const plans = planHistorical(state, Date.parse('2026-12-14T21:00:00Z'));
     const play = plans.filter((row) => row.seed?.sourceKey === 'genshin:21993');
     expect(play.map((row) => [row.gameId, row.end])).toEqual([
       ['eu', Date.parse('2026-12-15T02:59:00Z')],
@@ -224,7 +234,7 @@ describe('planSeedImport', () => {
     const games = [account('eu', 'Etc/GMT-1'), account('us', 'Etc/GMT+5'), account('asia', 'Etc/GMT-8')].map(
       (game) => ({ ...game, presetKey: 'zzz', name: 'Zenless Zone Zero', short: 'ZZZ' }),
     );
-    const imported = planSeedImport({ ...emptyState(), games }, Date.parse('2026-10-20T00:00:00Z'));
+    const imported = planHistorical({ ...emptyState(), games }, Date.parse('2026-10-20T00:00:00Z'));
     const rows = imported.filter((row) => row.seed.sourceKey === 'seed:zzz:3.3-all-new-program');
     expect(rows).toHaveLength(3);
     expect(rows.map((row) => row.start)).toEqual(Array(3).fill(Date.parse('2026-10-21T03:00:00Z')));
@@ -241,7 +251,7 @@ describe('planSeedImport', () => {
       ...emptyState(),
       games: [account('eu', 'Etc/GMT-1'), account('us', 'Etc/GMT+5'), account('asia', 'Etc/GMT-8')],
     };
-    const broadcasts = planSeedImport(state, Date.parse('2026-11-03T00:00:00Z')).filter(
+    const broadcasts = planHistorical(state, Date.parse('2026-11-03T00:00:00Z')).filter(
       (item) => item.seed.sourceKey === 'seed:genshin:7.3-livestream',
     );
     expect(broadcasts).toHaveLength(3);
@@ -256,7 +266,7 @@ describe('planSeedImport', () => {
       games: [account('eu', 'Etc/GMT-1'), account('us', 'Etc/GMT+5')],
     };
 
-    const planned = planSeedImport(state, beforeMaintenance).filter(
+    const planned = planHistorical(state, beforeMaintenance).filter(
       (item) => item.seed?.sourceKey === maintenance.sourceKey,
     );
 
@@ -272,7 +282,7 @@ describe('planSeedImport', () => {
       events: [importedMaintenance()],
     };
 
-    const planned = planSeedImport(state, beforeMaintenance).filter(
+    const planned = planHistorical(state, beforeMaintenance).filter(
       (item) => item.seed?.sourceKey === maintenance.sourceKey,
     );
 
@@ -290,7 +300,7 @@ describe('planSeedImport', () => {
       events: [twin],
     };
 
-    const planned = planSeedImport(state, beforeMaintenance).filter(
+    const planned = planHistorical(state, beforeMaintenance).filter(
       (item) => item.seed?.sourceKey === maintenance.sourceKey,
     );
 
@@ -341,7 +351,7 @@ describe('refreshing over a live document', () => {
   /** The fingerprint the importer would stamp for the eu maintenance row. */
   function seedStamp(): string {
     const state = { ...emptyState(), games: [account('eu', 'Etc/GMT-1')] };
-    const plan = planSeedImport(state, beforeMaintenance).find(
+    const plan = planHistorical(state, beforeMaintenance).find(
       (item) => item.seed?.sourceKey === maintenance.sourceKey,
     );
     return plan!.hash!;
@@ -352,7 +362,7 @@ describe('refreshing over a live document', () => {
   }
 
   function planFor(event: GameEvent) {
-    return planSeedImport(stateWith(event), beforeMaintenance).filter((item) => item.eventId === event.id);
+    return planHistorical(stateWith(event), beforeMaintenance).filter((item) => item.eventId === event.id);
   }
 
   it('stamps a matching pre-fingerprint row instead of rewriting it', () => {

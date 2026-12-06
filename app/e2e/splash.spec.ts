@@ -9,7 +9,7 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
 });
 
-test('the intro plays over the loading app, then hands it over', async ({ page }) => {
+test('the intro covers the loading app, then hands it over at once', async ({ page }) => {
   await page.goto('/');
   const splash = page.locator('#splash');
   await expect(splash).toHaveClass(/\bgo\b/);
@@ -24,25 +24,7 @@ test('the intro plays over the loading app, then hands it over', async ({ page }
   );
   expect(animated.length).toBeGreaterThan(0);
   expect(new Set(animated)).toEqual(new Set(['opacity', 'transform']));
-  // Still up while the intro plays, even though the app is ready long before.
-  // Measured from the intro's own start, not from when the page finished loading.
-  const remaining = await page.evaluate(() => Math.max(0, 950 - (performance.now() - (window.__memoriaSplashAt ?? 0))));
-  if (remaining > 0) await page.waitForTimeout(remaining);
-  await expect(splash).toBeAttached();
-  await expect(splash).not.toBeAttached({ timeout: 6000 });
-  await expect(page.locator('#root > *').first()).toBeVisible();
-});
-
-test('a tap skips the rest of the intro once the app is ready', async ({ page }) => {
-  await page.goto('/');
-  const splash = page.locator('#splash');
-  await expect(splash).toHaveClass(/\bgo\b/);
-  // Taps before the app has drawn do nothing; the first one after it does.
-  await expect(async () => {
-    await page.mouse.click(20, 20);
-    await expect(splash).toHaveClass(/\bleave\b/, { timeout: 150 });
-  }).toPass({ timeout: 1500 });
-  const sinceStart = await page.evaluate(() => performance.now() - (window.__memoriaSplashAt ?? 0));
-  expect(sinceStart).toBeLessThan(2000);
+  // Nothing holds it: it leaves as soon as the app has drawn.
   await expect(splash).not.toBeAttached({ timeout: 2000 });
+  await expect(page.locator('#root > *').first()).toBeVisible();
 });

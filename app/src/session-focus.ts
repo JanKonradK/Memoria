@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import {
+  WRAPUP_MIN_MS,
   checklistFor,
   effectiveResourceKind,
   latestSnapshots,
@@ -24,7 +25,44 @@ export interface PlaySession {
 
 export type SessionNeed = 'energy' | 'reserve' | 'dailies';
 
-export const useSession = create<{ session: PlaySession | null }>(() => ({ session: null }));
+/** A session long enough to look back on: Today shows its wrap-up until the player says it looks right. */
+export interface PendingWrapUp {
+  gameId: string;
+  startedAt: number;
+  endedAt: number;
+  /** The window stayed in the background, so the wrap-up was offered as a notice too. */
+  toast?: boolean;
+}
+
+export const useSession = create<{ session: PlaySession | null; pendingWrapUp: PendingWrapUp | null }>(() => ({
+  session: null,
+  pendingWrapUp: null,
+}));
+
+export { WRAPUP_MIN_MS };
+
+/**
+ * The game stopped. A session of three minutes or more leaves a wrap-up for
+ * Today; a shorter one (a crash, a launcher bounce) leaves nothing.
+ */
+export function finishSession(gameId: string, at = Date.now()): PendingWrapUp | null {
+  const { session } = useSession.getState();
+  if (!session || session.gameId !== gameId) return null;
+  const wrapUp = at - session.startedAt >= WRAPUP_MIN_MS ? { gameId, startedAt: session.startedAt, endedAt: at } : null;
+  useSession.setState(wrapUp ? { session: null, pendingWrapUp: wrapUp } : { session: null });
+  return wrapUp;
+}
+
+/** The player looked at the wrap-up (or said it looks right). */
+export function dismissWrapUp(): void {
+  if (useSession.getState().pendingWrapUp) useSession.setState({ pendingWrapUp: null });
+}
+
+/** Offer the wrap-up as a notice: the window never came forward after the game closed. */
+export function toastWrapUp(): void {
+  const { pendingWrapUp } = useSession.getState();
+  if (pendingWrapUp && !pendingWrapUp.toast) useSession.setState({ pendingWrapUp: { ...pendingWrapUp, toast: true } });
+}
 
 export function startSession(gameId: string, at = Date.now()): void {
   useSession.setState({ session: { gameId, startedAt: at, passed: {}, nudged: false } });

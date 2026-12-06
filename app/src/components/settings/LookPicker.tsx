@@ -1,4 +1,3 @@
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import { useEffect, type CSSProperties } from 'react';
 import type { Game } from '@memoria/shared';
 
@@ -10,6 +9,7 @@ import { useUI } from '../../ui-store';
 import { GameLogo } from '../GameLogo';
 import { NavIcon } from '../../nav-icons';
 import { useIdentityColors } from '../roster';
+import { SwatchGrid } from '../primitives';
 import { Segmented, Toggle } from '../ui';
 import { useMediaQuery } from '../../hooks';
 import { buzz } from '../../haptics';
@@ -19,7 +19,7 @@ import { tierForLook } from '../../entitlements';
 import '../today/today-steps.css';
 import './looks-settings.css';
 
-const PLACE_ICONS = ['calendar', 'games', 'today', 'notes', 'settings'] as const;
+const PLACE_ICONS = ['calendar', 'games', 'today', 'backlog', 'settings'] as const;
 
 /** Stand-ins when there are no games yet, so every card still shows a row. */
 const SAMPLE: Pick<Game, 'name' | 'short' | 'color' | 'color2' | 'color3' | 'titleFont'>[] = [
@@ -106,33 +106,23 @@ export function LookPicker() {
   }, []);
 
   return (
-    <SettingRow label="Look" control="below">
+    <SettingRow label="Look" kind="choice" control="below">
       <div className="brand-picker">
-        <ToggleGroupPrimitive.Root
-          type="single"
+        <SwatchGrid
+          label="Look"
           value={look}
-          onValueChange={(next) => {
-            if (next) gate.choose(tierForLook(next as LookId), () => setLook(next as LookId));
-          }}
-          aria-label="Look"
           className="look-grid"
-        >
-          {LOOKS.map((candidate) => (
-            <ToggleGroupPrimitive.Item
-              key={candidate.id}
-              value={candidate.id}
-              className="look-option"
-              {...gate.itemProps(tierForLook(candidate.id))}
-            >
-              <LookPreview look={candidate.id} games={picked} />
-              <span className="look-option-name">
-                {candidate.name}
-                <ProBadge tier={tierForLook(candidate.id)} />
-              </span>
-              <span className="look-option-blurb say">{candidate.blurb}</span>
-            </ToggleGroupPrimitive.Item>
-          ))}
-        </ToggleGroupPrimitive.Root>
+          onChange={(next) => gate.choose(tierForLook(next), () => setLook(next))}
+          options={LOOKS.map((candidate) => ({
+            id: candidate.id,
+            label: candidate.name,
+            blurb: candidate.blurb,
+            badge: <ProBadge tier={tierForLook(candidate.id)} />,
+            preview: <LookPreview look={candidate.id} games={picked} />,
+            itemClassName: 'look-option',
+            itemProps: gate.itemProps(tierForLook(candidate.id)),
+          }))}
+        />
         <ProNotice id={gate.noticeId} shown={gate.notice} />
       </div>
     </SettingRow>
@@ -149,7 +139,11 @@ export function DetailRow() {
   const detail = useUI((s) => s.detail);
   const setDetail = useUI((s) => s.setDetail);
   return (
-    <SettingRow label="Detail" hint="Minimal hides explanations and labels; figures, names and times stay.">
+    <SettingRow
+      label="Detail"
+      kind="choice"
+      hint="Minimal hides explanations and labels; figures, names and times stay."
+    >
       <Segmented ariaLabel="Detail" options={DETAIL_OPTIONS} value={detail} onChange={setDetail} />
     </SettingRow>
   );
@@ -162,7 +156,11 @@ export function VibrationRow() {
   const setVibration = useUI((s) => s.setVibration);
   if (!touch) return null;
   return (
-    <SettingRow label="Vibration" hint="A short buzz when a swipe completes, a bar is dragged or a tick is tapped.">
+    <SettingRow
+      label="Vibration"
+      kind="toggle"
+      hint="A short buzz when a swipe completes, a bar is dragged or a tick is tapped."
+    >
       <Toggle
         checked={vibration}
         ariaLabel="Vibration"

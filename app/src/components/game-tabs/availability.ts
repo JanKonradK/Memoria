@@ -35,7 +35,7 @@ const QUEST_CATALOGS = new Set(
 export function gameTabAvailable(
   game: Game,
   tab: GameTab,
-  { state, now }: { state: Pick<AppState, 'events'>; now: number },
+  { state, now }: { state: Pick<AppState, 'events' | 'questMarks'>; now: number },
 ): boolean {
   if (tab === 'track' || tab === 'events' || tab === 'codes' || tab === 'notes' || tab === 'pulls') return true;
   const preset = game.presetKey ?? presetForGame(game)?.key;

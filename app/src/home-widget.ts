@@ -1,5 +1,8 @@
 import { registerPlugin } from '@capacitor/core';
 import {
+  ACTION_SPECS,
+  AppActionSchema,
+  applyAction,
   buildUrgencyContext,
   gameGlance,
   presetForGame,
@@ -10,8 +13,10 @@ import {
 } from '@memoria/shared';
 import { logoRing } from './game-logo-colors';
 import { isNativeApp } from './native';
+import { routeFromUrl, tabForRoute } from './routes';
 import { useApp } from './store';
 import { useUI } from './ui-store';
+import { uid } from './util';
 import { openGame } from './workspace-navigation';
 
 const HomeWidget = registerPlugin<{
@@ -20,11 +25,21 @@ const HomeWidget = registerPlugin<{
   placedGames?(): Promise<{ ids?: string[] }>;
 }>('HomeWidget');
 
+/** A widget tap waiting for the app: `{ id, kind, args, ts }`, or a legacy `{ gameId, at }` tick. */
+type WidgetQueueEntry = { id?: unknown; kind?: unknown; args?: unknown; ts?: unknown; gameId?: unknown; at?: unknown };
+
+/** The widget's own act: every tickable daily of one game, as pressing the ring does. */
+const DAILIES_DONE = 'dailies.complete';
+
 /**
- * Dailies ticked on the widget, applied once the saved data is in. A tick from
- * before the game's latest daily reset belonged to a day that is over.
+ * Taps queued on the home screen widgets, applied once the saved data is in.
+ * "Dailies done" (and the `{ gameId, at }` ticks older builds queued) completes
+ * a game's dailies, unless the tap was before the game's latest daily reset: it
+ * belonged to a day that is over. Any shared action (shared/src/actions.ts)
+ * goes through the same handlers as the app, once per queue entry. Returns what
+ * was applied: game ids for dailies, entry ids for actions.
  */
-export function applyWidgetTicks(raw: string, now: number): string[] {
+export function applyWidgetActions(raw: string, now: number): string[] {
   let queue: unknown;
   try {
     queue = JSON.parse(raw);
@@ -33,20 +48,42 @@ export function applyWidgetTicks(raw: string, now: number): string[] {
   }
   if (!Array.isArray(queue)) return [];
   const applied: string[] = [];
-  const { state, completeDailies } = useApp.getState();
-  for (const item of queue as Array<{ gameId?: unknown; at?: unknown }>) {
-    if (typeof item?.gameId !== 'string' || typeof item.at !== 'number' || item.at > now) continue;
-    const game = state.games.find((candidate) => candidate.id === item.gameId && !candidate.deleted);
-    if (!game || applied.includes(game.id) || nextDailyReset(game, item.at) !== nextDailyReset(game, now)) continue;
-    completeDailies(game.id);
-    applied.push(game.id);
+  for (const item of queue as WidgetQueueEntry[]) {
+    if (!item || typeof item !== 'object') continue;
+    const legacy = typeof item.gameId === 'string';
+    const kind = legacy ? DAILIES_DONE : item.kind;
+    const args = (legacy ? { gameId: item.gameId } : item.args) as Record<string, unknown> | null;
+    const at = legacy ? item.at : item.ts;
+    if (typeof at !== 'number' || at > now || !args || typeof args !== 'object') continue;
+    if (kind === DAILIES_DONE) {
+      const { state, completeDailies } = useApp.getState();
+      const game = state.games.find((candidate) => candidate.id === args.gameId && !candidate.deleted);
+      if (!game || applied.includes(game.id) || nextDailyReset(game, at) !== nextDailyReset(game, now)) continue;
+      completeDailies(game.id);
+      applied.push(game.id);
+      continue;
+    }
+    const id = typeof item.id === 'string' ? item.id : null;
+    const parsed = AppActionSchema.safeParse({ ...args, kind });
+    if (!id || applied.includes(id) || !parsed.success) continue;
+    const action = parsed.data;
+    useApp
+      .getState()
+      .batch(
+        (state) => applyAction(state, action, { via: 'widget', now, makeId: uid }).state,
+        ACTION_SPECS[action.kind].label,
+      );
+    applied.push(id);
   }
   return applied;
 }
 
+/** The name older callers use. */
+export const applyWidgetTicks = applyWidgetActions;
+
 async function takeWidgetTicks() {
   const { queue } = await HomeWidget.takeQueue();
-  const run = () => applyWidgetTicks(queue, Date.now());
+  const run = () => applyWidgetActions(queue, Date.now());
   if (useApp.getState().loaded) return void run();
   const stop = useApp.subscribe((next) => {
     if (!next.loaded) return;
@@ -78,7 +115,7 @@ export function widgetSnapshot(state: AppState, now: number, includeIds: readonl
     const dailies = (context.checklistByGame.get(game.id) ?? []).filter((item) => item.cadence === 'daily');
     return {
       id: game.id,
-      logoKey: logoSide(game),
+      logoKey: coinKey(game),
       /** The name the single-game widget's picker lists. */
       name: game.accountLabel ? `${game.name} (${game.accountLabel})` : game.name,
       label: game.accountLabel || game.short,
@@ -93,18 +130,16 @@ export function widgetSnapshot(state: AppState, now: number, includeIds: readonl
   return { generatedAt: now, rows };
 }
 
-/** The coin side the app shows for this game, as a cache key. */
-function logoSide(game: Game): string {
-  const key = game.presetKey ?? game.id;
-  const back = Boolean(useUI.getState().logoFlipped[key]);
-  return `${key}:${back ? 'back' : 'front'}:${game.short}:${game.name}`;
+/** The coin as the app draws it for this game, as a cache key. */
+function coinKey(game: Game): string {
+  return `${game.presetKey ?? game.id}:${game.short}:${game.name}`;
 }
 
 const coins = new Map<string, string>();
 
 /** The game's coin as the app draws it: its name on a dark disc, as a PNG without the data URL prefix. */
 async function coinImage(game: Game): Promise<string> {
-  const key = logoSide(game);
+  const key = coinKey(game);
   const cached = coins.get(key);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
@@ -112,8 +147,7 @@ async function coinImage(game: Game): Promise<string> {
   const draw = canvas.getContext('2d');
   if (!draw) return '';
   const half = COIN_PX / 2;
-  const back = key.includes(':back:');
-  draw.fillStyle = back ? '#1f2026' : '#16171b';
+  draw.fillStyle = '#16171b';
   draw.beginPath();
   draw.arc(half, half, half, 0, Math.PI * 2);
   draw.fill();
@@ -126,7 +160,7 @@ async function coinImage(game: Game): Promise<string> {
     // The artwork's coin is the disc at 116..908 in its 1024 box.
     draw.scale(COIN_PX / 792, COIN_PX / 792);
     draw.translate(-116, -116);
-    draw.fill(new Path2D(back ? art.back : (LOGO_FRONTS[artKey!] ?? art.back)));
+    draw.fill(new Path2D(LOGO_FRONTS[artKey!] ?? art.back));
   } else {
     const text = game.short;
     draw.font = `bold ${Math.round(COIN_PX * 0.3)}px sans-serif`;
@@ -158,18 +192,41 @@ async function pushSnapshot() {
 }
 
 /**
- * `memoria://game/<id>` opens that game, `memoria://scan` (the Quick Scan
- * widget) the camera reader; anything else opens Today.
+ * `memoria://game/<id>[/<tab>]` opens that game, `memoria://scan` the camera
+ * reader, `memoria://settings[/<section>]`, `memoria://backlog[/<preset>]` and
+ * `memoria://calendar[/<view>]` their screens (the old `notes` and Calendar
+ * Agenda and Soon links open their Backlog views); anything else opens Today.
  */
 export function openFromWidget(url: string) {
-  if (/^memoria:\/\/scan\/?$/.test(url)) {
+  if (!url.startsWith('memoria://')) return;
+  const route = routeFromUrl(url);
+  if (route.place === 'scan') {
     void import('./connectors').then(({ scanWithCamera }) => scanWithCamera()).catch(() => undefined);
     return;
   }
-  const match = /^memoria:\/\/game\/(.+)$/.exec(url);
-  const gameId = match ? decodeURIComponent(match[1]!) : null;
-  if (gameId && useApp.getState().state.games.some((game) => game.id === gameId && !game.deleted)) openGame(gameId);
-  else if (url.startsWith('memoria://')) useUI.getState().setTab('today');
+  if (route.place === 'games') {
+    if (route.gameId && useApp.getState().state.games.some((game) => game.id === route.gameId && !game.deleted)) {
+      if (route.tab) useUI.getState().setGameTab(route.tab);
+      openGame(route.gameId);
+      return;
+    }
+    useUI.getState().setTab('today');
+    return;
+  }
+  if (route.place === 'settings') {
+    if (route.section) {
+      useUI.getState().openSettings(route.section);
+      return;
+    }
+  }
+  if (route.place === 'backlog') {
+    const live =
+      route.gameId && useApp.getState().state.games.some((game) => game.id === route.gameId && !game.deleted);
+    useUI.getState().openBacklog({ preset: route.preset ?? 'all', ...(live ? { gameId: route.gameId } : {}) });
+    return;
+  }
+  if (route.place === 'calendar' && route.view) useUI.getState().setTimelineView(route.view);
+  useUI.getState().setTab(tabForRoute(route));
 }
 
 export function initHomeWidget(): () => void {
@@ -182,10 +239,6 @@ export function initHomeWidget(): () => void {
   };
   const stopApp = useApp.subscribe((next, prior) => {
     if (next.state !== prior.state) push();
-  });
-  // A flipped coin shows its other side on the widget too.
-  const stopUI = useUI.subscribe((next, prior) => {
-    if (next.logoFlipped !== prior.logoFlipped) push();
   });
   const resume = () => {
     push();
@@ -204,7 +257,6 @@ export function initHomeWidget(): () => void {
     active = false;
     clearTimeout(timer);
     stopApp();
-    stopUI();
     document.removeEventListener('visibilitychange', resume);
     void listener.then((handle) => handle.remove()).catch(() => undefined);
   };

@@ -62,3 +62,25 @@ describe('Android build entitlements', () => {
     await expect(initEntitlements()).resolves.toMatchObject({ tier: 'free', proUnlocked: false, billingReady: false });
   });
 });
+
+describe('the Pro feature table', () => {
+  it('lists every Pro option once, by kind, and leaves anything else free', async () => {
+    const { FEATURES, STORE_PRO_FEATURES, tierOf } = await load();
+    expect(new Set(STORE_PRO_FEATURES.map((feature) => feature.id)).size).toBe(STORE_PRO_FEATURES.length);
+    expect(FEATURES['pro.looks']).toEqual({ tier: 'pro', kind: 'cosmetic' });
+    expect(FEATURES['pro.backdrops']).toEqual({ tier: 'pro', kind: 'cosmetic' });
+    expect(FEATURES['pro.card-themes']).toEqual({ tier: 'pro', kind: 'cosmetic' });
+    for (const id of ['pro.archive', 'pro.import', 'pro.multi-account', 'pro.widgets', 'pro.presets'])
+      expect(FEATURES[id]).toEqual({ tier: 'pro', kind: 'feature' });
+    expect(tierOf('pro.import')).toBe('pro');
+    expect(tierOf('bulk-catch-up')).toBe('free');
+  });
+
+  it('keeps the per-look and per-palette tiers', async () => {
+    const { tierForLook, tierForPalette } = await load();
+    expect(tierForLook('classic')).toBe('free');
+    expect(tierForLook('glass')).toBe('pro');
+    expect(tierForPalette('kanagawa-wave')).toBe('pro');
+    expect(tierForPalette('not-a-palette')).toBe('free');
+  });
+});

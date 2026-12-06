@@ -3,6 +3,7 @@ import {
   endsOvernight,
   EVENT_STEPS,
   eventPartsDone,
+  eventRef,
   morningOf,
   type EnergyBank,
   type EnergyStep,
@@ -15,19 +16,23 @@ import {
 import { useApp } from '../../store';
 import { useUI } from '../../ui-store';
 import { haptic } from '../../hooks';
+import { useHoldStep } from '../../hold';
 import { useScrub } from '../../scrub';
 import { SwipeRow, type SwipeAction } from '../../swipe-row';
 import { clamp, intOr } from '../../util';
 import { passSession } from '../../session-focus';
 import { openGame } from '../../workspace-navigation';
 import { ValueStepper } from '../EnergyRow';
+import { togglePinned } from '../EventPeek';
 import { EventTick } from '../GameCard';
 import { GameLogo } from '../GameLogo';
 import { NightMark } from '../NightMark';
 import { Pill, Tick } from '../primitives';
 import { Tooltip } from '../ui';
 import { useCheckInClaim } from '../CheckInClaim';
+import { useContextMenu, type ContextMenuEntry } from '../workspace/ContextMenu';
 import { cadenceNoun, countdown, hhmm, stepTone } from './step-format';
+import { isEventDone } from '../../event-status';
 
 export interface StepGame {
   game: Game;
@@ -98,6 +103,63 @@ export function BankMeter({ bank, color, owner }: { bank: EnergyBank; color: str
 /** A press on the tray must not take focus from the field it changes: the keyboard stays up. */
 const keepFocus = (event: { preventDefault: () => void }) => event.preventDefault();
 const TRAY_STEPS = [-10, -1, 1, 10] as const;
+
+function TrayStepChip({ delta, name, onStep }: { delta: number; name: string; onStep: (delta: number) => void }) {
+  const hold = useHoldStep(onStep);
+  const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const gesture = useRef<{ x: number; y: number; stepped: boolean; cancelled: boolean } | null>(null);
+  const stop = () => {
+    clearTimeout(pending.current);
+    hold.clear();
+  };
+  useEffect(() => () => clearTimeout(pending.current), []);
+  return (
+    <button
+      type="button"
+      className="today-step-chip numeral"
+      data-hold-step=""
+      data-holding={hold.holding || undefined}
+      aria-label={`${delta > 0 ? 'Increase' : 'Decrease'} ${name} by ${Math.abs(delta)}`}
+      onMouseDown={keepFocus}
+      onPointerDown={(e) => {
+        keepFocus(e);
+        if (!e.isPrimary || e.button !== 0) return;
+        stop();
+        const press = { x: e.clientX, y: e.clientY, stepped: false, cancelled: false };
+        gesture.current = press;
+        if (e.pointerType === 'mouse') {
+          press.stepped = true;
+          hold.start(delta);
+        } else {
+          pending.current = setTimeout(() => {
+            press.stepped = true;
+            hold.start(delta);
+          }, 280);
+        }
+      }}
+      onPointerMove={(e) => {
+        const press = gesture.current;
+        if (press && Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) {
+          press.cancelled = true;
+          stop();
+        }
+      }}
+      onPointerUp={stop}
+      onPointerLeave={stop}
+      onPointerCancel={() => {
+        if (gesture.current) gesture.current.cancelled = true;
+        stop();
+      }}
+      onClick={(e) => {
+        const press = gesture.current;
+        if (e.detail === 0 || !press || (!press.stepped && !press.cancelled)) onStep(delta);
+        gesture.current = null;
+      }}
+    >
+      {delta > 0 ? `+${delta}` : `−${-delta}`}
+    </button>
+  );
+}
 
 /**
  * The bar's value, as the card enters it: type it, or step it by one. The ±1
@@ -213,17 +275,7 @@ function EnergyControl({
           }}
         >
           {TRAY_STEPS.map((delta) => (
-            <button
-              key={delta}
-              type="button"
-              className="today-step-chip numeral"
-              aria-label={`${delta > 0 ? 'Increase' : 'Decrease'} ${step.name} by ${Math.abs(delta)}`}
-              onPointerDown={keepFocus}
-              onMouseDown={keepFocus}
-              onClick={() => stepBy(delta)}
-            >
-              {delta > 0 ? `+${delta}` : `−${-delta}`}
-            </button>
+            <TrayStepChip key={delta} delta={delta} name={step.name} onStep={stepBy} />
           ))}
           <span aria-hidden className="today-step-tray-rule" />
           <button
@@ -387,7 +439,7 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
 
 function EventControl({ step, ink }: { step: EventStep; ink: string }) {
   const toggleEventDone = useApp((store) => store.toggleEventDone);
-  const done = step.event.done === true;
+  const done = useApp((store) => isEventDone(store.state, step.event));
   return (
     <button
       type="button"
@@ -412,10 +464,11 @@ function useStepSwipes(step: TodayStep): { right: SwipeAction | null; left: Swip
   const restartTaskTimer = useApp((store) => store.restartTaskTimer);
   const advanceTaskTimer = useApp((store) => store.advanceTaskTimer);
   const setEventProgress = useApp((store) => store.setEventProgress);
+  const questMarks = useApp((store) => store.state.questMarks);
   if (step.kind === 'energy') return { right: null, left: null };
   if (step.kind === 'event') {
     const { event } = step;
-    const done = event.done === true;
+    const done = isEventDone({ questMarks }, event);
     const set = (to: 'done' | 'none') => () => setEventProgress(event.id, to);
     return {
       right: done ? null : { label: 'Done', run: set('done') },
@@ -508,6 +561,110 @@ export function StepRow({
   const tone = stepTone(step, group, settings, now);
   const swipes = useStepSwipes(step);
   const unmeasured = step.kind === 'energy' && step.unmeasured === true;
+  const menu = useContextMenu<HTMLLIElement>(() => {
+    const items: ContextMenuEntry[] = [];
+    const ui = useUI.getState();
+    const store = useApp.getState();
+    const openLinks: ContextMenuEntry[] = [
+      { kind: 'separator', id: 'sep-nav' },
+      {
+        id: 'drawer',
+        label: `Open ${game.game.short || game.game.name} drawer`,
+        onSelect: () => ui.openDrawer(game.game.id),
+      },
+      { id: 'game', label: `Open ${game.game.name}`, onSelect: () => openGame(game.game.id) },
+    ];
+    if (step.kind === 'energy') {
+      const setReading = (value: number, text: string) =>
+        runWithUndo(text, () => {
+          store.setEnergy(step.resourceId, value);
+          passSession(game.game.id, 'energy');
+        });
+      items.push(
+        {
+          id: 'enter',
+          label: 'Enter reading',
+          onSelect: () => {
+            const input = document.querySelector<HTMLInputElement>(
+              `[data-step="${CSS.escape(step.key)}"] .energy-value-input`,
+            );
+            input?.focus();
+            input?.select();
+          },
+        },
+        { id: 'zero', label: 'Spent all (0)', onSelect: () => setReading(0, `${step.name} set to 0`) },
+        {
+          id: 'full',
+          label: `Set to full (${step.cap})`,
+          onSelect: () => setReading(step.cap, `${step.name} set to full`),
+        },
+        ...openLinks,
+      );
+    } else if (step.kind === 'task') {
+      const { item } = step;
+      if (item.mode === 'count') {
+        items.push({
+          id: 'count',
+          label: item.done ? `Reset ${what}` : `+1 ${what} (${item.countDone + 1}/${item.countTarget})`,
+          onSelect: () =>
+            item.done
+              ? runWithUndo(`${what} reset`, () => store.setTaskCount(item.taskId, item.periodKey, 0))
+              : store.setTaskCount(item.taskId, item.periodKey, Math.min(item.countTarget, item.countDone + 1)),
+        });
+      } else if (item.mode === 'timer') {
+        const stepped = item.timerRunning && item.timerStepMinutes != null;
+        items.push({
+          id: 'timer',
+          label: stepped
+            ? `Take ${item.timerStepMinutes}m off timer`
+            : item.done
+              ? 'Restart timer'
+              : 'Collect & resend',
+          onSelect: () => {
+            if (stepped) store.advanceTaskTimer(item.taskId, item.periodKey, item.timerStepMinutes ?? 0);
+            else
+              runWithUndo(item.done ? `${what} restarted` : `${what} timer started`, () =>
+                store.restartTaskTimer(item.taskId, item.periodKey),
+              );
+          },
+        });
+      } else {
+        items.push({
+          id: 'toggle',
+          label: item.done ? 'Mark not done' : 'Mark done',
+          onSelect: () => store.setTaskDone(item.taskId, item.periodKey, !item.done),
+        });
+      }
+      items.push(...openLinks);
+    } else {
+      const evDone = isEventDone({ questMarks: store.state.questMarks }, step.event);
+      items.push(
+        {
+          id: 'toggle',
+          label: evDone ? 'Mark not done' : 'Mark done',
+          onSelect: () => store.toggleEventDone(step.event.id),
+        },
+        {
+          id: 'pin',
+          label: step.event.pinned ? 'Unpin event' : 'Pin event',
+          onSelect: () => togglePinned(step.event),
+        },
+        {
+          id: 'backlog',
+          label: 'Open in Backlog',
+          onSelect: () => ui.openBacklog({ gameId: game.game.id, preset: 'all', focusRef: eventRef(step.event) }),
+        },
+        {
+          id: 'edit',
+          label: 'Edit event',
+          onSelect: () => ui.openSheet({ kind: 'event', gameId: game.game.id, eventId: step.event.id }),
+        },
+        { kind: 'separator', id: 'sep-nav' },
+        { id: 'game', label: `Open ${game.game.name}`, onSelect: () => openGame(game.game.id) },
+      );
+    }
+    return { label: what, items };
+  });
   return (
     <SwipeRow
       as="li"
@@ -520,6 +677,7 @@ export function StepRow({
       data-done={step.done || undefined}
       data-tone={step.done ? undefined : tone}
       style={{ '--step-ink': game.ink } as CSSProperties}
+      {...menu}
     >
       <span className="today-step-idx numeral" aria-hidden>
         {index}

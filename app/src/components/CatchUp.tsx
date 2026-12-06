@@ -235,7 +235,15 @@ function Version({ digest, unread, lead }: { digest: VersionDigest; unread: bool
   );
 }
 
-function NextStream({ state, game, now }: { state: Pick<AppState, 'events' | 'settings'>; game: Game; now: number }) {
+function NextStream({
+  state,
+  game,
+  now,
+}: {
+  state: Pick<AppState, 'events' | 'questMarks' | 'settings'>;
+  game: Game;
+  now: number;
+}) {
   const next = nextBroadcast(state, game.id, now);
   if (!next) return null;
   const zone = state.settings.localTz;
@@ -277,7 +285,9 @@ function LastStream({ presetKey, now }: { presetKey: string | undefined; now: nu
  * beside its livestreams and the codes that still work.
  */
 export function CatchUpView({ game, now }: { game: Game; now: number }) {
-  const state = useApp(useShallow((s) => ({ events: s.state.events, settings: s.state.settings })));
+  const state = useApp(
+    useShallow((s) => ({ events: s.state.events, questMarks: s.state.questMarks, settings: s.state.settings })),
+  );
   const markRead = useApp((store) => store.markCatchUpRead);
   const preset = presetForGame(game)?.key;
   const digests = useMemo(() => digestsForGame(preset), [preset]);

@@ -25,9 +25,15 @@ const nav = (page: Page) => page.getByRole('navigation', { name: 'Primary' });
 
 test('a game’s old notes become a note of their own', async ({ page }) => {
   await seed(page);
-  await nav(page).getByRole('button', { name: 'Notes', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'Notes', exact: true })
+    .click();
+  await page.getByRole('button', { name: /^Games shown:/ }).click();
+  await page.getByRole('menuitemradio', { name: /^Genshin Impact/ }).click();
   // Each preset brings its own notes text; it now stands as that game's first note.
-  await expect(page.getByRole('list', { name: 'Genshin Impact notes' }).locator('.note')).toHaveCount(1);
+  await expect(page.locator('.note')).toHaveCount(1);
   const games = await page.evaluate(async () => {
     const { useApp } = await import(/* @vite-ignore */ '/src/store.ts');
     return useApp.getState().state.games.map((game: { notes?: string }) => game.notes ?? '');
@@ -37,8 +43,11 @@ test('a game’s old notes become a note of their own', async ({ page }) => {
 
 test('a note is written, ticked, coloured, pinned, deleted and brought back', async ({ page }) => {
   await seed(page);
-  await nav(page).getByRole('button', { name: 'Notes', exact: true }).click();
-  await page.getByRole('button', { name: 'General', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'Notes', exact: true })
+    .click();
   await page.getByRole('button', { name: 'New note', exact: true }).click();
   await page.getByRole('textbox', { name: 'Title' }).fill('This patch');
   const body = page.getByRole('textbox', { name: 'Note', exact: true });
@@ -78,18 +87,24 @@ test('a note is written, ticked, coloured, pinned, deleted and brought back', as
   await expect(page.locator('.note')).toHaveCount(before);
 });
 
-test('down a wide screen the rail runs Today, Calendar, Notes, Games, with Settings at the foot', async ({ page }) => {
+test('down a wide screen the rail runs Today, Backlog, Calendar, Games, with Settings at the foot', async ({
+  page,
+}) => {
   await seed(page);
   const upright = await page.evaluate(() => matchMedia('(orientation: portrait)').matches);
   const names = await nav(page)
     .locator('.rail-places .rail-view, .rail-foot .rail-place')
     .evaluateAll((nodes) => nodes.map((node) => node.querySelector('.rail-label')?.textContent));
   expect(names).toEqual(
-    upright ? ['Calendar', 'Games', 'Today', 'Notes', 'Settings'] : ['Today', 'Calendar', 'Notes', 'Games', 'Settings'],
+    upright
+      ? ['Calendar', 'Games', 'Today', 'Backlog', 'Settings']
+      : ['Today', 'Backlog', 'Calendar', 'Games', 'Settings'],
   );
-  // Alt+3 is Notes whichever order the dock shows.
+  // Alt+2 is Backlog whichever order the dock shows; Alt+3 is Calendar.
+  await page.keyboard.press('Alt+2');
+  await expect(page.getByRole('heading', { level: 1, name: 'Backlog' })).toBeVisible();
   await page.keyboard.press('Alt+3');
-  await expect(page.getByRole('heading', { level: 1, name: 'Notes' })).toBeVisible();
+  await expect(page.getByRole('heading', { level: 1, name: 'Calendar' })).toBeVisible();
 });
 
 test('the month lists what ends each day and the day panel offers what is still running', async ({ page }) => {
@@ -105,20 +120,20 @@ test('the month lists what ends each day and the day panel offers what is still 
   await expect(page.locator(wide ? '.cal-end' : '.cal-dots i').first()).toBeVisible();
 });
 
-test('Ending soon says how the day stands and suggests what to do next', async ({ page }) => {
+test('Ending soon lists unfinished events within 14 days and ticks them off', async ({ page }) => {
   await seed(page);
-  await nav(page).getByRole('button', { name: 'Calendar', exact: true }).click();
+  await nav(page).getByRole('button', { name: 'Backlog', exact: true }).click();
   await page
-    .getByRole('radiogroup', { name: 'Event view' })
+    .getByRole('radiogroup', { name: 'Backlog view' })
     .getByRole('radio', { name: 'Ending soon', exact: true })
     .click();
-  await expect(page.locator('.soon-headline')).toBeVisible();
-  await expect(page.getByRole('list', { name: 'The next 14 days' }).getByRole('listitem')).toHaveCount(14);
-  const pick = page.locator('.soon-pick').first();
-  await expect(pick).toBeVisible();
-  const id = await pick.getAttribute('data-pick');
-  await pick.getByRole('checkbox').click();
-  await expect(page.locator(`.soon-pick[data-pick="${id}"]`)).toHaveCount(0);
+  const list = page.getByRole('list', { name: 'Ending soon' });
+  const rows = list.locator('[data-event-id]');
+  await expect(rows.first()).toBeVisible();
+  const first = rows.first();
+  const id = await first.getAttribute('data-event-id');
+  await first.getByRole('button', { name: /^Mark .* done$/ }).click();
+  await expect(list.locator(`[data-event-id="${id}"]`)).toHaveCount(0);
 });
 
 test('icons come in sets, and a game can wear a symbol of its own', async ({ page }) => {

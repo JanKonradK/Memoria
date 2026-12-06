@@ -25,7 +25,19 @@ function show(events: GameEvent[]) {
 
 afterEach(() => {
   useApp.setState({ state: emptyState() });
-  useUI.setState({ timelineView: null, timelineShowFinished: false, timelineHiddenGameIds: [], timelineRange: null });
+  useUI.setState({
+    tab: 'today',
+    sheet: null,
+    timelineView: null,
+    timelineShowFinished: false,
+    timelineHiddenGameIds: [],
+    timelineRange: null,
+    scopedGameId: null,
+    backlogFocusRef: null,
+    backlogPreset: 'all',
+    drawerOpen: false,
+    drawerGameId: null,
+  });
 });
 
 const rowOf = (container: HTMLElement, id: string) =>
@@ -56,10 +68,83 @@ describe('the packed timeline', () => {
     expect(useApp.getState().state.events[0]!.done).toBe(false);
   });
 
-  it('opens the quick view from a bar', () => {
-    show([makeEvent({ id: 'e', gameId: game.id, name: 'Story', start: NOW - DAY, end: NOW + DAY })]);
+  it('opens an event bar on its branch in the Backlog, scoped to its game', () => {
+    show([
+      makeEvent({ id: 'e', gameId: game.id, name: 'Story', type: 'event', start: NOW - DAY, end: NOW + DAY }),
+      makeEvent({
+        id: 'k',
+        gameId: game.id,
+        name: 'Keyed',
+        type: 'event',
+        sourceKey: 'tl:keyed',
+        start: NOW - DAY,
+        end: NOW + DAY,
+      }),
+    ]);
     fireEvent.click(screen.getByRole('button', { name: 'Open Testland event: Story' }));
-    expect(useUI.getState().sheet).toEqual({ kind: 'eventPeek', eventId: 'e' });
+    expect(useUI.getState()).toMatchObject({
+      tab: 'backlog',
+      backlogPreset: 'all',
+      scopedGameId: game.id,
+      backlogFocusRef: 'ev:id:e',
+      sheet: null,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Open Testland event: Keyed' }));
+    expect(useUI.getState().backlogFocusRef).toBe('ev:tl:keyed');
+  });
+
+  it('opens a banner bar on the game drawer’s Pulls in one tap, and maintenance in the quick view', () => {
+    show([
+      makeEvent({ id: 'b', gameId: other.id, name: 'Limited', type: 'banner', start: NOW - DAY, end: NOW + DAY }),
+      makeEvent({
+        id: 'm',
+        gameId: game.id,
+        name: 'Downtime',
+        type: 'maintenance',
+        start: NOW + HOUR,
+        end: NOW + 3 * HOUR,
+      }),
+    ]);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Otherland event: Limited' }));
+    expect(useUI.getState()).toMatchObject({ drawerOpen: true, drawerGameId: other.id, drawerSection: 'pulls' });
+    expect(useUI.getState().tab).not.toBe('backlog');
+    fireEvent.click(screen.getByRole('button', { name: 'Open Testland event: Downtime' }));
+    expect(useUI.getState().sheet).toEqual({ kind: 'eventPeek', eventId: 'm' });
+  });
+
+  it('offers two views, Timeline and Month, and opens on the Timeline', () => {
+    const { container } = show([
+      makeEvent({ id: 'e', gameId: game.id, name: 'Story', start: NOW - DAY, end: NOW + DAY }),
+    ]);
+    const views = within(screen.getByRole('radiogroup', { name: 'Event view' }));
+    expect(views.getAllByRole('radio').map((item) => item.getAttribute('aria-label'))).toEqual(['Timeline', 'Month']);
+    expect(views.getByRole('radio', { name: 'Timeline' })).toHaveAttribute('aria-checked', 'true');
+    expect(container.querySelector('.timeline-board')).not.toBeNull();
+    fireEvent.click(views.getByRole('radio', { name: 'Month' }));
+    expect(useUI.getState().timelineView).toBe('month');
+    expect(container.querySelector('.timeline-board')).toBeNull();
+  });
+
+  it('sends an old Agenda or Soon view to its Backlog preset', () => {
+    useUI.getState().setTimelineView('agenda');
+    expect(useUI.getState()).toMatchObject({ tab: 'backlog', backlogPreset: 'deadline', timelineView: null });
+    useUI.getState().setTimelineView('soon');
+    expect(useUI.getState()).toMatchObject({ tab: 'backlog', backlogPreset: 'ending-soon', timelineView: null });
+  });
+
+  it('shows one game in scope with its strip, leaving the hidden lanes as they were', () => {
+    useUI.setState({ scopedGameId: other.id, timelineHiddenGameIds: [other.id] });
+    show([
+      makeEvent({ id: 'e', gameId: game.id, name: 'Here', start: NOW - DAY, end: NOW + DAY }),
+      makeEvent({ id: 'o', gameId: other.id, name: 'There', start: NOW - DAY, end: NOW + DAY }),
+    ]);
+    expect(screen.getByRole('button', { name: /^Games shown: Otherland/ })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Otherland at a glance' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Open Otherland event: There' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Open Testland event: Here' })).toBeNull();
+    expect(useUI.getState().timelineHiddenGameIds).toEqual([other.id]);
+    fireEvent.click(screen.getByRole('button', { name: 'Drawer' }));
+    expect(useUI.getState()).toMatchObject({ drawerOpen: true, drawerGameId: other.id, drawerSection: 'resources' });
   });
 
   it('collapses a game to one summary line', () => {

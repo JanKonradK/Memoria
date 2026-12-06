@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, calendarAxe, showTimeline } from './support';
+import { openGame, openSettings, calendarAxe, showTimeline } from './support';
 import { emptyState } from '@memoria/shared';
 import { makeEvent, makeGame } from '../../shared/test/helpers';
 
-test('an event on the calendar opens a quick view where it is pinned and ticked off', async ({ page }, info) => {
+test('an event quick view lets you pin, track progress, edit, and tick it off', async ({ page }, info) => {
   test.skip(!['desktop', 'android-s23'].includes(info.project.name), 'Desktop dialog and phone sheet');
   const now = Date.now();
   const day = 86_400_000;
@@ -35,11 +35,10 @@ test('an event on the calendar opens a quick view where it is pinned and ticked 
     buffer: Buffer.from(JSON.stringify(state)),
   });
   await page.getByRole('button', { name: 'Merge backup', exact: true }).click();
-  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
-  await showTimeline(page);
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await openGame(page, 'Quick view game');
 
-  const bar = page.getByRole('button', { name: 'Open Quick view game event: Anniversary story', exact: true });
-  await bar.click();
+  await page.getByRole('button', { name: /Anniversary story/ }).click();
   const view = page.getByRole('dialog', { name: 'Anniversary story' });
   await expect(view).toBeVisible();
   // The quick view is not the editor: nothing to type into.
@@ -62,9 +61,17 @@ test('an event on the calendar opens a quick view where it is pinned and ticked 
   await expect(status.getByRole('radio', { name: 'Partly done', exact: true })).toBeChecked();
   await page.keyboard.press('Escape');
   await expect(view).toHaveCount(0);
+
+  // Calendar marks the pinned bar and exposes the pinned chip to reopen quick view.
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('button', { name: 'Calendar', exact: true })
+    .click();
+  await showTimeline(page);
   await expect(page.locator('[data-event-id="quick-event"] [data-event-bar]')).toHaveAttribute('data-pinned', 'true');
 
-  await bar.click();
+  const chip = page.locator('[data-pinned-chip="quick-event"]');
+  await chip.click();
   await view.getByRole('button', { name: 'Edit', exact: true }).click();
   await expect(page.getByRole('dialog', { name: 'Edit event' }).getByRole('textbox', { name: 'Name' })).toHaveValue(
     'Anniversary story',
@@ -72,7 +79,7 @@ test('an event on the calendar opens a quick view where it is pinned and ticked 
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 
-  await bar.click();
+  await chip.click();
   await view.getByRole('button', { name: 'Mark done', exact: true }).click();
   // Marking done is the last thing you do in the quick view, so it closes.
   await expect(view).toHaveCount(0);

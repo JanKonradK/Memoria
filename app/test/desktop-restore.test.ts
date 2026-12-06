@@ -8,6 +8,13 @@ const fixture = vi.hoisted(() => ({
 }));
 vi.mock('idb-keyval', () => ({
   get: vi.fn(async (key: string) => fixture.idb.get(key)),
+  getMany: vi.fn(async (keys: string[]) => keys.map((key) => fixture.idb.get(key))),
+  setMany: vi.fn(async (entries: [string, unknown][]) => {
+    for (const [key, value] of entries) fixture.idb.set(key, value);
+  }),
+  delMany: vi.fn(async (keys: string[]) => {
+    for (const key of keys) fixture.idb.delete(key);
+  }),
   set: vi.fn(async (key: string, value: unknown) => {
     fixture.idb.set(key, value);
   }),

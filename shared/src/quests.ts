@@ -9,10 +9,9 @@ import type { CustomQuest, QuestKind, QuestMark, QuestState } from './types';
  */
 
 const text = (max: number) => z.string().trim().min(1).max(max);
-const questId = z
-  .string()
-  .regex(/^[a-z0-9][a-z0-9-]{0,119}$/)
-  .max(120);
+/** A catalog quest id; the feed's `quest` link and node refs use the same rule. */
+export const QUEST_ID_PATTERN = /^[a-z0-9][a-z0-9-]{0,119}$/;
+const questId = z.string().regex(QUEST_ID_PATTERN).max(120);
 
 export const QuestPartSchema = z.object({
   id: z.string().min(1).max(60),

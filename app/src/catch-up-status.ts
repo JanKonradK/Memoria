@@ -1,6 +1,7 @@
 import { presetForGame, type AppState, type Game } from '@memoria/shared';
 import { digestsForGame, unreadDigests, type VersionDigest } from './data/catch-up';
 import { useApp } from './store';
+import { isEventDone } from './event-status';
 
 /** How many versions of a game the player has notes for, and how many they have not read. */
 export function useCatchUpUnread(game: Game | undefined): { total: number; unread: number } {
@@ -11,11 +12,15 @@ export function useCatchUpUnread(game: Game | undefined): { total: number; unrea
 }
 
 /** The game's next livestream, from its own events, so owner edits and deletions win. */
-export function nextBroadcast(state: Pick<AppState, 'events'>, gameId: string, now: number) {
+export function nextBroadcast(state: Pick<AppState, 'events' | 'questMarks'>, gameId: string, now: number) {
   return state.events
     .filter(
       (event) =>
-        event.gameId === gameId && event.type === 'livestream' && !event.deleted && !event.done && event.end > now,
+        event.gameId === gameId &&
+        event.type === 'livestream' &&
+        !event.deleted &&
+        event.end > now &&
+        !isEventDone(state, event),
     )
     .sort((a, b) => a.start - b.start)
     .map((event) => ({ event, estimated: /predicted window/i.test(event.name) }))[0];

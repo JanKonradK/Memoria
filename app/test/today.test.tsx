@@ -1,13 +1,40 @@
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { completionId, emptyState, taskPeriodKey, type AppState, type Game } from '@memoria/shared';
-import { beforeEach, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TodayPage } from '../src/components/Today';
 import { useApp } from '../src/store';
 import { useUI } from '../src/ui-store';
 import { TooltipProvider } from '../src/components/ui';
 import { gameAccountTag } from '../src/components/roster';
 import { makeTask } from '../../shared/test/helpers';
+
+// Story lines from a fixture catalog: a two-act chain, a lone main quest, and an unchained pool.
+const CATALOG = vi.hoisted(() => {
+  const quest = (id: string, title: string, parts: number, kind: 'main' | 'story', requires: string[] = []) => ({
+    id,
+    kind,
+    series: kind === 'main' ? 'Chapter VII' : 'Agent Trust',
+    title,
+    characters: [],
+    requires,
+    parts: Array.from({ length: parts }, (_, i) => ({ id: String(i + 1), title: `${title} ${i + 1}`, characters: [] })),
+  });
+  return [
+    quest('archon-ch7-act4', 'Act IV', 2, 'main'),
+    quest('archon-ch7-act5', 'Act V', 3, 'main', ['archon-ch7-act4']),
+    quest('lone-mission', 'Lone mission', 1, 'main'),
+    ...Array.from({ length: 5 }, (_, i) => quest(`trust-${i}`, `Trust ${i}`, 1, 'story')),
+  ];
+});
+vi.mock('../src/data/quest-catalogs', () => {
+  const loaded = { key: 'genshin', quests: CATALOG, lines: [], reviewed: null, skipped: 0, error: '' };
+  return {
+    useQuestCatalogs: (keys: (string | null)[]) => (keys.includes('genshin') ? { genshin: loaded } : {}),
+    useQuestCatalog: (key: string | null) => (key === 'genshin' ? loaded : null),
+    loadQuestCatalog: async () => loaded,
+  };
+});
 
 const NOW = Date.UTC(2026, 9, 6, 12);
 const game = (id: string, sort: number): Game => ({
@@ -64,7 +91,16 @@ const row = (name: string) => screen.getByRole('button', { name: `Open ${name}`,
 
 beforeEach(() => {
   useApp.setState({ state: fixture(), loaded: true });
-  useUI.setState({ tab: 'today', sheet: null, focusedGameId: null, todayView: 'games' });
+  useUI.setState({
+    tab: 'today',
+    sheet: null,
+    focusedGameId: null,
+    todayView: 'games',
+    scopedGameId: null,
+    backlogFocusRef: null,
+    drawerOpen: false,
+    undoNotice: null,
+  });
 });
 
 it('lists every game in one list, soonest first, with paused games last', () => {
@@ -298,4 +334,93 @@ it('offers undo after resetting a done count task or restarting a timer task on 
   expect(useApp.getState().state.tasks.find((t) => t.id === expeditions.id)?.timerEndsAt).toBeGreaterThan(NOW);
   act(() => timerNotice?.undo());
   expect(useApp.getState().state.tasks.find((t) => t.id === expeditions.id)?.timerEndsAt).toBe(NOW - 60_000);
+});
+
+describe('one game in scope', () => {
+  it('narrows the games, steps and agenda to it and shows its strip', () => {
+    useUI.setState({ scopedGameId: 'Can rest' });
+    show(<TodayPage now={NOW} />);
+    expect(screen.getByRole('button', { name: /^Games shown: Can rest/ })).toBeInTheDocument();
+    const names = within(screen.getByRole('list', { name: 'Games' }))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-roster-game'));
+    expect(names).toEqual(['Can rest']);
+    expect(screen.getByRole('group', { name: 'Can rest at a glance' })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Drawer' }));
+    expect(useUI.getState()).toMatchObject({ drawerOpen: true, drawerGameId: 'Can rest' });
+  });
+
+  it('shows every game again when the scope is All, or the scoped game has gone', () => {
+    useUI.setState({ scopedGameId: 'gone' });
+    show(<TodayPage now={NOW} />);
+    expect(within(screen.getByRole('list', { name: 'Games' })).getAllByRole('button')).toHaveLength(4);
+    expect(screen.queryByRole('group', { name: /at a glance/ })).toBeNull();
+  });
+});
+
+describe('Next in story', () => {
+  const DAY = 86_400_000;
+  function withGenshin() {
+    const state = fixture();
+    state.games = [...state.games, { ...game('GI', 4), name: 'Genshin Impact', presetKey: 'genshin' }];
+    state.events = [
+      {
+        id: 'reward',
+        gameId: 'GI',
+        name: 'Hour of Ruin reward',
+        type: 'event',
+        sourceKey: 'genshin:21970',
+        start: NOW - DAY,
+        end: NOW + 3 * DAY,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: NOW,
+      },
+    ];
+    useApp.setState({ state });
+  }
+  const storyRefs = () =>
+    [...document.querySelectorAll('[data-story-ref]')].map((item) => item.getAttribute('data-story-ref'));
+
+  it('surfaces one part per requires chain and the part a live event pays for, never a pool', () => {
+    withGenshin();
+    show(<TodayPage now={NOW} />);
+    expect(screen.getByRole('heading', { name: 'Next in story' })).toBeInTheDocument();
+    // The chain's next part, and Act V part 1 for the live reward event; no lone mission, no trust quests.
+    expect(storyRefs()).toEqual(['archon-ch7-act4|1', 'archon-ch7-act5|1']);
+    const linked = document.querySelector('[data-story-ref="archon-ch7-act5|1"]')!;
+    expect(linked).toHaveTextContent('3d');
+  });
+
+  it('moves along the chain one part at a time as parts are ticked, with an Undo', () => {
+    withGenshin();
+    show(<TodayPage now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Act IV 1 done' }));
+    expect(useApp.getState().state.questMarks.find((mark) => mark.id === 'GI|archon-ch7-act4|1')?.state).toBe('done');
+    expect(storyRefs()).toEqual(['archon-ch7-act4|2', 'archon-ch7-act5|1']);
+    const notice = useUI.getState().undoNotice!;
+    expect(notice.text).toBe('Act IV 1 done');
+    act(() => notice.undo());
+    expect(storyRefs()).toEqual(['archon-ch7-act4|1', 'archon-ch7-act5|1']);
+  });
+
+  it('opens a part on its branch in the Backlog', () => {
+    withGenshin();
+    show(<TodayPage now={NOW} />);
+    fireEvent.click(screen.getByRole('button', { name: /^Act IV 1/ }));
+    expect(useUI.getState()).toMatchObject({
+      tab: 'backlog',
+      backlogPreset: 'all',
+      scopedGameId: 'GI',
+      backlogFocusRef: 'archon-ch7-act4|1',
+    });
+  });
+
+  it('follows the scope: another game in scope shows no story', () => {
+    withGenshin();
+    useUI.setState({ scopedGameId: 'Can rest' });
+    show(<TodayPage now={NOW} />);
+    expect(screen.queryByRole('heading', { name: 'Next in story' })).toBeNull();
+  });
 });

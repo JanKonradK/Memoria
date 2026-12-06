@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 import type { Game } from '@memoria/shared';
-import { prefersReducedMotion } from '../flip';
-import { titleStyle } from '../fonts';
+import { titleStyle, useTitleFont } from '../fonts';
 import { contrast } from '../game-color';
 import { LOGO_ART } from '../game-logo-art';
 import { RING_A, RING_B } from '../game-logo-ring';
@@ -55,54 +54,6 @@ function useLogoFronts(wanted: boolean): Record<string, string> | null {
   );
 }
 
-const TOSS_MS = 800;
-/** Each coin's leap toward you, while it is in the air. */
-const leaps = new WeakMap<Element, Animation>();
-
-/**
- * Tosses the coin onto the side it now rests on: it leaps toward you, turns two
- * and a half times and lands, while the ring hurries one extra turn round.
- *
- * Every move is added on top of what is already there (the coin's resting turn,
- * a toss still in the air) and ends a whole number of
- * turns from where it began. So nothing jumps when a toss starts or lands, the
- * ring settles back exactly where it was, and a coin flipped
- * again in the air turns on from where it is.
- */
-function toss(coin: HTMLElement | null, ring: SVGSVGElement | null, toBack: boolean) {
-  // jsdom has no Web Animations API; there the coin simply changes side.
-  if (!coin || typeof coin.animate !== 'function' || prefersReducedMotion()) return;
-  // The resting turn has just moved half a turn, so the toss starts half a turn back.
-  const from = toBack ? -180 : 180;
-  coin.animate([{ transform: `rotateY(${from}deg)` }, { transform: `rotateY(${from + 900}deg)` }], {
-    duration: TOSS_MS,
-    easing: 'cubic-bezier(0.2, 0.65, 0.3, 1)',
-    composite: 'add',
-  });
-  // A coin already in the air turns on but does not leap again: two leaps
-  // would multiply and carry it out past the ring.
-  if (leaps.get(coin)?.playState !== 'running')
-    leaps.set(
-      coin,
-      coin.animate(
-        [
-          { transform: 'scale(1)', easing: 'cubic-bezier(0.3, 0.7, 0.4, 1)' },
-          { transform: 'scale(1.28)', offset: 0.38, easing: 'cubic-bezier(0.5, 0, 0.7, 0.4)' },
-          { transform: 'scale(0.97)', offset: 0.8, easing: 'ease-out' },
-          { transform: 'scale(1)' },
-        ],
-        { duration: TOSS_MS, composite: 'add' },
-      ),
-    );
-  if (typeof ring?.animate !== 'function') return;
-  // Eased at both ends, so the ring gathers speed and settles back where it rests.
-  ring.animate([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }], {
-    duration: TOSS_MS,
-    easing: 'cubic-bezier(0.45, 0, 0.25, 1)',
-    composite: 'add',
-  });
-}
-
 /**
  * Breaks a game name over the two lines of its logo: after the first colon when
  * there is one, otherwise after the first word.
@@ -122,8 +73,8 @@ export function logoLines(name: string): [string] | [string, string] {
 }
 
 /**
- * What a flip is remembered against. Every account of one preset game is the
- * same coin, so they turn together wherever that game is drawn.
+ * The key a game's icon choice is remembered against. Every account of one
+ * preset game is the same logo, so they share it wherever that game is drawn.
  */
 export function logoKey(game: Pick<LogoGame, 'presetKey' | 'id' | 'name'>): string {
   return game.presetKey ?? game.id ?? game.name;
@@ -148,6 +99,7 @@ function FaceText({
   const ref = useRef<HTMLSpanElement>(null);
   const [fit, setFit] = useState(1);
   const text = lines.join(' ');
+  useTitleFont(font);
   useLayoutEffect(() => {
     const node = ref.current;
     if (!node) return;
@@ -156,10 +108,13 @@ function FaceText({
       if (live && node.offsetWidth > 0) setFit(Math.min(1, room / node.offsetWidth));
     };
     measure();
-    // The first measure can land before the game's face has loaded.
+    // The first measure can land before the game's face has loaded, and faces
+    // load on demand, so measure again whenever one lands.
     void document.fonts?.ready.then(measure);
+    document.fonts?.addEventListener?.('loadingdone', measure);
     return () => {
       live = false;
+      document.fonts?.removeEventListener?.('loadingdone', measure);
     };
   }, [room, text, font, size]);
   const style: CSSProperties = {
@@ -173,8 +128,8 @@ function FaceText({
   };
   return (
     <span ref={ref} className="game-logo-name" style={style}>
-      {/* Drawn letters, not text: the name is already beside the coin (or in the
-          flip button's label), so it must not be read or matched a second time. */}
+      {/* Drawn letters, not text: the name is already beside the coin, so it
+          must not be read or matched a second time. */}
       {lines.map((line, index) => (
         <span key={index} className="game-logo-line block" data-line={line} />
       ))}
@@ -183,17 +138,13 @@ function FaceText({
 }
 
 /**
- * The round game logo: a two-colour ring around a coin. The
- * coin's front carries the game's full name and its back the short one; a flip
- * is remembered and shown everywhere that game's logo appears.
- *
- * Decorative unless `flippable`, where it is the button that turns the coin.
- * Rows and other buttons draw it plain, since a button cannot hold a button.
+ * The round game logo: a two-colour ring around a coin carrying the game's
+ * full name, or its short name on a coin too small to read the full one.
+ * Decorative: the game's name is always beside it.
  */
 export function GameLogo({
   game,
   size = 56,
-  flippable = false,
   className = '',
   variant,
   glyph: glyphOverride,
@@ -201,8 +152,6 @@ export function GameLogo({
   game: LogoGame;
   /** Rendered diameter in CSS pixels. */
   size?: number;
-  /** Lets this logo be pressed to turn the coin. */
-  flippable?: boolean;
   className?: string;
   /** Draws this style whatever the player chose (Settings' previews). */
   variant?: LogoStyle;
@@ -212,57 +161,35 @@ export function GameLogo({
   const choice = useUI((ui) => ui.gameIcons[key]);
   const defaultStyle = useUI((ui) => ui.logoStyle);
   const logoStyle = variant ?? choice?.style ?? defaultStyle;
-  const flipped = useUI((ui) => Boolean(ui.logoFlipped[key]));
-  const flipLogo = useUI((ui) => ui.flipLogo);
-  const coinRef = useRef<HTMLSpanElement>(null);
-  const ringRef = useRef<SVGSVGElement>(null);
-  // The side last shown, so a logo that comes up already flipped is not tossed.
-  const shown = useRef(flipped);
-  // Before paint, so the coin is never seen resting on its new side before the toss.
-  useLayoutEffect(() => {
-    if (shown.current === flipped) return;
-    shown.current = flipped;
-    toss(coinRef.current, ringRef.current, flipped);
-  }, [flipped]);
 
   const [ringA, ringB] = logoRing(game);
   const art = game.presetKey ? LOGO_ART[game.presetKey] : undefined;
   const coin = size * COIN_SHARE;
   // A full name set small enough to fit a list-sized coin is unreadable, so a
-  // small coin shows the short name (ZZZ, NTE, WuWa) on both faces.
+  // small coin shows the short name (ZZZ, NTE, WuWa).
   const small = size < 44;
   const loadedFronts = useLogoFronts(Boolean(art) && !small);
-  const lines = (which: 'front' | 'back'): string[] =>
-    small ? [game.short.trim() || game.name.trim() || '?'] : which === 'front' ? logoLines(game.name) : [game.short];
-  const face = (which: 'front' | 'back') => (
-    <span className={`game-logo-face game-logo-${which}`}>
-      {art ? (
-        <svg viewBox={small ? art.backBox : COIN_BOX} className="game-logo-art">
-          <path
-            d={which === 'front' && !small ? (loadedFronts?.[game.presetKey!] ?? art.back) : art.back}
-            fill="currentColor"
-          />
-        </svg>
-      ) : (
-        <FaceText
-          lines={lines(which)}
-          font={game.titleFont}
-          room={coin * 0.82}
-          size={coin * (small ? 0.4 : which === 'front' ? 0.24 : 0.34)}
-        />
-      )}
-    </span>
-  );
   const body = (
     <>
-      {/* The ring turns with the toss, never on its own: a perpetual turn kept a phone redrawing. */}
-      <svg ref={ringRef} viewBox="0 0 1024 1024" className="game-logo-ring">
+      <svg viewBox="0 0 1024 1024" className="game-logo-ring">
         <path d={RING_A} fill={ringA} />
         <path d={RING_B} fill={ringB} />
       </svg>
-      <span ref={coinRef} className="game-logo-coin" data-flipped={flipped || undefined}>
-        {face('front')}
-        {face('back')}
+      <span className="game-logo-coin">
+        <span className="game-logo-face">
+          {art ? (
+            <svg viewBox={small ? art.backBox : COIN_BOX} className="game-logo-art">
+              <path d={small ? art.back : (loadedFronts?.[game.presetKey!] ?? art.back)} fill="currentColor" />
+            </svg>
+          ) : (
+            <FaceText
+              lines={small ? [game.short.trim() || game.name.trim() || '?'] : logoLines(game.name)}
+              font={game.titleFont}
+              room={coin * 0.82}
+              size={coin * (small ? 0.4 : 0.24)}
+            />
+          )}
+        </span>
       </span>
     </>
   );
@@ -289,31 +216,10 @@ export function GameLogo({
         vars={style}
       />
     );
-  if (!flippable)
-    return (
-      <span
-        data-game-logo
-        data-small={small || undefined}
-        className={`game-logo ${className}`}
-        style={style}
-        aria-hidden
-      >
-        {body}
-      </span>
-    );
   return (
-    <button
-      type="button"
-      data-game-logo
-      data-small={small || undefined}
-      className={`game-logo game-logo-button ${className}`}
-      style={style}
-      aria-pressed={flipped}
-      aria-label={`Flip the ${game.name} logo to its ${flipped ? 'full' : 'short'} name`}
-      onClick={() => flipLogo(key)}
-    >
+    <span data-game-logo data-small={small || undefined} className={`game-logo ${className}`} style={style} aria-hidden>
       {body}
-    </button>
+    </span>
   );
 }
 
@@ -341,6 +247,7 @@ function AltLogo({
 }) {
   const short = game.short.trim() || game.name.trim() || '?';
   const initial = (game.name.trim() || short).charAt(0).toUpperCase();
+  useTitleFont(logoStyle === 'monogram' ? game.titleFont : undefined);
   return (
     <span
       data-game-logo

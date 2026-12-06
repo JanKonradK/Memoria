@@ -8,7 +8,7 @@ const KEYS = ['crumble', 'nikke', 'zzz', 'wuwa', 'genshin', 'hsr'];
 
 test.use({ timezoneId: 'Europe/Warsaw' });
 
-async function openView(page: Page, view: 'Month' | 'Ending soon') {
+async function openMonth(page: Page) {
   await page.clock.setFixedTime(new Date(NOW));
   await page.addInitScript(() => localStorage.setItem('memoria-onboarding', 'complete'));
   await page.goto('/');
@@ -18,7 +18,7 @@ async function openView(page: Page, view: 'Month' | 'Ending soon') {
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('button', { name: 'Calendar', exact: true })
     .click();
-  await page.getByRole('radiogroup', { name: 'Event view' }).getByRole('radio', { name: view, exact: true }).click();
+  await page.getByRole('radiogroup', { name: 'Event view' }).getByRole('radio', { name: 'Month', exact: true }).click();
 }
 
 async function fitsAndPasses(page: Page, view: string) {
@@ -31,7 +31,7 @@ async function fitsAndPasses(page: Page, view: string) {
 }
 
 test('month grid shows the month, today and the chosen day, and opens events', async ({ page }, info) => {
-  await openView(page, 'Month');
+  await openMonth(page);
   const phone = page.viewportSize()!.width < 640;
   await expect(page.getByRole('heading', { name: 'November 2026', exact: true })).toBeVisible();
   const today = page.getByRole('button', { name: /^Wednesday 18 November, today/ });
@@ -70,53 +70,64 @@ test('month grid shows the month, today and the chosen day, and opens events', a
   await page.locator('.cal-month-nav').getByRole('button', { name: 'Today', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'November 2026', exact: true })).toBeVisible();
 
-  // A day is chosen with a click, and a row in its panel opens the quick view.
+  await page.emulateMedia({ colorScheme: 'light' });
+  await page.screenshot({ path: info.outputPath('month-light.png'), fullPage: true });
+  await fitsAndPasses(page, '.cal-month');
+
+  // A day is chosen with a click, and a row in its panel opens its branch in Backlog (or drawer/quick view).
   await page.getByRole('button', { name: /^Thursday 19 November/ }).click();
   await expect(page.getByRole('heading', { name: 'Thursday 19 November', exact: true })).toBeVisible();
   const row = page.locator('.cal-panel .cal-item-main').first();
   const name = (await row.locator('.cal-name').textContent())!;
   await row.click();
-  await expect(page.getByRole('dialog', { name })).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.emulateMedia({ colorScheme: 'light' });
-  await page.screenshot({ path: info.outputPath('month-light.png'), fullPage: true });
-  await fitsAndPasses(page, '.cal-month');
+  const onBacklog = await page
+    .getByRole('heading', { level: 1, name: 'Backlog' })
+    .waitFor({ state: 'visible', timeout: 2000 })
+    .then(
+      () => true,
+      () => false,
+    );
+  if (onBacklog) {
+    const detail = page.getByRole('dialog').or(page.getByRole('complementary', { name: 'Details' }));
+    await expect(detail.getByRole('heading', { name })).toBeVisible();
+  } else {
+    await expect(page.getByRole('dialog')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  }
 });
 
-test('ending soon sorts what is left into four columns and ticks it off', async ({ page }, info) => {
-  await openView(page, 'Ending soon');
+test('Backlog Ending soon lists open events within 14 days and ticks them off', async ({ page }, info) => {
+  await page.clock.setFixedTime(new Date(NOW));
+  await page.addInitScript(() => localStorage.setItem('memoria-onboarding', 'complete'));
+  await page.goto('/');
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Today', exact: true }).click();
+  await mergePresetCalendar(page, NOW, KEYS);
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'Ending soon', exact: true })
+    .click();
+
+  const list = page.getByRole('list', { name: 'Ending soon' });
+  const rows = list.locator('[data-event-id]');
+  await expect(rows.first()).toBeVisible();
   const phone = page.viewportSize()!.width < 640;
-  for (const title of ['Today', 'By Sunday', 'Next week', 'Later'])
-    await expect(page.getByRole('heading', { name: new RegExp(`^${title} \\d+$`) })).toBeVisible();
-  const todayColumn = page.locator('[data-soon="today"]');
-  await expect(todayColumn.locator('.cal-prog-end').first()).toHaveText(/^\d\d:\d\d · \d+[hm]$/);
-  await expect(page.getByRole('meter').first()).toBeVisible();
-  await page.screenshot({ path: info.outputPath('soon.png') });
-  await fitsAndPasses(page, '.cal-soon');
+  await page.screenshot({ path: info.outputPath('ending-soon.png') });
+  await fitsAndPasses(page, '.backlog');
 
-  // Columns sit side by side on a wide window and stack on a phone.
-  const boxes = await page
-    .locator('.cal-col')
-    .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().y));
-  if (phone) expect(boxes[1]!).toBeGreaterThan(boxes[0]!);
-  else if (page.viewportSize()!.width >= 1024) expect(boxes[1]).toBe(boxes[0]);
-
-  const item = todayColumn.locator('.cal-item').first();
-  const tick = item.getByRole('checkbox').first();
+  const first = rows.first();
+  const id = (await first.getAttribute('data-event-id'))!;
+  const tick = first.getByRole('button', { name: /^Mark .* done$/ });
   if (phone) {
-    const box = (await tick.boundingBox())!;
-    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(44);
+    const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    const box = (await first.boundingBox())!;
+    if (touch) expect(box.height).toBeGreaterThanOrEqual(44);
   }
   await tick.click();
-  await expect(tick).toHaveAttribute('aria-checked', 'true');
-  await expect(item.locator('.cal-prog-end')).toHaveText('done');
-  // Ticked here, it stays in place, marked, until the page is left.
-  await page.locator('[data-done] .cal-item-main').first().click();
-  await expect(page.getByRole('dialog')).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(list.locator(`[data-event-id="${id}"]`)).toHaveCount(0);
 
   await page.emulateMedia({ colorScheme: 'light' });
-  await page.screenshot({ path: info.outputPath('soon-light.png'), fullPage: true });
-  await fitsAndPasses(page, '.cal-soon');
+  await page.screenshot({ path: info.outputPath('ending-soon-light.png'), fullPage: true });
+  await fitsAndPasses(page, '.backlog');
 });

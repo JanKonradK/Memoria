@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { openSettings, calendarAxe, showTimeline } from './support';
+import { openSettings, calendarAxe, readStoredState, showTimeline } from './support';
 import { emptyState } from '@memoria/shared';
 import { makeEvent, makeGame } from '../../shared/test/helpers';
 import { eventFingerprint, planSeedImport } from '../src/data/seed-events';
 
-test('Genshin timeline separates worlds and refreshes legacy selectors with confirmed calendar dates', async ({
+test('Genshin timeline separates worlds and refreshes legacy facts with confirmed calendar dates', async ({
   page,
 }, info) => {
-  const now = Date.parse('2026-10-03T12:00:00Z');
+  const now = Date.parse('2026-11-18T12:00:00Z');
   await page.clock.setFixedTime(new Date(now));
   await page.addInitScript(() => localStorage.setItem('memoria-onboarding', 'complete'));
   const game = makeGame({
@@ -38,8 +38,8 @@ test('Genshin timeline separates worlds and refreshes legacy selectors with conf
         // Deliberately interleave old manual positions. Sections must still take precedence.
         sort: -index,
       });
-      if (event.sourceKey?.endsWith('-selector')) {
-        event.name = `Anniversary ${event.sourceKey.includes('standard') ? 'standard' : 'limited'} character selection — time TBC`;
+      if (event.sourceKey === 'genshin:21971') {
+        event.name = 'Where Kristall Roots Run Deep — time TBC';
         event.end -= 86_400_000;
         event.seedHash = eventFingerprint(event);
         delete event.category;
@@ -59,26 +59,7 @@ test('Genshin timeline separates worlds and refreshes legacy selectors with conf
   await expect(page.getByText('Backup merged.')).toBeVisible();
   // Loading the stored document is when the app safely refreshes bundled facts.
   // Saving is debounced, so wait for the merged events to be stored before reopening.
-  await expect
-    .poll(() =>
-      page.evaluate(
-        () =>
-          new Promise<number>((resolve) => {
-            const open = indexedDB.open('keyval-store');
-            open.onerror = () => resolve(-1);
-            open.onsuccess = () => {
-              try {
-                const read = open.result.transaction('keyval').objectStore('keyval').get('memoria-state');
-                read.onsuccess = () => resolve(read.result?.events?.length ?? 0);
-                read.onerror = () => resolve(-1);
-              } catch {
-                resolve(-1);
-              }
-            };
-          }),
-      ),
-    )
-    .toBeGreaterThan(0);
+  await expect.poll(async () => (await readStoredState(page))?.events?.length ?? 0).toBeGreaterThan(0);
   await page.reload();
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
   const view = page.getByRole('radiogroup', { name: 'Event view' });
@@ -100,20 +81,15 @@ test('Genshin timeline separates worlds and refreshes legacy selectors with conf
   await expect(
     banners.getByRole('button', { name: /Open Genshin Impact event: Wonderland Treasures/ }).first(),
   ).toHaveCount(1);
-  // These notices now print exact times, so the rows count down instead of showing calendar dates.
-  // Overflowing Favor starts 23 days out, past the timeline's three weeks ahead.
-  // A phone or tablet shows one week, before these start; a PC shows four.
-  if (page.viewportSize()!.width >= 1024)
-    for (const key of ['snowball']) {
-      const event = state.events.find((event) => event.sourceKey === `seed:genshin:7.1-${key}`)!;
-      await expect(page.locator(`[data-event-id="${event.id}"] [data-event-countdown]`)).toHaveText(/^in \d+d/);
-    }
-  const selectors = state.events.filter((event) => event.sourceKey?.endsWith('-selector'));
-  for (const event of selectors) {
-    const open = page.locator(`[data-event-id="${event.id}"] button[aria-label^="Open "]`);
-    await expect(open).not.toHaveAttribute('aria-label', /TBC/);
-    await expect(open).toHaveAttribute('aria-description', /3 Nov 2026/);
+  // Upcoming events count down on desktop; stale TBC facts refresh against the bundled feed on reload.
+  const frames = state.events.find((event) => event.sourceKey === 'seed:genshin:7.2-frames')!;
+  if (page.viewportSize()!.width >= 1024) {
+    await expect(page.locator(`[data-event-id="${frames.id}"] [data-event-countdown]`)).toHaveText(/in \d+d$/);
   }
+  const refreshed = state.events.find((event) => event.sourceKey === 'genshin:21971')!;
+  const refreshedOpen = page.locator(`[data-event-id="${refreshed.id}"] button[aria-label^="Open "]`);
+  await expect(refreshedOpen).not.toHaveAttribute('aria-label', /TBC/);
+  await expect(refreshedOpen).toHaveAttribute('aria-description', /26 Jan 2027/);
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.emulateMedia({ colorScheme: 'light' });
     await page.evaluate(async () => {
@@ -132,9 +108,13 @@ test('Genshin timeline separates worlds and refreshes legacy selectors with conf
     await banners.scrollIntoViewIfNeeded();
     await page.screenshot({ path: info.outputPath(`genshin-timeline-banners-${theme}.png`) });
   }
-  await view.getByRole('radio', { name: 'Agenda', exact: true }).click();
-  const snowball = state.events.find((event) => event.sourceKey === 'seed:genshin:7.1-snowball')!;
-  // A timed event is listed on the day it starts, at its clock time, rather than as a calendar range.
-  const startRow = page.getByRole('region', { name: /21 October$/ }).locator(`[data-list-start="${snowball.id}"]`);
-  await expect(startRow).toContainText(/\d\d:\d\d\s*starts/);
+  await view.getByRole('radio', { name: 'Month', exact: true }).click();
+  const panel = page.locator('.cal-panel');
+  await expect(panel).toBeVisible();
+  // A timed event is listed on the day it starts, at its clock time, in Month view's Starts list.
+  await page.getByRole('button', { name: /^Friday 27 November/ }).click();
+  await expect(panel.getByRole('heading', { name: /^Starts \d+/ })).toBeVisible();
+  for (const fold of await panel.getByRole('button', { name: /^Show all / }).all()) await fold.click();
+  await expect(panel).toContainText(frames.name);
+  await expect(panel.locator('.cal-panel-time').first()).toHaveText(/\d\d:\d\d/);
 });

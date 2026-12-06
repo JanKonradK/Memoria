@@ -19,6 +19,8 @@ export const SEED_UPDATED: string = current.updated;
 export const SEED_WITHDRAWN_KEYS: string[] = current.withdrawn;
 // The JSON is checked against PublicFeedEventSchema in seed-events.test.ts.
 export const SEED_EVENTS = current.events as SeedEvent[];
+/** Old sourceKey → new one for the same event (a seed row replaced by its notice). Usually empty. */
+export const SEED_RENAMED: Record<string, string> = (current as { renamed?: Record<string, string> }).renamed ?? {};
 /** Reward codes shipped with this build; the signed feed brings newer ones. */
 export const SEED_CODES: FeedCode[] = ((current as { codes?: FeedCode[] }).codes ?? []) as FeedCode[];
 

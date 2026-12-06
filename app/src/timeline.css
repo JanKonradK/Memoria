@@ -11,6 +11,9 @@
 .timeline-caption {
   padding: 0 4px 10px;
 }
+.timeline-active-now {
+  padding: 0 4px 10px;
+}
 /* Sections sit on the page ground like the Today groups: no card, no rule box. */
 .timeline-list-board {
   display: flex;

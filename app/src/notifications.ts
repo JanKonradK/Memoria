@@ -17,6 +17,7 @@ import type { WindowsToastSetting } from './desktop-host';
 import { isNativeApp } from './native';
 import { useApp } from './store';
 import { useUI } from './ui-store';
+import { isEventDone } from './event-status';
 
 const KEY = 'memoria-device-notifications';
 /** What this device last handed to Android, and what has already been shown. Never synced. */
@@ -562,7 +563,7 @@ export function initNotifications(): () => void {
         const { state, setEventProgress } = useApp.getState();
         for (const id of extra.eventIds!) {
           const found = state.events.find((item) => item.id === id && !item.deleted);
-          if (found && !found.done) setEventProgress(id, 'done');
+          if (found && !isEventDone(state, found)) setEventProgress(id, 'done');
         }
       });
   }).catch((cause: unknown) => {

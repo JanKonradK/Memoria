@@ -32,7 +32,7 @@ describe('GameCodeSchema', () => {
 
 describe('game codes in state', () => {
   it('validates without a schema bump and survives a backup round trip', () => {
-    expect(CURRENT_SCHEMA_VERSION).toBe(13);
+    expect(CURRENT_SCHEMA_VERSION).toBe(14);
     const codes = [code(), code({ id: 'c2', code: 'STARRAILGIFT', redeemed: true })];
     const state = makeState({ games: [makeGame({ codes })] });
     expect(safeParseAppState(state).success).toBe(true);

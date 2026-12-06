@@ -31,7 +31,7 @@ function renderEditor(currentGame: Game = game, tab = 'Game') {
     updateGame,
   });
   const view = render(<GameEditor game={currentGame} />);
-  if (tab !== 'Energy') openTab(tab);
+  if (tab !== 'Resets & resources') openTab(tab);
   return { ...view, updateGame };
 }
 
@@ -99,33 +99,45 @@ describe('Settings game editor text drafts', () => {
 });
 
 describe('Settings game editor tabs', () => {
-  it('starts with energy and wires the selected panel to its tab', () => {
-    renderEditor(game, 'Energy');
-    const gameTab = screen.getByRole('tab', { name: 'Energy' });
+  it('has four tabs, starts with resets and resources and wires the selected panel to its tab', () => {
+    renderEditor(game, 'Resets & resources');
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'Game',
+      'Resets & resources',
+      'Tasks',
+      'Reminders',
+    ]);
+    const gameTab = screen.getByRole('tab', { name: 'Resets & resources' });
 
     expect(gameTab).toHaveAttribute('aria-selected', 'true');
     expect(screen.getByRole('tabpanel')).toHaveAttribute('aria-labelledby', gameTab.id);
     expect(gameTab).toHaveAttribute('aria-controls', screen.getByRole('tabpanel').id);
-    // Quick spends adjust energy, so they share its tab.
+    // Quick spends adjust energy and the server sets the resets, so all three share the tab.
     expect(screen.getByRole('heading', { name: 'Quick spend' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Server and resets' })).toBeInTheDocument();
     // The other tabs are not merely scrolled away — they are gone.
     expect(screen.queryByLabelText('New task name')).not.toBeInTheDocument();
     expect(screen.queryByLabelText('Name', { selector: 'input' })).not.toBeInTheDocument();
 
     openTab('Game');
-    expect(screen.getByRole('heading', { name: 'Server and resets' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Server and resets' })).not.toBeInTheDocument();
     expect(screen.queryByRole('heading', { name: 'Quick spend' })).not.toBeInTheDocument();
+    // Events moved to the Backlog; the Game tab keeps the game's own list and the way there.
+    expect(screen.getAllByRole('heading', { name: 'Events' }).length).toBeGreaterThan(0);
+    expect(screen.getByRole('button', { name: 'Manage events in Backlog' })).toBeInTheDocument();
   });
 
   it('keeps one tab stop and moves selection with the arrow keys', () => {
-    renderEditor(game, 'Energy');
+    renderEditor(game, 'Resets & resources');
     const tabs = screen.getAllByRole('tab');
 
     expect(tabs.filter((tab) => tab.tabIndex === 0)).toHaveLength(1);
-    fireEvent.keyDown(tabs[0]!, { key: 'ArrowRight' });
-    expect(tabs[1]).toHaveAttribute('aria-selected', 'true');
-    expect(tabs[1]).toHaveFocus();
+    // Resets & resources, the second tab, is where the editor opens.
+    fireEvent.keyDown(tabs[1]!, { key: 'ArrowRight' });
+    expect(tabs[2]).toHaveAttribute('aria-selected', 'true');
+    expect(tabs[2]).toHaveFocus();
 
+    fireEvent.keyDown(tabs[2]!, { key: 'ArrowLeft' });
     fireEvent.keyDown(tabs[1]!, { key: 'ArrowLeft' });
     expect(tabs[0]).toHaveAttribute('aria-selected', 'true');
 

@@ -114,7 +114,10 @@ describe('brand presets and store tiers', () => {
     expect(STORE_PRO_FEATURES.filter((feature) => feature.kind === 'app').map((feature) => feature.id)).toEqual([
       'pro.background-schedules',
       'pro.archive',
-      'pro.card-themes',
+      'pro.import',
+      'pro.multi-account',
+      'pro.widgets',
+      'pro.presets',
     ]);
     expect(new Set(STORE_PRO_FEATURES.map((feature) => feature.id)).size).toBe(STORE_PRO_FEATURES.length);
   });

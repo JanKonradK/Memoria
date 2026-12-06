@@ -78,7 +78,7 @@ export const isPlayStoreBuild = (): boolean => useEntitlements.getState().distri
 export interface StoreFeatureMeta {
   /** A stable key, and the entitlement id the store SKU will carry. */
   id: string;
-  /** Appearance items exist now; app features are planned. */
+  /** How the app looks, or what it does. Either can be shipped (`preview`) or still `planned`. */
   kind: 'appearance' | 'app';
   status: 'preview' | 'planned';
   label: string;
@@ -145,23 +145,67 @@ export const STORE_PRO_FEATURES: readonly StoreFeatureMeta[] = [
   },
   {
     id: 'pro.card-themes',
-    kind: 'app',
+    kind: 'appearance',
     status: 'planned',
     label: 'Card themes',
     blurb: 'Your own colours and finishes for game cards',
   },
+  {
+    id: 'pro.import',
+    kind: 'app',
+    status: 'preview',
+    label: 'Achievement import',
+    blurb: 'Bring progress in from UIAF and Paimon.moe exports',
+  },
+  {
+    id: 'pro.multi-account',
+    kind: 'app',
+    status: 'planned',
+    label: 'Multiple accounts',
+    blurb: 'More than one account per game, tracked side by side',
+  },
+  {
+    id: 'pro.widgets',
+    kind: 'app',
+    status: 'planned',
+    label: 'More widgets',
+    blurb: 'Every home-screen widget, beyond the first',
+  },
+  {
+    id: 'pro.presets',
+    kind: 'app',
+    status: 'planned',
+    label: 'Saved views',
+    blurb: 'More than three saved Backlog views',
+  },
 ];
+
+export type FeatureKind = 'cosmetic' | 'feature';
+
+/**
+ * Every gated option in one place, by entitlement id: its tier and whether it
+ * changes how the app looks or what it does. An id not listed here is free.
+ */
+export const FEATURES: Readonly<Record<string, { tier: FeatureTier; kind: FeatureKind }>> = Object.fromEntries(
+  STORE_PRO_FEATURES.map((feature) => [
+    feature.id,
+    { tier: 'pro' as const, kind: feature.kind === 'appearance' ? ('cosmetic' as const) : ('feature' as const) },
+  ]),
+);
+
+/** The tier an entitlement id belongs to; anything unlisted is free. */
+export const tierOf = (id: string): FeatureTier => FEATURES[id]?.tier ?? 'free';
 
 const PRO_LOOKS: ReadonlySet<LookId> = new Set<LookId>(['hud', 'glass', 'arcade', 'neon']);
 /** By palette family: every flavour of a family shares its tier. */
 const PRO_PALETTE_FAMILIES: ReadonlySet<string> = new Set(['kanagawa', 'rose-pine', 'tokyo-night']);
 
 /** Classic (the default), Instrument, Clean and Paper are free. */
-export const tierForLook = (lookId: LookId): FeatureTier => (PRO_LOOKS.has(lookId) ? 'pro' : 'free');
+export const tierForLook = (lookId: LookId): FeatureTier => (PRO_LOOKS.has(lookId) ? tierOf('pro.looks') : 'free');
 
 /** Memoria (the default), Catppuccin and Gruvbox are free; an unknown id falls back to Memoria's tier. */
 export const tierForPalette = (paletteId: string): FeatureTier =>
-  PRO_PALETTE_FAMILIES.has(findPalette(paletteId).family.id) ? 'pro' : 'free';
+  PRO_PALETTE_FAMILIES.has(findPalette(paletteId).family.id) ? tierOf('pro.palettes') : 'free';
 
 /** Locked only while the player previews the store tiers. Off, nothing is ever locked. */
 export const isLockedByStorePreview = (tier: FeatureTier, previewStoreLocks: boolean): boolean =>

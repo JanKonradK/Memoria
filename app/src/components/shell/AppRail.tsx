@@ -15,7 +15,10 @@ import { refreshData } from '../../refresh-data';
 import { todayStepsLeft, useDerived } from '../../selectors';
 import { useApp } from '../../store';
 import { useUI } from '../../ui-store';
+import { ALT_PLACES, type Place } from '../../routes';
 import { closeWorkspace, openGame } from '../../workspace-navigation';
+import { isDesktopApp } from '../../desktop-host';
+import { launchGame, useGameLaunch } from '../../game-launch';
 import { gameInk, gameSupport } from '../../game-color';
 import { useGround } from '../../theme';
 import { GameLogo } from '../GameLogo';
@@ -23,6 +26,7 @@ import { gameAccountTag, useIdentityColors } from '../roster';
 import { Logo } from '../Logo';
 import { NavIcon, type NavGlyph } from '../../nav-icons';
 import { Tooltip } from '../ui';
+import { useContextMenu, type ContextMenuEntry } from '../workspace/ContextMenu';
 import { railCountdown } from './rail-countdown';
 import './shell.css';
 
@@ -67,13 +71,10 @@ function RailView({
   );
 }
 
-type Place = 'calendar' | 'games' | 'today' | 'notes' | 'settings';
 /** Upright, Today sits in the middle of the dock, under the thumb. */
-const DOCK_ORDER: readonly Place[] = ['calendar', 'games', 'today', 'notes', 'settings'];
-/** Down a wide screen's side Today leads; Games comes last so its list opens beneath it. */
-const RAIL_ORDER: readonly Place[] = ['today', 'calendar', 'notes', 'games', 'settings'];
-/** Alt+1..5 never move with the layout: muscle memory outlives a rotated tablet. */
-const ALT_PLACES: readonly Place[] = RAIL_ORDER;
+export const DOCK_ORDER: readonly Place[] = ['calendar', 'games', 'today', 'backlog', 'settings'];
+/** Down a wide screen's side Today leads; Games comes last so its list opens beneath it. Alt+1..5 follow it. */
+export const RAIL_ORDER: readonly Place[] = ALT_PLACES;
 /** Scrolling the page this far lowers the dock's shelf: the player has moved on. */
 const SHELF_SCROLL_PX = 24;
 
@@ -144,6 +145,26 @@ function RailGame({
   const next = game.paused ? 'Paused' : label && countdown ? `${label} in ${countdown.long}` : '';
   const reading = energy && !game.paused ? railEnergyText(energy) : '';
   const described = [next, reading].filter(Boolean).join('. ');
+  const menu = useContextMenu<HTMLButtonElement>(() => {
+    const ui = useUI.getState();
+    const hasLaunch = isDesktopApp() && Boolean(useGameLaunch.getState().targets[game.id]);
+    const items: ContextMenuEntry[] = [
+      { id: 'open', label: `Open ${game.name}`, onSelect: () => openGame(game.id) },
+      { id: 'drawer', label: 'Open drawer', onSelect: () => ui.openDrawer(game.id) },
+      { id: 'backlog', label: 'View in Backlog', onSelect: () => ui.openBacklog({ gameId: game.id, preset: 'all' }) },
+      { id: 'edit', label: 'Edit game', onSelect: () => ui.openSheet({ kind: 'game', gameId: game.id }) },
+      ...(hasLaunch
+        ? [{ id: 'launch', label: `Launch ${game.short || game.name}`, onSelect: () => void launchGame(game.id) }]
+        : []),
+      { kind: 'separator', id: 'sep' },
+      {
+        id: 'pause',
+        label: game.paused ? 'Resume tracking' : 'Pause tracking',
+        onSelect: () => useApp.getState().updateGame(game.id, { paused: !game.paused }),
+      },
+    ];
+    return { label: name, items };
+  });
   return (
     <Tooltip
       side={tipSide}
@@ -176,6 +197,7 @@ function RailGame({
         aria-keyshortcuts={shortcut ? `Control+${shortcut}` : undefined}
         onClick={() => openGame(game.id)}
         style={{ '--rail-ink': ink, '--rail-ink-2': support } as CSSProperties}
+        {...menu}
       >
         <span aria-hidden className="rail-pin" />
         {/* Under 44px a text coin is a monogram, which is what a rail can read. */}
@@ -300,10 +322,12 @@ function RefreshButton() {
  * Notes, Games and Settings, whichever order the dock shows them in.
  */
 export function AppRail() {
-  const now = useNow(30_000);
+  // The page's own clock: the derived cache serves both from one computation.
+  const now = useNow(60_000);
   const derived = useDerived(now);
   const tab = useUI((s) => s.tab);
   const setTab = useUI((s) => s.setTab);
+  const openBacklog = useUI((s) => s.openBacklog);
   const focusedGameId = useUI((s) => s.focusedGameId);
   const openSheet = useUI((s) => s.openSheet);
   // A load error has its own screen and a save error its own banner, each with Refresh data.
@@ -364,7 +388,7 @@ export function AppRail() {
     }
   }, [aurora]);
 
-  // Alt+1..5 open Today, Calendar, Notes, Games and Settings, whatever the dock's order.
+  // Alt+1..5 open Today, Backlog, Calendar, Games and Settings, whatever the dock's order.
   useEffect(() => {
     const go = (event: KeyboardEvent) => {
       if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.repeat) return;
@@ -382,7 +406,7 @@ export function AppRail() {
       } else if (place === 'today') {
         if (ui.tab === 'home') closeWorkspace();
         else ui.setTab('today');
-      } else if (place === 'notes') ui.setTab('notes');
+      } else if (place === 'backlog') ui.openBacklog({ preset: 'all' });
       else ui.setTab('settings');
     };
     document.addEventListener('keydown', go);
@@ -519,15 +543,15 @@ export function AppRail() {
         }
       />
     ),
-    notes: (
+    backlog: (
       <RailView
-        key="notes"
-        className="rail-place rail-place-notes"
-        label="Notes"
-        icon="notes"
-        current={tab === 'notes'}
-        onClick={() => setTab('notes')}
-        keyShortcuts={altKey('notes')}
+        key="backlog"
+        className="rail-place rail-place-backlog"
+        label="Backlog"
+        icon="backlog"
+        current={tab === 'backlog' || tab === 'notes'}
+        onClick={() => openBacklog({ preset: 'all' })}
+        keyShortcuts={altKey('backlog')}
       />
     ),
   };

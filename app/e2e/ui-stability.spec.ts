@@ -162,18 +162,17 @@ test('game dashboard and editor remain usable at narrow widths', async ({ page }
   const dialog = page.getByRole('dialog', { name: 'Genshin Impact' });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByRole('heading', { name: 'Resources' })).toBeVisible();
-  await dialog.getByRole('tab', { name: 'Game', exact: true }).click();
   await expect(dialog.getByRole('combobox', { name: 'Server' })).toBeVisible();
-  await expect(dialog.getByRole('button', { name: 'Delete game…' })).toBeVisible();
-  await expectNoSeriousAccessibilityViolations(page);
-  // Only the selected tab's panel is mounted, and quick spends sit under Energy.
-  await dialog.getByRole('tab', { name: 'Energy', exact: true }).click();
+  // Only the selected tab's panel is mounted, and quick spends sit under Resets & resources.
   // By role: the section heading and the "Add quick spend" button share text.
   await dialog.getByRole('heading', { name: 'Quick spend' }).scrollIntoViewIfNeeded();
   // Genshin ships Domain −20; this adds a spend of its own.
   await dialog.getByPlaceholder('Label, e.g. Domain').fill('Ley line');
   await dialog.getByRole('button', { name: 'Add quick spend' }).click();
   await expectNoPageOverflow(page);
+  await expectNoSeriousAccessibilityViolations(page);
+  await dialog.getByRole('tab', { name: 'Game', exact: true }).click();
+  await expect(dialog.getByRole('button', { name: 'Delete game…' })).toBeVisible();
   await expectNoSeriousAccessibilityViolations(page);
 
   await page.keyboard.press('Escape');
@@ -309,9 +308,9 @@ test('wide Today opens integrated game pages while timeline bars stay in scale',
   expect(outOfScale).toBe(0);
   await expectNoPageOverflow(page);
 
-  // The same events read as a list in Agenda, which fits the width the rail leaves.
-  await page.getByRole('radio', { name: 'Agenda', exact: true }).click();
-  await expect(page.getByRole('radio', { name: 'Agenda', exact: true })).toHaveAttribute('data-state', 'on');
+  // Switching to Month fits the width the rail leaves.
+  await page.getByRole('radio', { name: 'Month', exact: true }).click();
+  await expect(page.getByRole('radio', { name: 'Month', exact: true })).toHaveAttribute('data-state', 'on');
   await expectNoPageOverflow(page);
 });
 
@@ -350,7 +349,7 @@ test('upright, the rail is a dock along the bottom with 44px targets that tracks
   test.skip(viewport.width > viewport.height, 'The bottom dock is for tall screens');
   await addGenshin(page);
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const route of ['Calendar', 'Notes', 'Today', 'Settings']) {
+  for (const route of ['Calendar', 'Backlog', 'Today', 'Settings']) {
     await nav.getByRole('button', { name: route, exact: true }).click();
     const selected = nav.getByRole('button', { name: route, exact: true });
     await expect(selected).toHaveAttribute('aria-current', 'page');

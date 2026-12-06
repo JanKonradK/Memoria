@@ -26,20 +26,7 @@ import '@fontsource/dm-sans/300-italic.css';
 import '@fontsource/dm-sans/400.css';
 import '@fontsource/dm-sans/500.css';
 import '@fontsource/dm-sans/600.css';
-// Per-game title faces (see fonts.ts), one weight each: the weight that game's
-// logo sets its name in.
-import '@fontsource/cinzel-decorative/700.css';
-import '@fontsource/zen-dots/400.css';
-import '@fontsource/bungee/400.css';
-import '@fontsource/vujahday-script/400.css';
-import '@fontsource/righteous/400.css';
-import '@fontsource/italiana/400.css';
-// Latin only: the aggregate file brings 119 Japanese slices, which the service
-// worker would precache (3.7 MB) for a face that only ever sets game names.
-import '@fontsource/mochiy-pop-one/latin-400.css';
-import '@fontsource/black-ops-one/400.css';
-import '@fontsource/share-tech-mono/400.css';
-import '@fontsource/luckiest-guy/latin-400.css';
+// Per-game title faces load on demand (fonts.ts).
 
 /** Loaded after first paint — see motion-features.ts. */
 const loadMotionFeatures = () => import('./motion-features').then((module) => module.default);
@@ -57,6 +44,8 @@ const loadMotionFeatures = () => import('./motion-features').then((module) => mo
 // The intro in index.html is already playing; this arranges its exit.
 // A touch screen draws at its own scale before anything lays out.
 initScreenScale();
+// Lets CSS drop what the Android WebView renders slowly (a live blur), whatever the pointer.
+if (isNativeApp) document.documentElement.dataset.native = 'android';
 holdThemeColor();
 initSplash();
 // Following the device: a change of its light or dark setting applies at once.

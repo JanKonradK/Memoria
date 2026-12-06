@@ -1,4 +1,3 @@
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import { useId, useState, type CSSProperties, type ReactNode } from 'react';
 
 import {
@@ -22,6 +21,7 @@ import {
 } from '../../entitlements';
 import { useUI } from '../../ui-store';
 import { Logo } from '../Logo';
+import { SwatchGrid } from '../primitives';
 import { Toggle } from '../ui';
 import { SettingRow } from './SettingRow';
 import './looks-settings.css';
@@ -84,7 +84,7 @@ function BrandOptions<Id extends string>({
   value,
   onChoose,
   preview,
-  className = 'brand-grid',
+  variant = 'cards',
 }: {
   label: string;
   hint: string;
@@ -92,39 +92,32 @@ function BrandOptions<Id extends string>({
   value: Id;
   onChoose: (id: Id) => void;
   preview: (id: Id) => ReactNode;
-  className?: string;
+  variant?: 'cards' | 'compact';
 }) {
   const gate = useProGate();
   return (
-    <SettingRow label={label} hint={hint} control="below">
+    <SettingRow label={label} hint={hint} kind="choice" control="below">
       <div className="brand-picker">
-        <ToggleGroupPrimitive.Root
-          type="single"
+        <SwatchGrid
+          label={label}
+          variant={variant}
           value={value}
-          onValueChange={(next) => {
+          className={variant === 'compact' ? 'brand-grid-compact' : undefined}
+          onChange={(next) => {
             const option = options.find((candidate) => candidate.id === next);
             if (option) gate.choose(option.tier, () => onChoose(option.id));
           }}
-          aria-label={label}
-          className={className}
-        >
-          {options.map((option) => (
-            <ToggleGroupPrimitive.Item
-              key={option.id}
-              value={option.id}
-              className="brand-option"
-              aria-label={optionName(option.label, option.tier)}
-              {...gate.itemProps(option.tier)}
-            >
-              {preview(option.id)}
-              <span className="brand-option-name">
-                <span className="brand-option-label">{option.label}</span>
-                <ProBadge tier={option.tier} />
-              </span>
-              {option.blurb && <span className="brand-option-blurb say">{option.blurb}</span>}
-            </ToggleGroupPrimitive.Item>
-          ))}
-        </ToggleGroupPrimitive.Root>
+          options={options.map((option) => ({
+            id: option.id,
+            label: option.label,
+            ariaLabel: optionName(option.label, option.tier),
+            blurb: option.blurb,
+            badge: <ProBadge tier={option.tier} />,
+            preview: preview(option.id),
+            itemClassName: variant === 'compact' ? 'brand-option-compact' : undefined,
+            itemProps: gate.itemProps(option.tier),
+          }))}
+        />
         <ProNotice id={gate.noticeId} shown={gate.notice} />
       </div>
     </SettingRow>
@@ -186,7 +179,7 @@ export function MarkPicker() {
         options={MARK_COLOURS}
         value={markColour}
         onChoose={setMarkColour}
-        className="brand-grid brand-grid-compact"
+        variant="compact"
         preview={(id) => (
           <span
             aria-hidden
@@ -241,6 +234,7 @@ export function StorePreviewRow() {
     <>
       <SettingRow
         label="Preview Store locks"
+        kind="toggle"
         hint={
           <span id={hintId}>
             Everything stays usable while this is off. On, it shows which looks, palettes, logo finishes and backdrops

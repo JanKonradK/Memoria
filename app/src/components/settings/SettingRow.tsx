@@ -15,6 +15,9 @@ const HINT_CLASS: Record<HintKind, string> = {
   warn: 'fact text-meta font-normal not-italic text-warn-fg',
 };
 
+/** Interaction style carried on the trailing control or row action. */
+export type SettingRowKind = 'toggle' | 'choice' | 'stepper' | 'link' | 'danger';
+
 /**
  * One setting: its name and a short note on the left, the control on the right.
  * Rows stack under each other with a hairline between them; on a phone the
@@ -24,6 +27,7 @@ export function SettingRow({
   label,
   hint,
   hintKind = 'say',
+  kind,
   children,
   control = 'end',
 }: {
@@ -31,6 +35,8 @@ export function SettingRow({
   hint?: ReactNode;
   /** `fact` and `warn` keep the note on screen in Minimal mode; see `HintKind`. */
   hintKind?: HintKind;
+  /** Optional semantic kind for trailing-control styling consistency. */
+  kind?: SettingRowKind;
   /** A row that only reports, such as the version, has no control. */
   children?: ReactNode;
   /** `below` puts a wide control (buttons, a picker) under the text at every width. */
@@ -38,7 +44,7 @@ export function SettingRow({
 }) {
   const id = useId();
   return (
-    <div className="settings-row" data-control={control} role="group" aria-labelledby={id}>
+    <div className="settings-row" data-control={control} data-kind={kind} role="group" aria-labelledby={id}>
       <div className="settings-row-text">
         <p id={id} className="text-body font-semibold text-fg">
           {label}

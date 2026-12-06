@@ -129,8 +129,8 @@ test('first run ends on the guide, and Settings opens it again', async ({ page }
   await expect(page.getByRole('button', { name: 'Got it' })).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  // The guide lives with the app's version, in Activity & About.
-  await openSettings(page, 'Activity');
+  // The guide lives with the app's version, in Data & About.
+  await openSettings(page, 'Data & About');
   await page.getByRole('button', { name: 'Open guide', exact: true }).click();
   await expect(guide).toBeVisible();
 });

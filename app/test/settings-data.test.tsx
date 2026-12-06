@@ -95,22 +95,25 @@ it('keeps the backup counts on screen in Minimal mode, upright, beside a button-
   expect(picker.closest('label')).toHaveClass('focus-ring-group', 'min-h-(--control-h)');
 });
 
-it('has eight sections, and folded ones open where they went', () => {
+it('has six sections, and folded ones open where they went', () => {
   useApp.setState({ state: emptyState() });
   render(<SettingsPage />);
   const menu = screen.getByRole('navigation', { name: 'Settings sections' });
-  // This PC joins the list only in the Windows app.
   expect(
     within(menu)
       .getAllByRole('button')
       .map((button) => button.querySelector('span')?.textContent),
-  ).toEqual(['Games', 'Time & reminders', 'Appearance', 'Device sync', 'Accounts', 'Data', 'Activity & About']);
+  ).toEqual(['Games', 'Time & reminders', 'Appearance', 'Accounts', 'This device & sync', 'Data & About']);
   act(() => useUI.getState().openSettings('general'));
   expect(useUI.getState().settingsSection).toBe('reminders');
   expect(screen.getByRole('heading', { name: 'Time & reminders', level: 2 })).toBeInTheDocument();
   expect(screen.getByRole('combobox', { name: 'Home timezone' })).toBeInTheDocument();
+  act(() => useUI.getState().openSettings('device'));
+  expect(useUI.getState().settingsSection).toBe('sync');
+  act(() => useUI.getState().openSettings('activity'));
+  expect(useUI.getState().settingsSection).toBe('data');
   act(() => useUI.getState().openSettings('updates'));
-  expect(useUI.getState().settingsSection).toBe('activity');
+  expect(useUI.getState().settingsSection).toBe('data');
   // The guide and the keys moved here from the page bar.
   expect(screen.getByRole('button', { name: 'Open guide' })).toBeInTheDocument();
   expect(screen.getByRole('button', { name: 'Show shortcuts' })).toBeInTheDocument();

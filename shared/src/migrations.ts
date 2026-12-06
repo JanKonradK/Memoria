@@ -1,4 +1,7 @@
-import { RECORD_COLLECTIONS, legacyHlc } from './hlc';
+import { RECORD_COLLECTIONS, compareHlc, legacyHlc } from './hlc';
+import { eventRef, markTarget } from './actions';
+import { questMarkId } from './quests';
+import { HlcSchema } from './validation';
 import type { AppState, Snapshot } from './types';
 import { CURRENT_SCHEMA_VERSION } from './types';
 import { objectRecord } from './internal';
@@ -351,6 +354,69 @@ function migrateNteCorrections(raw: unknown): unknown {
   return { ...state, games, resources };
 }
 
+/**
+ * Schema 14: event progress moves from the event row (`done`, `partsDone`) to
+ * an `ev:<sourceKey>` (or `ev:id:<id>`) quest mark, the one place every tree,
+ * Today and calendar reader looks. The mark copies the event row's clock and
+ * `updatedAt`, so every device emits byte-identical marks and they merge as
+ * one. An existing mark at least as new as the event row is the player's
+ * later word and is kept. The event rows are left as they are.
+ */
+function migrateEventMarks(raw: unknown): unknown {
+  const state = objectRecord(raw);
+  if (!state) return raw;
+  const marks = Array.isArray(state.questMarks) ? [...state.questMarks] : [];
+  const markIndex = new Map<string, number>();
+  marks.forEach((item, index) => {
+    const mark = objectRecord(item);
+    if (mark && typeof mark.id === 'string') markIndex.set(mark.id, index);
+  });
+  const clockOf = (row: Record<string, unknown>) => {
+    const parsed = HlcSchema.safeParse(row.hlc);
+    if (parsed.success) return parsed.data;
+    return legacyHlc(typeof row.updatedAt === 'number' ? row.updatedAt : 0);
+  };
+  for (const item of Array.isArray(state.events) ? state.events : []) {
+    const event = objectRecord(item);
+    if (!event || event.deleted || typeof event.id !== 'string' || typeof event.gameId !== 'string') continue;
+    const partsDone = typeof event.partsDone === 'number' ? event.partsDone : 0;
+    if (event.done !== true && !(partsDone > 0)) continue;
+    const sourceKey = typeof event.sourceKey === 'string' && event.sourceKey ? event.sourceKey : undefined;
+    const ref = eventRef({ id: event.id, sourceKey });
+    const target = markTarget(ref);
+    if (!target) continue;
+    const clock = clockOf(event);
+    const ids = [questMarkId(event.gameId, `ev:id:${event.id}`)];
+    if (sourceKey) ids.push(questMarkId(event.gameId, `ev:${sourceKey}`));
+    const newer = ids.some((id) => {
+      const index = markIndex.get(id);
+      const mark = index == null ? null : objectRecord(marks[index]);
+      return mark != null && compareHlc(clockOf(mark), clock) >= 0;
+    });
+    if (newer) continue;
+    const id = questMarkId(event.gameId, target.questId);
+    const mark = {
+      id,
+      gameId: event.gameId,
+      questId: target.questId,
+      state: event.done === true ? 'done' : 'partial',
+      updatedAt: typeof event.updatedAt === 'number' ? event.updatedAt : clock.wall,
+      hlc: clock,
+      deviceId: clock.device,
+    };
+    const index = markIndex.get(id);
+    if (index == null) {
+      markIndex.set(id, marks.length);
+      marks.push(mark);
+    } else marks[index] = mark;
+  }
+  return {
+    ...state,
+    questMarks: marks,
+    achievementLedgers: Array.isArray(state.achievementLedgers) ? state.achievementLedgers : [],
+  };
+}
+
 /** Keys are source versions; each migration advances its input by one version. */
 export const MIGRATIONS: Readonly<Record<number, StateMigration>> = {
   3: migrateGenshinPalette,
@@ -361,6 +427,7 @@ export const MIGRATIONS: Readonly<Record<number, StateMigration>> = {
   9: migrateChangeClocks,
   10: migrateNteReserves,
   12: migrateNteCorrections,
+  13: migrateEventMarks,
   // 8 -> 9 changes nothing: it only marks documents that may carry savings plans.
 };
 

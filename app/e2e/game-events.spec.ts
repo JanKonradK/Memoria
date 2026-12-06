@@ -1,28 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
-import { expect, test, type Page } from '@playwright/test';
-import { chooseFromEdit, openGame, addFromShell } from './support';
-
-async function stored(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<import('@memoria/shared').AppState>((resolve, reject) => {
-        const request = indexedDB.open('keyval-store');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          const document = db.transaction('keyval').objectStore('keyval').get('memoria-state');
-          document.onsuccess = () => {
-            resolve(document.result);
-            db.close();
-          };
-          document.onerror = () => {
-            reject(document.error);
-            db.close();
-          };
-        };
-      }),
-  );
-}
+import { expect, test } from '@playwright/test';
+import { chooseFromEdit, openGame, addFromShell, readStoredState } from './support';
 
 async function openWorkspace(page: Page) {
   await openGame(page, 'Genshin Impact');
@@ -86,7 +64,7 @@ test('a game page adds, renames, changes behavior, and deletes finished events f
   await expect(done).toContainText('cycle');
   await expect(done).toContainText('Done');
   await expect
-    .poll(async () => (await stored(page)).events.find((event) => event.name === 'My renamed cycle'))
+    .poll(async () => (await readStoredState(page))?.events.find((event) => event.name === 'My renamed cycle'))
     .toMatchObject({ type: 'cycle', done: true, dailyTouch: true, notify: false });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   expect(
@@ -104,7 +82,7 @@ test('a game page adds, renames, changes behavior, and deletes finished events f
   await expect(dialog).toHaveCount(0);
   await expect(done).toHaveCount(0);
   await expect
-    .poll(async () => (await stored(page)).events.find((event) => event.name === 'My renamed cycle')?.deleted)
+    .poll(async () => (await readStoredState(page))?.events.find((event) => event.name === 'My renamed cycle')?.deleted)
     .toBe(true);
 });
 
@@ -113,8 +91,8 @@ test('pause survives reload and resumes saved daily progress from the game page'
   await value.fill('99');
   await value.press('Enter');
   await page.getByRole('button', { name: /Daily Commissions/ }).click();
-  await expect.poll(async () => (await stored(page)).completions.length).toBeGreaterThan(0);
-  const before = await stored(page);
+  await expect.poll(async () => (await readStoredState(page))?.completions.length ?? 0).toBeGreaterThan(0);
+  const before = (await readStoredState(page))!;
   // Pausing sits in Game settings, under Edit.
   await chooseFromEdit(page, 'Genshin Impact', 'Game settings');
   const settings = page.getByRole('dialog', { name: 'Genshin Impact' });
@@ -123,7 +101,7 @@ test('pause survives reload and resumes saved daily progress from the game page'
   await page.keyboard.press('Escape');
   await expect(settings).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Resume tracking', exact: true })).toBeVisible();
-  await expect.poll(async () => (await stored(page)).games[0]?.paused).toBe(true);
+  await expect.poll(async () => (await readStoredState(page))?.games[0]?.paused).toBe(true);
   await chooseFromEdit(page, 'Genshin Impact', 'Manage events');
   const events = page.getByRole('region', { name: 'Events for Genshin Impact' });
   await events.getByRole('radio', { name: /^All/ }).click();
@@ -145,8 +123,8 @@ test('pause survives reload and resumes saved daily progress from the game page'
   await expect(page.getByRole('button', { name: 'Resume tracking', exact: true })).toHaveCount(0);
   await expect(value).toHaveValue('99');
   await expect(page.getByRole('button', { name: /Daily Commissions/ })).toHaveAttribute('aria-pressed', 'true');
-  await expect.poll(async () => (await stored(page)).games[0]?.paused).toBe(false);
-  const after = await stored(page);
+  await expect.poll(async () => (await readStoredState(page))?.games[0]?.paused).toBe(false);
+  const after = (await readStoredState(page))!;
   const byId = <T extends { id: string }>(items: T[]) => [...items].sort((a, b) => a.id.localeCompare(b.id));
   expect(byId(after.snapshots)).toEqual(byId(before.snapshots));
   expect(byId(after.completions)).toEqual(byId(before.completions));

@@ -3,6 +3,13 @@ import { emptyState, mergeState, normalizeState, PRESETS, latestSnapshots } from
 const disk = vi.hoisted(() => new Map<string, unknown>());
 vi.mock('idb-keyval', () => ({
   get: vi.fn(async (key: string) => disk.get(key)),
+  getMany: vi.fn(async (keys: string[]) => keys.map((key) => disk.get(key))),
+  setMany: vi.fn(async (entries: [string, unknown][]) => {
+    for (const [key, value] of entries) disk.set(key, structuredClone(value));
+  }),
+  delMany: vi.fn(async (keys: string[]) => {
+    for (const key of keys) disk.delete(key);
+  }),
   set: vi.fn(async (key: string, value: unknown) => {
     disk.set(key, structuredClone(value));
   }),
@@ -11,7 +18,9 @@ vi.mock('idb-keyval', () => ({
   }),
   keys: vi.fn(async () => [...disk.keys()]),
 }));
-import { set as idbSet } from 'idb-keyval';
+import { setMany as idbSetMany } from 'idb-keyval';
+import { storedDocument } from './stored-document';
+import { SLICE_KEYS } from '../src/state-slices';
 import { flushPersist, useApp } from '../src/store';
 import { mergeCloudDocument } from '../src/cloud-sync';
 beforeEach(async () => {
@@ -67,15 +76,15 @@ it('restores a deleted game with its tasks, readings, events and completions, th
 it('saves state and history separately; a failed write preserves both old copies', async () => {
   const gameId = useApp.getState().addBlankGame('Original');
   await flushPersist();
-  const original = disk.get('memoria-state');
+  const original = storedDocument(disk);
   const originalHistory = disk.get('memoria-history');
   useApp.getState().updateGame(gameId, { name: 'Updated' });
-  vi.mocked(idbSet).mockRejectedValueOnce(new Error('disk full'));
+  vi.mocked(idbSetMany).mockRejectedValueOnce(new Error('disk full'));
   await expect(flushPersist()).rejects.toThrow('disk full');
-  expect(disk.get('memoria-state')).toEqual(original);
+  expect(storedDocument(disk)).toEqual(original);
   expect(disk.get('memoria-history')).toEqual(originalHistory);
   await flushPersist();
-  const saved = disk.get('memoria-state') as Record<string, unknown>;
+  const saved = storedDocument(disk) as Record<string, unknown>;
   const savedHistory = disk.get('memoria-history') as ReturnType<typeof useApp.getState>['history'];
   expect(saved.localHistory).toBeUndefined();
   expect(savedHistory.journal.at(-1)?.changes[0]?.after?.name).toBe('Updated');
@@ -86,6 +95,7 @@ it('journals migrations, sync arrivals and feed imports, without Creating Before
   useApp.getState().addGameFromPreset(PRESETS[0]!, {});
   await flushPersist();
   const legacy = { ...useApp.getState().state, schemaVersion: 9 };
+  for (const key of SLICE_KEYS) disk.delete(key);
   disk.set('memoria-state', legacy);
   await useApp.getState().load();
   expect(useApp.getState().history.journal.some((entry) => entry.label === 'Migration')).toBe(true);

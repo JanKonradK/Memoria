@@ -7,35 +7,33 @@ import { seedBundledEvents } from '../src/store';
 
 describe('banner classification', () => {
   it('classifies old source rows, honors overrides, and avoids guessing from names', () => {
-    const legacy = makeEvent({ type: 'banner', sourceKey: 'genshin:21808', name: 'My renamed banner' });
+    const legacy = makeEvent({ type: 'banner', sourceKey: 'genshin:21977', name: 'My renamed banner' });
     expect(eventBannerKind(legacy)).toBe('weapon');
     expect(eventBannerKind({ ...legacy, bannerKind: 'character' })).toBe('character');
     expect(eventBannerKind({ ...legacy, bannerKind: 'other' })).toBe('other');
     expect(eventBannerKind({ ...legacy, type: 'event' })).toBeUndefined();
     expect(eventBannerKind({ ...legacy, sourceKey: undefined })).toBeUndefined();
-    expect(eventBannerKind({ ...legacy, sourceKey: 'seed:nikke:2026-09-17-sugar' })).toBeUndefined();
+    expect(eventBannerKind({ ...legacy, sourceKey: 'seed:unknown:unclassified' })).toBeUndefined();
   });
 
   it('keeps support scouts and memories distinct from weapons', () => {
     const kind = (sourceKey: string) => eventBannerKind(makeEvent({ type: 'banner', sourceKey }));
-    expect(kind('seed:uma:scout-2026-09-15')).toBe('character');
-    expect(kind('seed:uma:scout-2026-09-15:supports')).toBe('support');
+    expect(kind('seed:uma:2026-11-09-scout')).toBe('character');
+    expect(kind('seed:uma:2026-11-09-scout:supports')).toBe('support');
     expect(kind('seed:lads:2026-11-radiant-brilliance')).toBe('memory');
-    expect(kind('seed:nte:1.3-voyager')).toBe('weapon');
+    expect(kind('seed:nte:1.5-blushing-mirage')).toBe('weapon');
     expect(kind('seed:hsr:4.7-aha-lc')).toBe('weapon');
-    expect(kind('seed:zzz:3.2-p1-engines')).toBe('weapon');
+    expect(kind('seed:zzz:3.3-plume-of-rebirth')).toBe('weapon');
     expect(kind('seed:wuwa:3.8-p1-lullaby')).toBe('weapon');
-    expect(kind('seed:endfield:1.5-tag-artist')).toBe('weapon');
-    expect(
-      SEED_EVENTS.filter((event) => event.type === 'banner' && !event.bannerKind).map((event) => event.sourceKey),
-    ).toEqual(['seed:nikke:2026-09-17-sugar']);
+    expect(kind('seed:endfield:1.6-tender-sprig')).toBe('weapon');
+    expect(SEED_EVENTS.filter((event) => event.type === 'banner' && !event.bannerKind)).toEqual([]);
   });
 
   it('updates pristine legacy seeds but preserves manual classifications and positions', () => {
-    const at = Date.parse('2026-09-17T00:00:00Z');
+    const at = Date.parse('2026-11-10T00:00:00Z');
     const game = makeGame({ presetKey: 'genshin' });
     const seeded = seedBundledEvents({ ...emptyState(), games: [game] }, at);
-    const weapon = seeded.events.find((event) => event.sourceKey === 'genshin:21808')!;
+    const weapon = seeded.events.find((event) => event.sourceKey === 'genshin:21977')!;
     expect(weapon.bannerKind).toBe('weapon');
     const legacy = { ...weapon, bannerKind: undefined, sort: 11 };
     legacy.seedHash = eventFingerprint(legacy);

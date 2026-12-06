@@ -10,7 +10,7 @@ import {
   paletteVars,
   surfacesOf,
 } from './palettes';
-import type { NoteSort } from '@memoria/shared';
+import { TODAY_PACES, type NoteSort, type TodayPace } from '@memoria/shared';
 import { isGlyphId, isLogoStyle, type GlyphId, type LogoStyle } from './game-glyphs';
 import { DEFAULT_ICON_SET, isIconSet, type IconSet } from './icon-sets';
 import { applyLook, DEFAULT_DETAIL, DEFAULT_LOOK, isDetail, isLookId, type Detail, type LookId } from './looks';
@@ -59,8 +59,17 @@ export function migrateLegacyUiStorage(): void {
 
 migrateLegacyUiStorage();
 
-/** The rail's places. `home` is one game's page; `timeline` is the Calendar; `notes` every game's notes. */
-export type Tab = 'today' | 'home' | 'timeline' | 'notes' | 'settings';
+/**
+ * The rail's places. `home` is one game's page; `timeline` is the Calendar;
+ * `backlog` every quest, event and note. `notes` is the old Notes place, kept so
+ * a restored route still lands: it shows the Backlog's Notes.
+ */
+export type Tab = 'today' | 'backlog' | 'timeline' | 'home' | 'notes' | 'settings';
+/** The Backlog's ways of seeing the same items: the tree, what ends soon, deadlines by day, achievements, loose notes. */
+export type BacklogPreset = 'all' | 'ending-soon' | 'deadline' | 'achievements' | 'notes';
+export const BACKLOG_PRESET_IDS: readonly BacklogPreset[] = ['all', 'ending-soon', 'deadline', 'achievements', 'notes'];
+/** The game drawer's parts. */
+export type DrawerSection = 'resources' | 'pulls' | 'codes';
 /** A game page's own tabs. Pulls, Quests, News (Catch up) and Notes live inside each game. */
 export type GameTab = 'track' | 'events' | 'codes' | 'pulls' | 'quests' | 'news' | 'notes';
 export const GAME_TABS: readonly GameTab[] = ['track', 'events', 'codes', 'pulls', 'quests', 'news', 'notes'];
@@ -80,9 +89,11 @@ export function systemTheme(): Theme {
 }
 export const resolveTheme = (preference: ThemePreference): Theme =>
   preference === 'system' ? systemTheme() : preference;
-/** The Calendar's ways of seeing the same events. */
-export type TimelineView = 'lanes' | 'agenda' | 'month' | 'soon';
-export const TIMELINE_VIEWS: readonly TimelineView[] = ['lanes', 'agenda', 'month', 'soon'];
+/** The Calendar's ways of seeing the same events: time bars, or a month grid. */
+export type TimelineView = 'lanes' | 'month';
+export const TIMELINE_VIEWS: readonly TimelineView[] = ['lanes', 'month'];
+/** Views the Calendar once had, now Backlog presets: Agenda is By deadline, Soon is Ending soon. */
+export type LegacyTimelineView = 'agenda' | 'soon';
 /** How much time the Calendar's timeline spans: a week, four weeks, or a season (nine weeks). */
 export type TimelineRange = 'week' | 'month' | 'season';
 
@@ -136,21 +147,23 @@ export function applyTheme(theme: Theme, palette: string = DEFAULT_PALETTE, acce
 export type GameEditorSection = 'game' | 'resets' | 'resources' | 'spend' | 'tasks' | 'reminders' | 'events';
 
 /**
- * Settings' eight sections, in menu order. The keys outlive their labels:
- * `reminders` reads "Time & reminders", `connections` "Accounts", `device`
- * "This PC", `activity` "Activity & About".
+ * Settings' six sections, in menu order. The keys outlive their labels:
+ * `reminders` reads "Time & reminders", `connections` "Accounts", `sync`
+ * "This device & sync", `data` "Data & About".
  */
-export type SettingsSection =
-  'games' | 'reminders' | 'appearance' | 'sync' | 'connections' | 'device' | 'data' | 'activity';
+export type SettingsSection = 'games' | 'reminders' | 'appearance' | 'connections' | 'sync' | 'data';
 
 /**
  * Sections that were folded into others, and where each now lives: General's
- * timezone went to Time & reminders, Updates to Activity & About.
+ * timezone went to Time & reminders, This PC to This device & sync, and
+ * Updates and Activity to Data & About.
  */
-const FOLDED_SECTIONS = { general: 'reminders', updates: 'activity' } as const satisfies Record<
-  string,
-  SettingsSection
->;
+export const FOLDED_SECTIONS = {
+  general: 'reminders',
+  updates: 'data',
+  device: 'sync',
+  activity: 'data',
+} as const satisfies Record<string, SettingsSection>;
 export type LegacySettingsSection = keyof typeof FOLDED_SECTIONS;
 
 /** A section as asked for, by a current key or a folded one, as it is now shown. */
@@ -176,9 +189,6 @@ interface UIStore {
   tab: Tab;
   sheet: SheetRoute;
   reserveOpen: Record<string, boolean>;
-  /** Game logos turned to their short-name side, by logo key. Remembered on this device. */
-  logoFlipped: Record<string, true>;
-  flipLogo(key: string): void;
   theme: Theme;
   focusedGameId: string | null;
   /** The tab open on a game's page. Session only; opening another game keeps it. */
@@ -192,6 +202,22 @@ interface UIStore {
   /** Steps or Games on Today. Remembered on this device. */
   todayView: TodayView;
   setTodayView(view: TodayView): void;
+  /** How much of Today to show. Full (the default) is the whole plan. Remembered on this device. */
+  todayPace: TodayPace;
+  setTodayPace(pace: TodayPace): void;
+  /** The game Focus narrows Today to. Remembered on this device. */
+  todayFocusGameId: string | null;
+  setTodayFocusGameId(gameId: string | null): void;
+  /** Next-N: only what fits in this many minutes; null shows every step. Remembered on this device. */
+  todayBudgetMinutes: 5 | 15 | 30 | null;
+  setTodayBudgetMinutes(minutes: 5 | 15 | 30 | null): void;
+  /** Away until this moment (epoch ms); null when home. Remembered on this device. */
+  awayUntil: number | null;
+  awayStartedAt: number | null;
+  setAway(until: number | null, startedAt?: number): void;
+  /** The command palette. Session only. */
+  paletteOpen: boolean;
+  setPaletteOpen(open: boolean): void;
   /** Session-only route controls survive navigation, without entering backups. */
   timelineView: TimelineView | null;
   timelineShowFinished: boolean;
@@ -201,13 +227,35 @@ interface UIStore {
   /** Null follows the window: a week on a phone, four weeks wider. Session only. */
   timelineRange: TimelineRange | null;
   setTimelineRange(range: TimelineRange): void;
-  setTimelineView(view: TimelineView): void;
+  /** An old Agenda or Soon view opens its Backlog preset instead. */
+  setTimelineView(view: TimelineView | LegacyTimelineView): void;
   setTimelineShowFinished(show: boolean): void;
   /** Set when first-run setup finishes: only a new install sees the hints. */
   setFocusedGameId(gameId: string | null): void;
   /** The last game whose page was open, for Alt+4 (Games) from another place. Session only. */
   lastGameId: string | null;
   setTab(tab: Tab): void;
+  /**
+   * The game Today, Backlog and Calendar show, or null for every game. One
+   * choice shared by the three, so moving between them keeps it. Session only.
+   */
+  scopedGameId: string | null;
+  setScopedGameId(gameId: string | null): void;
+  /** The Backlog's view. Session only. */
+  backlogPreset: BacklogPreset;
+  setBacklogPreset(preset: BacklogPreset): void;
+  /** A row the Backlog opens on, expanded and selected, then clears. Session only. */
+  backlogFocusRef: string | null;
+  setBacklogFocusRef(ref: string | null): void;
+  /** Opens the Backlog; a preset, game scope or row to focus is applied when given. */
+  openBacklog(opts?: { preset?: BacklogPreset; gameId?: string | null; focusRef?: string | null }): void;
+  /** The one game drawer, whichever page opened it. Session only. */
+  drawerOpen: boolean;
+  drawerGameId: string | null;
+  drawerSection: DrawerSection;
+  openDrawer(gameId: string, section?: DrawerSection): void;
+  setDrawerSection(section: DrawerSection): void;
+  closeDrawer(): void;
   /** The Settings pane shown beside its menu on wide windows. Session only. */
   settingsSection: SettingsSection;
   /**
@@ -257,6 +305,12 @@ interface UIStore {
   /** Vibration on touch: swipes, scrubs and ticks. Remembered on this device. */
   vibration: boolean;
   setVibration(on: boolean): void;
+  /** Genshin's Miliastra lane in the Backlog before anything there is ticked. Remembered on this device. */
+  showMiliastra: boolean;
+  setShowMiliastra(show: boolean): void;
+  /** Games (by id) whose first-run "Where are you?" Story card was skipped. Remembered on this device. */
+  storyCatchUpDismissed: Record<string, boolean>;
+  dismissStoryCatchUp(gameId: string): void;
   /**
    * The dock's game shelf, on a tall screen: a moment's overlay that only Games
    * opens. Any route change, a picked game included, closes it. Session only.
@@ -330,14 +384,6 @@ export const useUI = create<UIStore>()(
       tab: 'today',
       sheet: null,
       reserveOpen: {},
-      logoFlipped: {},
-      flipLogo: (key) =>
-        set((state) => {
-          const logoFlipped = { ...state.logoFlipped };
-          if (logoFlipped[key]) delete logoFlipped[key];
-          else logoFlipped[key] = true;
-          return { logoFlipped };
-        }),
       theme: resolveTheme('system'),
       focusedGameId: null,
       gameTab: 'track',
@@ -351,6 +397,18 @@ export const useUI = create<UIStore>()(
       setGameTabs: (gameTabs) => set({ gameTabs }),
       todayView: 'steps',
       setTodayView: (todayView) => set({ todayView }),
+      todayPace: 'full',
+      setTodayPace: (todayPace) => set({ todayPace }),
+      todayFocusGameId: null,
+      setTodayFocusGameId: (todayFocusGameId) => set({ todayFocusGameId }),
+      todayBudgetMinutes: null,
+      setTodayBudgetMinutes: (todayBudgetMinutes) => set({ todayBudgetMinutes }),
+      awayUntil: null,
+      awayStartedAt: null,
+      setAway: (until, startedAt = Date.now()) =>
+        set(until == null ? { awayUntil: null, awayStartedAt: null } : { awayUntil: until, awayStartedAt: startedAt }),
+      paletteOpen: false,
+      setPaletteOpen: (paletteOpen) => set({ paletteOpen }),
       timelineView: null,
       timelineShowFinished: false,
       timelineHiddenGameIds: [],
@@ -362,12 +420,40 @@ export const useUI = create<UIStore>()(
         })),
       timelineRange: null,
       setTimelineRange: (timelineRange) => set({ timelineRange }),
-      setTimelineView: (timelineView) => set({ timelineView }),
+      setTimelineView: (view) => {
+        if (view === 'agenda' || view === 'soon')
+          get().openBacklog({ preset: view === 'agenda' ? 'deadline' : 'ending-soon' });
+        else set({ timelineView: view });
+      },
       setTimelineShowFinished: (timelineShowFinished) => set({ timelineShowFinished }),
       setFocusedGameId: (focusedGameId) =>
         set(focusedGameId ? { focusedGameId, lastGameId: focusedGameId } : { focusedGameId }),
       lastGameId: null,
-      setTab: (tab) => set({ tab, shelfOpen: false, ...(tab === 'settings' ? { settingsPicked: false } : {}) }),
+      setTab: (tab) =>
+        // Notes is the Backlog's Notes now; asking for the old place opens it there.
+        tab === 'notes'
+          ? set({ tab: 'backlog', backlogPreset: 'notes', shelfOpen: false })
+          : set({ tab, shelfOpen: false, ...(tab === 'settings' ? { settingsPicked: false } : {}) }),
+      scopedGameId: null,
+      setScopedGameId: (scopedGameId) => set({ scopedGameId }),
+      backlogPreset: 'all',
+      setBacklogPreset: (backlogPreset) => set({ backlogPreset }),
+      backlogFocusRef: null,
+      setBacklogFocusRef: (backlogFocusRef) => set({ backlogFocusRef }),
+      openBacklog: (opts = {}) =>
+        set({
+          tab: 'backlog',
+          shelfOpen: false,
+          ...(opts.preset ? { backlogPreset: opts.preset } : {}),
+          ...(opts.gameId !== undefined ? { scopedGameId: opts.gameId } : {}),
+          ...(opts.focusRef !== undefined ? { backlogFocusRef: opts.focusRef } : {}),
+        }),
+      drawerOpen: false,
+      drawerGameId: null,
+      drawerSection: 'resources',
+      openDrawer: (drawerGameId, drawerSection = 'resources') => set({ drawerOpen: true, drawerGameId, drawerSection }),
+      setDrawerSection: (drawerSection) => set({ drawerSection }),
+      closeDrawer: () => set({ drawerOpen: false }),
       settingsSection: 'games',
       settingsPicked: false,
       openSettings: (section) =>
@@ -438,6 +524,11 @@ export const useUI = create<UIStore>()(
       setPreviewStoreLocks: (previewStoreLocks) => set({ previewStoreLocks }),
       vibration: true,
       setVibration: (vibration) => set({ vibration }),
+      showMiliastra: false,
+      setShowMiliastra: (showMiliastra) => set({ showMiliastra }),
+      storyCatchUpDismissed: {},
+      dismissStoryCatchUp: (gameId) =>
+        set((state) => ({ storyCatchUpDismissed: { ...state.storyCatchUpDismissed, [gameId]: true } })),
       shelfOpen: false,
       setShelfOpen: (shelfOpen) => set({ shelfOpen }),
       railGamesOpen: true,
@@ -489,8 +580,12 @@ export const useUI = create<UIStore>()(
         palette: state.palette,
         accents: state.accents,
         reserveOpen: state.reserveOpen,
-        logoFlipped: state.logoFlipped,
         todayView: state.todayView,
+        todayPace: state.todayPace,
+        todayFocusGameId: state.todayFocusGameId,
+        todayBudgetMinutes: state.todayBudgetMinutes,
+        awayUntil: state.awayUntil,
+        awayStartedAt: state.awayStartedAt,
         look: state.look,
         detail: state.detail,
         markColour: state.markColour,
@@ -499,6 +594,8 @@ export const useUI = create<UIStore>()(
         backdrop: state.backdrop,
         previewStoreLocks: state.previewStoreLocks,
         vibration: state.vibration,
+        showMiliastra: state.showMiliastra,
+        storyCatchUpDismissed: state.storyCatchUpDismissed,
         railGamesOpen: state.railGamesOpen,
         notesView: state.notesView,
         iconSet: state.iconSet,
@@ -538,15 +635,17 @@ export const useUI = create<UIStore>()(
                 )
               : {},
           reserveOpen,
-          logoFlipped:
-            stored.logoFlipped && typeof stored.logoFlipped === 'object'
-              ? Object.fromEntries(
-                  Object.keys(stored.logoFlipped)
-                    .filter((key) => stored.logoFlipped![key] === true)
-                    .map((key) => [key, true as const]),
-                )
-              : current.logoFlipped,
           todayView: stored.todayView === 'games' ? 'games' : 'steps',
+          todayPace: TODAY_PACES.includes(stored.todayPace as TodayPace) ? stored.todayPace! : 'full',
+          todayFocusGameId:
+            typeof stored.todayFocusGameId === 'string' && stored.todayFocusGameId.length <= 160
+              ? stored.todayFocusGameId
+              : null,
+          todayBudgetMinutes:
+            stored.todayBudgetMinutes === 5 || stored.todayBudgetMinutes === 15 || stored.todayBudgetMinutes === 30
+              ? stored.todayBudgetMinutes
+              : null,
+          ...readAway(stored.awayUntil, stored.awayStartedAt),
           look: isLookId(stored.look) ? stored.look : DEFAULT_LOOK,
           detail: isDetail(stored.detail) ? stored.detail : DEFAULT_DETAIL,
           markColour: isMarkColourId(stored.markColour) ? stored.markColour : DEFAULT_MARK_COLOUR,
@@ -556,6 +655,8 @@ export const useUI = create<UIStore>()(
           previewStoreLocks: stored.previewStoreLocks === true,
           railGamesOpen: stored.railGamesOpen !== false,
           vibration: stored.vibration !== false,
+          showMiliastra: stored.showMiliastra === true,
+          storyCatchUpDismissed: readDismissed(stored.storyCatchUpDismissed),
           notesView: readNotesView(stored.notesView),
           iconSet: isIconSet(stored.iconSet) ? stored.iconSet : DEFAULT_ICON_SET,
           logoStyle: isLogoStyle(stored.logoStyle) ? stored.logoStyle : 'coin',
@@ -566,6 +667,14 @@ export const useUI = create<UIStore>()(
   ),
 );
 
+/** A stored Away window: two finite moments, the end after the start, or none. */
+function readAway(until: unknown, startedAt: unknown): { awayUntil: number | null; awayStartedAt: number | null } {
+  if (typeof until !== 'number' || !Number.isFinite(until) || until <= 0)
+    return { awayUntil: null, awayStartedAt: null };
+  const start = typeof startedAt === 'number' && Number.isFinite(startedAt) && startedAt < until ? startedAt : null;
+  return { awayUntil: until, awayStartedAt: start };
+}
+
 /** A stored Notes layout, each field checked, so an old or odd value falls back to the default. */
 function readNotesView(raw: unknown): NotesView {
   const stored = (raw && typeof raw === 'object' ? raw : {}) as Partial<NotesView>;
@@ -575,6 +684,14 @@ function readNotesView(raw: unknown): NotesView {
     density: stored.density === 'compact' ? 'compact' : 'comfortable',
     filter: typeof stored.filter === 'string' && stored.filter ? stored.filter : 'all',
   };
+}
+
+/** Stored dismissals of the first-run Story card: game ids (bounded) set to true; anything else is dropped. */
+function readDismissed(raw: unknown): Record<string, boolean> {
+  if (!raw || typeof raw !== 'object') return {};
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(([id, value]) => value === true && id.length <= 160),
+  ) as Record<string, boolean>;
 }
 
 /** Stored game icon choices, each checked; anything unknown is dropped. */

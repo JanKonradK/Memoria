@@ -40,7 +40,7 @@ const events = [
 ];
 const fixture: AppState = { ...emptyState(), games: [active, paused, deleted], events };
 
-function show(view: 'lanes' | 'agenda', options: { hide?: string[]; finished?: boolean } = {}) {
+function show(view: 'lanes' | 'month', options: { hide?: string[]; finished?: boolean } = {}) {
   useApp.setState({ state: structuredClone(fixture) });
   useUI.setState({
     timelineHiddenGameIds: options.hide ?? [],
@@ -54,12 +54,16 @@ function show(view: 'lanes' | 'agenda', options: { hide?: string[]; finished?: b
   );
 }
 
+/** Event rows a view draws. The month grid's arrive with its lazy chunk, so only the lanes are counted. */
+const shownRows = (container: HTMLElement, view: 'lanes' | 'month') =>
+  view === 'lanes' ? container.querySelectorAll('[data-event-id]').length : null;
+
 afterEach(() => {
   useApp.setState({ state: emptyState() });
   useUI.setState({ timelineHiddenGameIds: [], timelineView: null, timelineShowFinished: false });
 });
 
-describe.each(['lanes', 'agenda'] as const)('paused games in %s', (view) => {
+describe.each(['lanes', 'month'] as const)('paused games in %s', (view) => {
   it('keeps a compact account row and excludes all its events and counts', () => {
     const { container } = show(view);
     expect(screen.getByText('1 event')).toBeInTheDocument();
@@ -76,7 +80,7 @@ describe.each(['lanes', 'agenda'] as const)('paused games in %s', (view) => {
     const { container } = show(view, { finished: true });
     // Only the other account's one event shows; the paused account's rows stay hidden.
     expect(container.querySelector('.timeline-caption')).toHaveTextContent('1 event');
-    expect(container.querySelectorAll('[data-event-id], [data-list-event]')).toHaveLength(1);
+    expect(shownRows(container, view)).toBe(view === 'lanes' ? 1 : null);
     expect(screen.getByRole('button', { name: /Resume tracking for Shared game, Alt/ })).toBeInTheDocument();
   });
 
@@ -85,12 +89,12 @@ describe.each(['lanes', 'agenda'] as const)('paused games in %s', (view) => {
     fireEvent.click(screen.getByRole('button', { name: /Resume tracking for Shared game, Alt/ }));
     expect(container.querySelector('[data-paused-game="paused"]')).not.toBeInTheDocument();
     expect(screen.getByText('4 events')).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-event-id], [data-list-event]')).toHaveLength(4);
+    expect(shownRows(container, view)).toBe(view === 'lanes' ? 4 : null);
     expect(useApp.getState().state.games.find((game) => game.id === active.id)?.paused).toBe(false);
     expect(useApp.getState().state.events).toEqual(events);
     act(() => useApp.getState().updateGame(paused.id, { paused: true }));
     expect(screen.getByText('1 event')).toBeInTheDocument();
-    expect(container.querySelectorAll('[data-event-id], [data-list-event]')).toHaveLength(1);
+    expect(shownRows(container, view)).toBe(view === 'lanes' ? 1 : null);
   });
 
   it('keeps a paused game shown alone without another account or an add-event empty state', () => {

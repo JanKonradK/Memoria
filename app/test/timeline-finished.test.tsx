@@ -124,7 +124,7 @@ describe('finished events leave the lane', () => {
     expect(caption()).toHaveTextContent(/^1 event$/);
     fireEvent.click(screen.getByRole('button', { name: 'Show finished events' }));
     expect(caption()).toHaveTextContent(/^2 events$/);
-    fireEvent.click(screen.getByRole('radio', { name: 'Agenda', exact: true }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Month', exact: true }));
     expect(caption()).toHaveTextContent(/^3 events$/);
   });
 

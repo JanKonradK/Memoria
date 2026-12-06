@@ -3,6 +3,8 @@ import { HlcSchema } from './validation';
 import type { ZodType } from 'zod';
 import { IANAZone } from 'luxon';
 import type {
+  AchievementEntry,
+  AchievementLedger,
   AlarmFreeWindow,
   AlarmTone,
   AppState,
@@ -19,6 +21,7 @@ import {
   MAX_ALARM_FREE_WINDOWS,
   emptyState,
   isSafeGameImage,
+  MAX_ACHIEVEMENT_ENTRIES,
   NOTIFICATION_KINDS,
   NOTIFICATION_STYLES,
   SETTINGS_FIELDS,
@@ -29,7 +32,10 @@ import { groupBy, objectRecord } from './internal';
 import { latestSnapshots } from './energy';
 import { migrateState } from './migrations';
 import { inferLegacyResource, inferLegacyTask } from './tracking';
+import { mergeEntries } from './achievements';
 import {
+  AchievementEntrySchema,
+  AchievementKeySchema,
   APP_STATE_COLLECTION_LIMITS,
   AppStateSchema,
   FUTURE_CLOCK_SKEW_TOLERANCE_MS,
@@ -250,6 +256,7 @@ const ROWS = {
   questMarks: AppStateSchema.shape.questMarks.unwrap().element,
   customQuests: AppStateSchema.shape.customQuests.unwrap().element,
   notes: AppStateSchema.shape.notes.unwrap().element,
+  achievementLedgers: AppStateSchema.shape.achievementLedgers.unwrap().element,
 } as const;
 
 function parseRow<T>(schema: ZodType, candidate: unknown): T | null {
@@ -424,6 +431,51 @@ function normalizeNote(raw: unknown): AppState['notes'][number] | null {
   return record ? parseRow(ROWS.notes, record) : null;
 }
 
+/**
+ * A ledger keeps every valid entry, sorted by key; a malformed entry is dropped
+ * alone. Past the entry cap the highest keys go, the same on every device.
+ */
+function normalizeAchievementLedger(raw: unknown): AchievementLedger | null {
+  const record = syncableRecord(raw);
+  if (!record) return null;
+  const entries = objectRecord(record.e) ?? {};
+  const kept: [string, AchievementEntry][] = [];
+  for (const [key, entry] of Object.entries(entries)) {
+    if (!AchievementKeySchema.safeParse(key).success) continue;
+    const parsed = AchievementEntrySchema.safeParse(entry);
+    if (parsed.success) kept.push([key, parsed.data as AchievementEntry]);
+  }
+  kept.sort(([x], [y]) => byCodeUnit(x, y));
+  return parseRow(ROWS.achievementLedgers, {
+    ...record,
+    e: Object.fromEntries(kept.slice(0, MAX_ACHIEVEMENT_ENTRIES)),
+  });
+}
+
+/**
+ * Ledgers merge key by key on each entry's own clock (see compareEntries), and
+ * the row's own fields (deleted, device, updatedAt) go to the row with the newer clock.
+ * Every part is a join over a total order, so the merge is commutative,
+ * associative and idempotent, and a cleared entry (0) stays cleared until a
+ * newer mark replaces it.
+ */
+export function mergeAchievementLedgers(a: AchievementLedger[], b: AchievementLedger[]): AchievementLedger[] {
+  const map = new Map<string, AchievementLedger>();
+  for (const side of [a, b]) {
+    for (const ledger of side) {
+      const cur = map.get(ledger.id);
+      if (!cur) {
+        map.set(ledger.id, ledger);
+        continue;
+      }
+      const { e: left, ...leftRow } = cur;
+      const { e: right, ...rightRow } = ledger;
+      map.set(ledger.id, { ...(wins(rightRow, leftRow) ? rightRow : leftRow), e: mergeEntries(left, right) });
+    }
+  }
+  return [...map.values()].sort((left, right) => byCodeUnit(left.id, right.id));
+}
+
 function salvageRows<T>(raw: unknown, limit: number, normalize: (row: unknown) => T | null): T[] {
   if (!Array.isArray(raw)) return [];
   const rows: T[] = [];
@@ -447,7 +499,12 @@ export class StateCapacityError extends Error {
 /** Check before a storage or merge boundary can truncate valid user rows. */
 export function assertStateCapacity(state: AppState): void {
   for (const collection of Object.keys(APP_STATE_COLLECTION_LIMITS) as (keyof typeof APP_STATE_COLLECTION_LIMITS)[]) {
-    if (state[collection].length > APP_STATE_COLLECTION_LIMITS[collection]) throw new StateCapacityError(collection);
+    if ((state[collection] ?? []).length > APP_STATE_COLLECTION_LIMITS[collection])
+      throw new StateCapacityError(collection);
+  }
+  for (const ledger of state.achievementLedgers ?? []) {
+    if (Object.keys(ledger.e ?? {}).length > MAX_ACHIEVEMENT_ENTRIES)
+      throw new StateCapacityError('achievementLedgers');
   }
 }
 
@@ -475,6 +532,7 @@ export function mergeState(a: AppState, b: AppState): AppState {
     questMarks: mergeById(left.questMarks, right.questMarks),
     customQuests: mergeById(left.customQuests, right.customQuests),
     notes: mergeById(left.notes, right.notes),
+    achievementLedgers: mergeAchievementLedgers(left.achievementLedgers, right.achievementLedgers),
     settings: mergeSettings(left.settings, right.settings),
   };
   // Normalization salvages oversized imports by truncating collections. A sync
@@ -690,6 +748,11 @@ export function normalizeState(raw: unknown): AppState {
     questMarks: salvageRows(r.questMarks, APP_STATE_COLLECTION_LIMITS.questMarks, normalizeQuestMark),
     customQuests: salvageRows(r.customQuests, APP_STATE_COLLECTION_LIMITS.customQuests, normalizeCustomQuest),
     notes: salvageRows(r.notes, APP_STATE_COLLECTION_LIMITS.notes, normalizeNote),
+    achievementLedgers: salvageRows(
+      r.achievementLedgers,
+      APP_STATE_COLLECTION_LIMITS.achievementLedgers,
+      normalizeAchievementLedger,
+    ),
     settings: normalizeSettings(r.settings),
   };
 }

@@ -142,7 +142,7 @@ describe('game event management', () => {
     vi.spyOn(Date, 'now').mockReturnValue(NOW);
     load([event('Personal window')]);
     render(<GameEditor game={game} />);
-    fireEvent.click(screen.getByRole('tab', { name: 'Events', exact: true }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Game', exact: true }));
     fireEvent.click(screen.getByRole('button', { name: 'Edit My game event: Personal window' }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id, eventId: 'Personal window' });
   });

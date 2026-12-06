@@ -2,9 +2,10 @@ import { act, render, screen } from '@testing-library/react';
 import { afterEach, expect, it, vi } from 'vitest';
 import { emptyState } from '@memoria/shared';
 
+// The live pages keep their own minute clock, as the real ones do; the shell has none.
 const views = vi.hoisted(() => ({
-  today: vi.fn(({ now }: { now: number }) => <div>Today time: {now}</div>),
-  timeline: vi.fn(({ now }: { now: number }) => <div>Timeline time: {now}</div>),
+  today: vi.fn(() => <div>Today time: {useNow(60_000)}</div>),
+  timeline: vi.fn(() => <div>Timeline time: {useNow(60_000)}</div>),
   settings: vi.fn(() => <div>Settings</div>),
   shell: vi.fn(() => <nav>Rail</nav>),
   editor: vi.fn(() => <div>Game editor</div>),
@@ -21,6 +22,7 @@ vi.mock('../src/sync', () => ({ initSync: vi.fn() }));
 vi.mock('../src/pwa', () => ({ applyPwaUpdate: vi.fn() }));
 
 import App from '../src/App';
+import { useNow } from '../src/hooks';
 import { useApp } from '../src/store';
 import { useUI } from '../src/ui-store';
 
@@ -41,10 +43,10 @@ it('keeps countdown ticks and sheet navigation out of unrelated views', async ()
   vi.clearAllMocks();
 
   await act(async () => {
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(60_000);
   });
-  // The clock ticks on the half-minute itself, the latest one passed.
-  expect(screen.getByText(`Today time: ${Date.now() - (Date.now() % 30_000)}`)).toBeInTheDocument();
+  // The clock ticks on the minute itself, the latest one passed.
+  expect(screen.getByText(`Today time: ${Date.now() - (Date.now() % 60_000)}`)).toBeInTheDocument();
   expect(views.shell).not.toHaveBeenCalled();
   vi.clearAllMocks();
 
@@ -58,7 +60,7 @@ it('keeps countdown ticks and sheet navigation out of unrelated views', async ()
   vi.clearAllMocks();
 
   await act(async () => {
-    vi.advanceTimersByTime(30_000);
+    vi.advanceTimersByTime(60_000);
   });
   expect(views.today).toHaveBeenCalled();
   expect(views.editor).not.toHaveBeenCalled();

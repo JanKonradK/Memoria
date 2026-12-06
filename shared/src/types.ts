@@ -7,9 +7,10 @@ export type ResourceKind = 'regen' | 'weekly' | 'counter';
 export type TaskMode = 'check' | 'timer' | 'count';
 /**
  * Schema 10 requires HLC-aware peers at every write boundary. Schema 12 adds
- * quest progress, which an older peer would drop on its next write.
+ * quest progress, which an older peer would drop on its next write. Schema 14
+ * adds achievement ledgers and moves event progress into `ev:` quest marks.
  */
-export const CURRENT_SCHEMA_VERSION = 13;
+export const CURRENT_SCHEMA_VERSION = 14;
 export interface Hlc {
   wall: number;
   counter: number;
@@ -355,6 +356,12 @@ export interface CustomQuest extends Syncable {
   characters?: string[];
   parts?: { id: string; title: string }[];
   notes?: string;
+  /** The tree node it hangs under (a NodeRef such as `archon-ch7-act5|2`, `ev:<sourceKey>` or `my:<id>`). */
+  parentRef?: string;
+  /** A group only holds other custom quests; a task is ticked. Absent is a task. */
+  nodeKind?: 'group' | 'task';
+  /** The parent's title when it was attached, shown under Loose ends once the parent is gone. */
+  parentTitle?: string;
 }
 
 /** A note's tint. `game` takes the colour of the game it belongs to. */
@@ -375,7 +382,32 @@ export interface Note extends Syncable {
   pinned?: boolean;
   /** The player's own order: higher first. New notes take the highest. */
   sort: number;
+  /** The tree node it is attached to (a NodeRef); absent or unresolved lists it with the game's other notes. */
+  attachRef?: string;
 }
+
+/**
+ * One achievement's state in a ledger: 0 cleared (a permanent tombstone, so a
+ * clear beats an older tick from another device), 1 done, 2 skipped, 3 partial.
+ */
+export type AchievementCode = 0 | 1 | 2 | 3;
+/** `[state, wall, counter, device]`: the state and the HLC that wrote it. */
+export type AchievementEntry = [AchievementCode, number, number, string];
+
+/**
+ * Every achievement mark of one account (game row), as one synced row. Entries
+ * merge key by key on their own clocks, so ticks on two devices never
+ * overwrite each other and the row stays ~45 bytes per achievement.
+ */
+export interface AchievementLedger extends Syncable {
+  /** `achievementLedgerId(gameId)`. */
+  id: string;
+  gameId: string;
+  /** Achievement id → entry. Keys are never removed; clearing writes state 0. */
+  e: Record<string, AchievementEntry>;
+}
+export const MAX_ACHIEVEMENT_LEDGERS = 200;
+export const MAX_ACHIEVEMENT_ENTRIES = 10_000;
 
 export type SettingsField =
   | 'quietStart'
@@ -482,6 +514,7 @@ export interface AppState {
   questMarks: QuestMark[];
   customQuests: CustomQuest[];
   notes: Note[];
+  achievementLedgers: AchievementLedger[];
   settings: Settings;
 }
 
@@ -511,6 +544,7 @@ export function emptyState(): AppState {
     questMarks: [],
     customQuests: [],
     notes: [],
+    achievementLedgers: [],
     settings: {
       ...DEFAULT_SETTINGS,
       localTz: detectLocalTz(),

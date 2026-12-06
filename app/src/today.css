@@ -43,6 +43,25 @@
   }
 }
 
+/* Next in story: a short list, one part per story line. */
+.today-story {
+  min-width: 0;
+}
+.today-page > .today-story {
+  margin-top: 1.75rem;
+}
+.today-story .today-group-rule {
+  padding-bottom: 0.25rem;
+}
+.today-story-tick {
+  display: inline-flex;
+  border-radius: var(--radius-ui-sm);
+}
+.today-story-tick:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+
 .today-group-rule {
   display: flex;
   align-items: center;
@@ -396,4 +415,140 @@
   font-size: var(--text-meta);
   font-weight: 600;
   color: var(--color-fg-soft);
+}
+
+/* The mode control: pace, budget and Away, one button in the bar. */
+.today-mode {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: var(--control-h-sm);
+  padding: 0 10px;
+  border-radius: var(--radius-ui-full);
+  background: var(--color-fill-1);
+  color: var(--color-fg-soft);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+.today-mode:hover,
+.today-mode[aria-expanded='true'] {
+  background: var(--color-fill-2);
+}
+.today-mode:active {
+  scale: 0.97;
+}
+.today-mode:focus-visible,
+.today-mode-date:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+.today-mode-away {
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.today-mode[data-away] .today-mode-away {
+  color: var(--color-warn-fg);
+}
+@media (max-width: 479px) {
+  .today-mode-away {
+    display: none;
+  }
+}
+.today-mode-panel {
+  min-width: min(20rem, calc(100vw - 2rem));
+}
+.today-mode-body,
+.today-mode-away-form {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+}
+.today-mode-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.today-mode-date {
+  height: var(--control-h-sm);
+  padding: 0 8px;
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-ui-md);
+  background: var(--color-surface-1);
+  color: var(--color-fg);
+  font-size: var(--text-meta);
+}
+.today-mode-burn ul {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-left: 16px;
+  list-style: disc;
+}
+
+.today-sweep {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.today-active-now {
+  margin: 0 0 8px;
+}
+
+/* The wrap-up after a session: quiet, one card, gone once it looks right. */
+.today-wrapup {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0 0 12px;
+  padding: 12px;
+  border: 1px solid var(--color-line-hairline);
+  border-radius: var(--radius-ui-lg);
+  background: var(--color-surface-1);
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
+.today-wrapup-row,
+.today-wrapup-next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.today-wrapup-next {
+  color: var(--color-fg-soft);
+  font-size: var(--text-meta);
+}
+.today-wrapup-toast {
+  pointer-events: auto;
+  display: flex;
+  width: 100%;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 16px;
+  border-radius: var(--radius-ui-xl);
+  background: var(--color-popover);
+  box-shadow:
+    var(--shadow-float),
+    0 0 0 1px var(--color-line-strong);
+  color: var(--color-fg-soft);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-mode {
+    transition: none;
+  }
+  .today-mode:active {
+    scale: none;
+  }
+  .today-wrapup,
+  .today-wrapup-toast {
+    animation: none;
+  }
 }

@@ -5,15 +5,19 @@ import { useUI } from './ui-store';
 
 export { DEFAULT_ICON_SET, ICON_SETS, isIconSet, type IconSet } from './icon-sets';
 
-export type NavGlyph = 'today' | 'calendar' | 'notes' | 'games' | 'settings' | 'add' | 'refresh';
+export type NavGlyph = 'today' | 'backlog' | 'calendar' | 'notes' | 'games' | 'settings' | 'add' | 'refresh';
+/** Glyphs drawn with another's artwork in the generated sets: the Backlog is the notes page, ticked. */
+type ArtGlyph = Exclude<NavGlyph, 'backlog'>;
+const artOf = (glyph: NavGlyph): ArtGlyph => (glyph === 'backlog' ? 'notes' : glyph);
 
 /**
  * Each place's own hue, for the Colour and Tiles sets: Today the morning's
- * amber, Calendar blue, Notes green, Games violet, Settings slate. Fixed hues
- * that read on every palette, light or dark.
+ * amber, Calendar blue, Backlog (and Notes) green, Games violet, Settings
+ * slate. Fixed hues that read on every palette, light or dark.
  */
 const HUE: Record<NavGlyph, string> = {
   today: 'oklch(0.8 0.15 70)',
+  backlog: 'oklch(0.74 0.14 155)',
   calendar: 'oklch(0.7 0.14 245)',
   notes: 'oklch(0.74 0.14 155)',
   games: 'oklch(0.68 0.17 300)',
@@ -54,6 +58,20 @@ const PIXELS: Record<NavGlyph, string[]> = {
     '.#........#.',
     '.##########.',
     '............',
+  ],
+  backlog: [
+    '............',
+    '.##..######.',
+    '.##.........',
+    '............',
+    '.##..######.',
+    '.##.........',
+    '............',
+    '.##..######.',
+    '.##.........',
+    '............',
+    '.##..####...',
+    '.##.........',
   ],
   notes: [
     '.#######....',
@@ -140,7 +158,7 @@ const PIXEL_PATHS = Object.fromEntries(
 ) as Record<NavGlyph, string>;
 
 /**
- * The places' icons (Today, Calendar, Notes, Games, Settings) and the rail's
+ * The places' icons (Today, Backlog, Calendar, Games, Settings) and the rail's
  * small actions, in the set the player picks in Settings → Appearance → Icons.
  * The sets differ in kind: Outline, Solid, Colour and Tiles draw the same
  * pictures (Phosphor Icons, nav-icon-art.ts) as lines, as solids, over a
@@ -178,7 +196,7 @@ export function NavIcon({
           fill="#fff"
           transform="translate(52 52) scale(0.594)"
           // Static markup from the generated art file, never from data.
-          dangerouslySetInnerHTML={{ __html: NAV_ICON_ART.solid[glyph] }}
+          dangerouslySetInnerHTML={{ __html: NAV_ICON_ART.solid[artOf(glyph)] }}
         />
       </svg>
     );
@@ -188,7 +206,7 @@ export function NavIcon({
       viewBox="0 0 256 256"
       fill="currentColor"
       // Static markup from the generated art file, never from data.
-      dangerouslySetInnerHTML={{ __html: NAV_ICON_ART[set][glyph] }}
+      dangerouslySetInnerHTML={{ __html: NAV_ICON_ART[set][artOf(glyph)] }}
     />
   );
 }

@@ -22,7 +22,7 @@ test('Activity undoes dailies, keeps a later note and restores a deleted game', 
     const { useApp } = await import(path);
     useApp.getState().saveNote({ gameId: useApp.getState().state.games[0].id, body: 'Keep my later note' });
   });
-  await openSettings(page, 'Activity');
+  await openSettings(page, 'Data & About');
   const action = page.getByRole('group', { name: 'Complete dailies: Genshin Impact', exact: true });
   await action.getByRole('button', { name: 'Undo', exact: true }).click();
   await expect(action.getByRole('button', { name: 'Undone' })).toBeDisabled();
@@ -50,7 +50,7 @@ test('Activity undoes dailies, keeps a later note and restores a deleted game', 
     await flushPersist();
   });
   await page.reload();
-  await openSettings(page, 'Activity');
+  await openSettings(page, 'Data & About');
   await expect(
     page.getByRole('group', { name: 'Delete: Genshin Impact', exact: true }).getByRole('button', { name: 'Undone' }),
   ).toBeDisabled();

@@ -1,7 +1,15 @@
 import { emptyState } from '@memoria/shared';
 import { afterEach, expect, it, vi } from 'vitest';
 
-vi.mock('idb-keyval', () => ({ get: vi.fn(), set: vi.fn(), del: vi.fn(), keys: vi.fn(async () => []) }));
+vi.mock('idb-keyval', () => ({
+  get: vi.fn(),
+  set: vi.fn(),
+  del: vi.fn(),
+  keys: vi.fn(async () => []),
+  getMany: vi.fn(async (keys: string[]) => keys.map(() => undefined)),
+  setMany: vi.fn(),
+  delMany: vi.fn(),
+}));
 vi.mock('../src/launcher', () => ({
   servedByLauncher: () => true,
   launcherFetch: (path: string, init?: RequestInit) => fetch(path, init),

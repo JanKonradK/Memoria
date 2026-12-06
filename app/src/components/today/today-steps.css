@@ -817,6 +817,7 @@
   display: flex;
   justify-content: flex-end;
   margin: 0 12px 4px;
+  animation: trayIn var(--dur-fast) var(--ease-out);
 }
 .today-steps-paused button {
   min-height: 32px;
@@ -827,6 +828,12 @@
   font-size: var(--text-label);
   font-weight: 600;
   color: var(--color-fg-soft);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    scale var(--dur-fast) var(--ease-out);
+}
+.today-steps-paused button:active {
+  scale: 0.97;
 }
 .today-steps-paused button span {
   color: var(--color-accent-fg);
@@ -866,6 +873,9 @@
   font-size: var(--text-meta);
   font-weight: 650;
   color: var(--color-fg-soft);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
 }
 .today-step-chip[data-quick-set] {
   background: none;
@@ -883,12 +893,19 @@
 @keyframes trayIn {
   from {
     opacity: 0;
+    transform: translateY(-4px);
   }
 }
 @media (prefers-reduced-motion: reduce) {
+  .today-steps-paused,
   .today-step-tray {
     animation: none;
   }
+  .today-steps-paused button,
+  .today-step-chip {
+    transition: none;
+  }
+  .today-steps-paused button:active,
   .today-step-chip:active {
     scale: none;
   }

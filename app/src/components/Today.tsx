@@ -1,11 +1,21 @@
-import { useState, type CSSProperties } from 'react';
+import { useMemo, useState, type CSSProperties } from 'react';
 import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import { DateTime } from 'luxon';
-import { actBy, eventReward, nextQuietWindow, type Game, type GameUrgency } from '@memoria/shared';
-import { useDerived, type Derived } from '../selectors';
+import {
+  actBy,
+  eventReward,
+  filterTodayPlanByMode,
+  keepPlanSteps,
+  nextQuietWindow,
+  selectNextNBudget,
+  type Game,
+  type GameUrgency,
+} from '@memoria/shared';
+import { useApp } from '../store';
+import { useScopedDerived, type Derived } from '../selectors';
 import { selectAllClear, type AllClear } from '../all-clear';
 import { useUI } from '../ui-store';
-import { useMediaQuery } from '../hooks';
+import { useMediaQuery, useNow } from '../hooks';
 import { useFlip } from '../flip';
 import { fmtClock, fmtDur } from '../util';
 import { calendarSchedule } from '../event-schedule';
@@ -26,8 +36,17 @@ import { ProgressBar } from './primitives';
 import { Btn, Page, Tooltip } from './ui';
 import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
 import { TodaySteps } from './today/TodaySteps';
+import { NextInStory, useNextInStory } from './today/NextInStory';
+import { ModeControl } from './today/ModeControl';
+import { SweepButton } from './today/SweepButton';
+import { WrapUpCard } from './today/WrapUpCard';
+import { ActiveNowChips } from './today/ActiveNow';
+import { GameScopeChip } from './workspace/GameScopeChip';
+import { GameStrip } from './workspace/GameStrip';
+import { useContextMenu } from './workspace/ContextMenu';
 import { Ago } from './Ago';
 import '../today.css';
+import { resolveEvents } from '../event-status';
 
 const URGENT_MS = 2 * 60 * 60_000;
 /** A reading older than this shows its age on the row. */
@@ -74,6 +93,25 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
 
   // The account's name tells rows apart when one game is tracked twice; its own label always shows.
   const account = gameAccountTag(game, derived.state.games, now);
+  const menu = useContextMenu<HTMLButtonElement>(() => ({
+    label: account ? `${game.name}, ${account}` : game.name,
+    items: [
+      { id: 'open', label: `Open ${game.name}`, onSelect: () => openGame(game.id) },
+      { id: 'drawer', label: 'Open drawer', onSelect: () => useUI.getState().openDrawer(game.id) },
+      {
+        id: 'backlog',
+        label: 'View in Backlog',
+        onSelect: () => useUI.getState().openBacklog({ gameId: game.id, preset: 'all' }),
+      },
+      { id: 'edit', label: 'Edit game', onSelect: () => useUI.getState().openSheet({ kind: 'game', gameId: game.id }) },
+      { kind: 'separator', id: 'sep' },
+      {
+        id: 'pause',
+        label: game.paused ? 'Resume tracking' : 'Pause tracking',
+        onSelect: () => useApp.getState().updateGame(game.id, { paused: !game.paused }),
+      },
+    ],
+  }));
   return (
     <li className="today-priority-item">
       <button
@@ -83,6 +121,7 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
         data-paused={game.paused || undefined}
         aria-describedby={descriptionId}
         onClick={() => openGame(game.id)}
+        {...menu}
       >
         {/* Named by its own words: what pressing does and the game. The figures
             beside them are read once, in order, as the row's description. */}
@@ -202,7 +241,7 @@ function TodayAgenda({ derived }: { derived: Derived }) {
   const openSheet = useUI((ui) => ui.openSheet);
   const colors = useIdentityColors(state.games);
   const [expanded, setExpanded] = useState(false);
-  const items = selectTodayAgenda(order, state.events, now);
+  const items = selectTodayAgenda(order, resolveEvents(state), now);
   const byId = new Map(state.games.map((game) => [game.id, game]));
   const gameName = (id: string) => {
     const game = byId.get(id);
@@ -360,8 +399,14 @@ function AllClearNote({
 }
 
 export function TodayPage({ now }: { now: number }) {
-  const derived = useDerived(now);
+  // One game in scope narrows every list here to it: steps, games, agenda and codes.
+  const scopedGameId = useUI((ui) => ui.scopedGameId);
+  const setScopedGameId = useUI((ui) => ui.setScopedGameId);
+  const derived = useScopedDerived(now, scopedGameId);
   const { state, order } = derived;
+  const scopedGame = scopedGameId ? state.games.find((game) => game.id === scopedGameId) : undefined;
+  const events = useMemo(() => resolveEvents(state), [state]);
+  const story = useNextInStory(state.games, events, now);
   const desktop = useMediaQuery('(min-width: 900px)');
   const openSheet = useUI((ui) => ui.openSheet);
   // One list, soonest first. Paused games follow, dimmed.
@@ -381,6 +426,27 @@ export function TodayPage({ now }: { now: number }) {
   const setView = useUI((ui) => ui.setTodayView);
   const plan = derived.todaySteps();
   const doneCount = plan.total - plan.open;
+  // The pace, focus, away and budget narrow what is shown; Full with no budget shows the plan as it is.
+  const pace = useUI((ui) => ui.todayPace);
+  const focusGameId = useUI((ui) => ui.todayFocusGameId);
+  const awayUntil = useUI((ui) => ui.awayUntil);
+  const budget = useUI((ui) => ui.todayBudgetMinutes);
+  const shown = useMemo(() => {
+    const paced = filterTodayPlanByMode(plan, { pace, focusGameId, awayUntil }, state, now);
+    if (budget == null) return { plan: paced, story };
+    const pick = selectNextNBudget(
+      paced,
+      story.map((row) => row.leaf),
+      budget,
+    );
+    const keys = new Set(pick.steps.map((step) => step.key));
+    return {
+      plan: keepPlanSteps(paced, (step) => keys.has(step.key) || step.done),
+      story: story.filter((row) => pick.storyLeaves.includes(row.leaf)),
+    };
+  }, [plan, pace, focusGameId, awayUntil, budget, state, now, story]);
+  const checklist = useMemo(() => [...derived.checklistByGame.values()].flat(), [derived]);
+  const scopedIds = useMemo(() => (scopedGameId ? new Set([scopedGameId]) : undefined), [scopedGameId]);
 
   return (
     <Page className="today-page">
@@ -398,6 +464,7 @@ export function TodayPage({ now }: { now: number }) {
         >
           Today
         </PageTitle>
+        <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
         {order.length > 0 && (
           // One of two views, like the Calendar's: a radio group, so arrow keys move between them.
           <ToggleGroupPrimitive.Root
@@ -416,6 +483,8 @@ export function TodayPage({ now }: { now: number }) {
             ))}
           </ToggleGroupPrimitive.Root>
         )}
+        {order.length > 0 && <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />}
+        <SweepButton items={checklist} />
         {plan.total > 0 && !phone && (
           <PageBarEnd>
             <span className="today-progress">
@@ -430,9 +499,20 @@ export function TodayPage({ now }: { now: number }) {
         )}
       </PageBar>
       <TodayNotices />
+      <WrapUpCard now={now} />
+      {scopedGame && (
+        <GameStrip
+          gameId={scopedGame.id}
+          now={now}
+          onOpenDrawer={() => useUI.getState().openDrawer(scopedGame.id)}
+          onSwitchAccount={setScopedGameId}
+        />
+      )}
+      <ActiveNowChips events={events} now={now} gameIds={scopedIds} className="today-active-now" />
       {order.length > 0 && view === 'steps' ? (
         <TodaySteps
           derived={derived}
+          plan={shown.plan}
           empty={
             allClear ? (
               <AllClearNote
@@ -476,11 +556,13 @@ export function TodayPage({ now }: { now: number }) {
               ))}
             </ul>
             {/* Extras come after what is lost first: the games' own deadlines. */}
+            <NextInStory rows={story} now={now} />
             <TodayCodes games={derived.state.games} now={now} />
             <TodayAgenda derived={derived} />
           </div>
         </div>
       )}
+      {order.length > 0 && view === 'steps' && <NextInStory rows={shown.story} now={now} />}
     </Page>
   );
 }
@@ -490,6 +572,8 @@ export function TodayPage({ now }: { now: number }) {
  * renders in the same pass as the click, so focus and the arrival motion land
  * on a page that is already there.
  */
-export function TodayRoute({ tab, now }: { tab: 'today' | 'home'; now: number }) {
+/** Today or a game's page, on the minute clock: countdowns turn over on the minute. */
+export function TodayRoute({ tab }: { tab: 'today' | 'home' }) {
+  const now = useNow(60_000);
   return tab === 'home' ? <GamePage now={now} /> : <TodayPage now={now} />;
 }

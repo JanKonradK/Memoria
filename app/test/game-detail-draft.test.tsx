@@ -83,8 +83,8 @@ describe('GameDetail drafts and server', () => {
     ['Reminders', 'Reminder message'],
   ])('keeps an unsaved %s draft when Done is rejected', async (tab, label) => {
     renderDetail();
-    // Quick spends are a section of the Energy tab.
-    fireEvent.click(screen.getByRole('tab', { name: tab === 'Quick spend' ? 'Energy' : tab }));
+    // Quick spends are a section of the Resets & resources tab.
+    fireEvent.click(screen.getByRole('tab', { name: tab === 'Quick spend' ? 'Resets & resources' : tab }));
     const input = tab === 'Quick spend' ? screen.getByPlaceholderText(label) : screen.getByLabelText(label);
     fireEvent.change(input, { target: { value: 'Keep this draft' } });
 
@@ -113,7 +113,8 @@ describe('GameDetail drafts and server', () => {
     await answerDiscard('Keep editing');
     expect(useUI.getState().sheet).toEqual({ kind: 'game', gameId: game.id });
 
-    fireEvent.click(screen.getByRole('tab', { name: 'Events' }));
+    // Events are managed from the Game tab now.
+    fireEvent.click(screen.getByRole('tab', { name: 'Game' }));
     fireEvent.click(screen.getByRole('button', { name: 'Add event' }));
     await answerDiscard('Keep editing');
     expect(useUI.getState().sheet).toEqual({ kind: 'game', gameId: game.id });
@@ -175,7 +176,7 @@ describe('GameDetail drafts and server', () => {
 
   it("writes the server and its timezone for each of the game's servers", () => {
     const updateGame = renderDetail({ ...game, name: 'Genshin Impact', presetKey: 'genshin', short: 'Genshin' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Game', exact: true }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Resets & resources', exact: true }));
     const pick = (name: string) => {
       fireEvent.keyDown(screen.getByRole('combobox', { name: 'Server' }), { key: 'Enter' });
       fireEvent.click(screen.getByRole('option', { name }));
@@ -193,7 +194,7 @@ describe('GameDetail drafts and server', () => {
 
   it('keeps an uncommon timezone selected and offers it with the others', () => {
     const updateGame = renderDetail({ ...game, tz: 'Pacific/Auckland' });
-    fireEvent.click(screen.getByRole('tab', { name: 'Game', exact: true }));
+    fireEvent.click(screen.getByRole('tab', { name: 'Resets & resources', exact: true }));
     const server = screen.getByRole('combobox', { name: 'Server' });
 
     expect(server).toHaveTextContent('Pacific/Auckland');

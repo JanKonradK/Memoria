@@ -1,40 +1,13 @@
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { render, screen, waitFor } from '@testing-library/react';
+import { describe, expect, it } from 'vitest';
 import { makeGame } from '../../shared/test/helpers';
 import { GameLogo, logoKey, logoLines } from '../src/components/GameLogo';
 import { logoRing } from '../src/game-logo-colors';
 import { LOGO_ART } from '../src/game-logo-art';
 import { LOGO_FRONTS } from '../src/game-logo-fronts';
-import { useUI } from '../src/ui-store';
 
 const genshin = makeGame({ id: 'eu', name: 'Genshin Impact', short: 'Genshin', presetKey: 'genshin' });
 const custom = makeGame({ id: 'mine', name: 'My Custom Game', short: 'MCG', color: '#112233', color2: '#445566' });
-
-const coins = (container: HTMLElement) => [...container.querySelectorAll('.game-logo-coin')];
-
-type Move = { node: Element; frames: Keyframe[]; options: KeyframeAnimationOptions };
-let moves: Move[] = [];
-const movesOf = (node: Element) => moves.filter((move) => move.node === node);
-
-beforeEach(() => {
-  useUI.setState({ logoFlipped: {} });
-  moves = [];
-  Object.defineProperty(Element.prototype, 'animate', {
-    configurable: true,
-    value: vi.fn(function (this: Element, frames: Keyframe[], options: KeyframeAnimationOptions) {
-      moves.push({ node: this, frames, options });
-    }),
-  });
-  // The shared setup reports reduced motion for any unrecognised query; these tests want motion allowed.
-  vi.spyOn(window, 'matchMedia').mockImplementation(
-    () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-  );
-});
-
-afterEach(() => {
-  vi.restoreAllMocks();
-  Reflect.deleteProperty(Element.prototype, 'animate');
-});
 
 describe('logoLines', () => {
   it('breaks after a colon, else after the first word', () => {
@@ -63,7 +36,7 @@ describe('logoRing', () => {
 });
 
 describe('logoKey', () => {
-  it('is the preset for a preset game, so every account of it turns together', () => {
+  it('is the preset for a preset game, so every account of it shares one icon', () => {
     expect(logoKey(genshin)).toBe('genshin');
     expect(logoKey(makeGame({ id: 'asia', name: 'Genshin Impact', presetKey: 'genshin' }))).toBe('genshin');
   });
@@ -82,118 +55,30 @@ describe('GameLogo', () => {
     expect(fills).toEqual(['#e8c77a', '#2f4078']);
   });
 
-  it("carries a preset's outlined full name on the front and short name on the back", async () => {
+  it("carries a preset's outlined full name once the full names load", async () => {
     const { container } = render(<GameLogo game={genshin} />);
-    expect(container.querySelector('.game-logo-back path')).toHaveAttribute('d', LOGO_ART.genshin!.back);
-    // The full names arrive after the first draw; the front shows the short name until then.
     await waitFor(() =>
-      expect(container.querySelector('.game-logo-front path')).toHaveAttribute('d', LOGO_FRONTS.genshin!),
+      expect(container.querySelector('.game-logo-face path')).toHaveAttribute('d', LOGO_FRONTS.genshin!),
     );
   });
 
-  it('shows the short name, zoomed to fill it, on both faces of a small coin', () => {
+  it('shows the short name, zoomed to fill it, on a small coin', () => {
     const { container } = render(<GameLogo game={genshin} size={36} />);
-    for (const face of ['front', 'back']) {
-      expect(container.querySelector(`.game-logo-${face} path`)).toHaveAttribute('d', LOGO_ART.genshin!.back);
-      expect(container.querySelector(`.game-logo-${face} svg`)).toHaveAttribute('viewBox', LOGO_ART.genshin!.backBox);
-    }
+    expect(container.querySelector('.game-logo-face path')).toHaveAttribute('d', LOGO_ART.genshin!.back);
+    expect(container.querySelector('.game-logo-face svg')).toHaveAttribute('viewBox', LOGO_ART.genshin!.backBox);
   });
 
-  it('sets a custom game in text: two lines in front, its short name behind', () => {
-    const { container } = render(<GameLogo game={custom} />);
-    const lines = (face: string) =>
-      [...container.querySelectorAll(`.game-logo-${face} .game-logo-line`)].map((line) =>
-        line.getAttribute('data-line'),
-      );
-    expect(lines('front')).toEqual(['My', 'Custom Game']);
-    expect(lines('back')).toEqual(['MCG']);
+  it('sets a custom game in text: two lines on a large coin, its short name on a small one', () => {
+    const lines = (container: HTMLElement) =>
+      [...container.querySelectorAll('.game-logo-line')].map((line) => line.getAttribute('data-line'));
+    expect(lines(render(<GameLogo game={custom} />).container)).toEqual(['My', 'Custom Game']);
+    expect(lines(render(<GameLogo game={custom} size={36} />).container)).toEqual(['MCG']);
   });
 
-  it('shows the full name until it is flipped, and is decorative unless it can be', () => {
+  it('is decorative, with one face and nothing to press', () => {
     const { container } = render(<GameLogo game={genshin} />);
-    expect(coins(container)[0]).not.toHaveAttribute('data-flipped');
     expect(container.querySelector('[data-game-logo]')).toHaveAttribute('aria-hidden');
+    expect(container.querySelectorAll('.game-logo-face')).toHaveLength(1);
     expect(screen.queryByRole('button')).toBeNull();
-  });
-
-  it('flips every logo of that game, wherever it is drawn, and remembers it', () => {
-    const { container } = render(
-      <>
-        <GameLogo game={genshin} flippable />
-        <GameLogo game={genshin} size={40} />
-        <GameLogo game={makeGame({ id: 'asia', name: 'Genshin Impact', presetKey: 'genshin' })} />
-        <GameLogo game={custom} />
-      </>,
-    );
-    const flip = screen.getByRole('button', { name: 'Flip the Genshin Impact logo to its short name' });
-    expect(flip).toHaveAttribute('aria-pressed', 'false');
-    fireEvent.click(flip);
-    expect(coins(container).map((coin) => coin.hasAttribute('data-flipped'))).toEqual([true, true, true, false]);
-    // Each one is tossed to its back; a logo that was already showing that side would not be.
-    expect(coins(container).map((coin) => movesOf(coin).length > 0)).toEqual([true, true, true, false]);
-    expect(useUI.getState().logoFlipped).toEqual({ genshin: true });
-    expect(screen.getByRole('button', { name: 'Flip the Genshin Impact logo to its full name' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-  });
-
-  it('comes up already flipped, without a toss, when the flip was made earlier', () => {
-    useUI.setState({ logoFlipped: { genshin: true } });
-    const { container } = render(<GameLogo game={genshin} />);
-    expect(coins(container)[0]).toHaveAttribute('data-flipped');
-    expect(moves).toEqual([]);
-  });
-
-  it('flips back to the full name', () => {
-    useUI.setState({ logoFlipped: { genshin: true } });
-    const { container } = render(<GameLogo game={genshin} flippable />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(coins(container)[0]).not.toHaveAttribute('data-flipped');
-    expect(movesOf(coins(container)[0]!)).not.toEqual([]);
-    expect(useUI.getState().logoFlipped).toEqual({});
-  });
-
-  // A toss is added to the coin's resting turn: 0deg in front, 180deg behind.
-  it.each([
-    ['front', 'back', 0, 180],
-    ['back', 'front', 180, 0],
-  ])('tosses from the %s, two and a half turns, onto the %s', (_from, _to, wasResting, nowResting) => {
-    useUI.setState({ logoFlipped: wasResting === 180 ? { genshin: true } : {} });
-    const { container } = render(<GameLogo game={genshin} flippable />);
-    fireEvent.click(screen.getByRole('button'));
-    const [turn, leap] = movesOf(coins(container)[0]!);
-    const degrees = (frame: Keyframe) => Number(/rotateY\((-?\d+)deg\)/.exec(String(frame.transform))![1]);
-    const start = degrees(turn!.frames[0]!);
-    const end = degrees(turn!.frames.at(-1)!);
-    const side = (turned: number) => (((nowResting + turned) % 360) + 360) % 360;
-    expect(side(start)).toBe(wasResting);
-    expect(side(end)).toBe(nowResting);
-    expect(end - start).toBe(900);
-    expect(turn!.options.composite).toBe('add');
-    expect([leap!.frames[0]!.transform, leap!.frames.at(-1)!.transform]).toEqual(['scale(1)', 'scale(1)']);
-  });
-
-  it('hurries the ring round by whole turns, so it carries on from where it would have been', () => {
-    const { container } = render(<GameLogo game={genshin} flippable />);
-    fireEvent.click(screen.getByRole('button'));
-    const [hurry] = movesOf(container.querySelector('.game-logo-ring')!);
-    expect(hurry!.frames).toEqual([{ transform: 'rotate(0deg)' }, { transform: 'rotate(360deg)' }]);
-    expect(hurry!.options.composite).toBe('add');
-  });
-
-  it('just changes side when the reader prefers reduced motion', () => {
-    vi.mocked(window.matchMedia).mockImplementation(
-      () => ({ matches: true, addEventListener: () => {}, removeEventListener: () => {} }) as unknown as MediaQueryList,
-    );
-    const { container } = render(<GameLogo game={genshin} flippable />);
-    fireEvent.click(screen.getByRole('button'));
-    expect(coins(container)[0]).toHaveAttribute('data-flipped');
-    expect(moves).toEqual([]);
-  });
-
-  it('never turns the ring on its own', () => {
-    const { container } = render(<GameLogo game={genshin} flippable />);
-    expect(container.querySelector('[data-spinning]')).toBeNull();
   });
 });

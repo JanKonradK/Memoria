@@ -1,7 +1,7 @@
-import type { CSSProperties } from 'react';
+import { useEffect, type CSSProperties } from 'react';
 
 /**
- * Per-game title faces (@fontsource imports live in main.tsx), each set the way
+ * Per-game title faces, each set the way
  * that game's round logo in docs/logos sets its name: the same family, weight,
  * case and spacing.
  *
@@ -9,41 +9,75 @@ import type { CSSProperties } from 'react';
  * a CSS font-family stored on `Game.titleFont` and editable per game, so a game
  * the presets have never heard of can still be given a face.
  *
- * A game's face appears on its name and nowhere else.
+ * A game's face appears on its name and nowhere else, so its stylesheet is
+ * fetched only when a game set in it is drawn (useTitleFont), never at startup.
+ * The face swaps in under the shell face once it lands.
  */
-export const FONT_OPTIONS: Array<{ label: string; css: string; style: CSSProperties }> = [
+export const FONT_OPTIONS: Array<{ label: string; css: string; style: CSSProperties; load: () => Promise<unknown> }> = [
   {
     label: 'Cinzel Decorative — engraved capitals with flourishes',
     css: "'Cinzel Decorative', serif",
     style: { fontWeight: 700 },
+    load: () => import('@fontsource/cinzel-decorative/700.css'),
   },
   // The faces below ship one weight each, so they are never emboldened.
-  { label: 'Zen Dots — wide soft-cornered sci-fi', css: "'Zen Dots', sans-serif", style: { fontWeight: 400 } },
-  { label: 'Bungee — chunky street signage', css: "'Bungee', sans-serif", style: { fontWeight: 400 } },
+  {
+    label: 'Zen Dots — wide soft-cornered sci-fi',
+    css: "'Zen Dots', sans-serif",
+    style: { fontWeight: 400 },
+    load: () => import('@fontsource/zen-dots/400.css'),
+  },
+  {
+    label: 'Bungee — chunky street signage',
+    css: "'Bungee', sans-serif",
+    style: { fontWeight: 400 },
+    load: () => import('@fontsource/bungee/400.css'),
+  },
   {
     label: 'Vujahday Script — flowing script',
     css: "'Vujahday Script', 'DM Sans', sans-serif",
     // A low x-height: sized up to read at the height of the text around it,
     // with room for the slant where it truncates.
     style: { fontWeight: 400, fontSizeAdjust: 0.52, letterSpacing: 0, paddingInline: '0.08em 0.35em' },
+    load: () => import('@fontsource/vujahday-script/400.css'),
   },
-  { label: 'Righteous — curvy retro display', css: "'Righteous', sans-serif", style: { fontWeight: 400 } },
+  {
+    label: 'Righteous — curvy retro display',
+    css: "'Righteous', sans-serif",
+    style: { fontWeight: 400 },
+    load: () => import('@fontsource/righteous/400.css'),
+  },
   {
     label: 'Italiana — fine spaced capitals',
     css: "'Italiana', serif",
     style: { fontWeight: 400, textTransform: 'uppercase', letterSpacing: '0.12em' },
+    load: () => import('@fontsource/italiana/400.css'),
   },
-  { label: 'Mochiy Pop One — bubbly pop', css: "'Mochiy Pop One', sans-serif", style: { fontWeight: 400 } },
-  { label: 'Luckiest Guy — bouncing cartoon capitals', css: "'Luckiest Guy', cursive", style: { fontWeight: 400 } },
+  {
+    label: 'Mochiy Pop One — bubbly pop',
+    css: "'Mochiy Pop One', sans-serif",
+    style: { fontWeight: 400 },
+    // Latin only: the aggregate file brings 119 Japanese slices, which the service
+    // worker would precache (3.7 MB) for a face that only ever sets game names.
+    load: () => import('@fontsource/mochiy-pop-one/latin-400.css'),
+  },
+  {
+    label: 'Luckiest Guy — bouncing cartoon capitals',
+    css: "'Luckiest Guy', cursive",
+    style: { fontWeight: 400 },
+    load: () => import('@fontsource/luckiest-guy/latin-400.css'),
+  },
   {
     label: 'Black Ops One — stencil capitals',
     css: "'Black Ops One', sans-serif",
     style: { fontWeight: 400, textTransform: 'uppercase' },
+    load: () => import('@fontsource/black-ops-one/400.css'),
   },
   {
     label: 'Share Tech Mono — terminal capitals',
     css: "'Share Tech Mono', monospace",
     style: { fontWeight: 400, textTransform: 'uppercase' },
+    load: () => import('@fontsource/share-tech-mono/400.css'),
   },
 ];
 
@@ -91,4 +125,20 @@ export function titleStyle(stored: string | undefined): CSSProperties {
 export function titleFontOption(stored: string | undefined): string {
   if (!stored) return '';
   return shippedFace(stored)?.css ?? stored;
+}
+
+/** Faces already asked for, so each stylesheet is fetched once however many games use it. */
+const requested = new Set<string>();
+
+/** Fetches the shipped face a stored `Game.titleFont` is drawn in. Safe to call often; a failed fetch is retried next time. */
+export function loadTitleFont(stored: string | undefined): void {
+  const face = stored ? shippedFace(stored) : undefined;
+  if (!face || requested.has(face.css)) return;
+  requested.add(face.css);
+  void face.load().catch(() => requested.delete(face.css));
+}
+
+/** Loads a game's title face while something set in it is on screen. */
+export function useTitleFont(stored: string | undefined): void {
+  useEffect(() => loadTitleFont(stored), [stored]);
 }

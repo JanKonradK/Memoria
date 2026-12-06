@@ -1,4 +1,21 @@
-import type { CSSProperties, HTMLAttributes, ReactNode } from 'react';
+import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
+import { AnimatePresence, m } from 'motion/react';
+import {
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type HTMLAttributes,
+  type KeyboardEvent,
+  type MouseEvent,
+  type ReactNode,
+  type Ref,
+} from 'react';
+import { useReducedMotion } from '../hooks';
+import { duration, easing } from '../motion';
+import './workspace/workspace.css';
 
 export type PillVariant = 'neutral' | 'muted' | 'warn' | 'danger' | 'paused';
 
@@ -78,13 +95,34 @@ export function Tick({
   sweep?: boolean;
   /**
    * How the completed face arrives. `none` matters: once the burst has played,
-   * the tick must simply BE there. Re-running the pop on the next render made
-   * the check animate in a second time, right after the celebration.
+   * the tick must simply BE there. `auto` plays a quiet pop only when transitioning
+   * from unchecked to checked after mount, never on initial render or virtualized scroll.
    */
-  checkEnter?: 'burst' | 'pop' | 'none';
+  checkEnter?: 'burst' | 'pop' | 'none' | 'auto';
   onSweepEnd?: () => void;
   className?: string;
 }) {
+  const reducedMotion = useReducedMotion();
+  const [autoEnter, setAutoEnter] = useState<'none' | 'pop'>('none');
+  const [autoSweep, setAutoSweep] = useState(false);
+  const prevChecked = useRef<boolean | null>(null);
+  useEffect(() => {
+    if (checkEnter !== 'auto') {
+      prevChecked.current = checked;
+      setAutoEnter('none');
+      setAutoSweep(false);
+      return;
+    }
+    if (prevChecked.current === false && checked) {
+      setAutoEnter('pop');
+      if (!reducedMotion) setAutoSweep(true);
+    } else if (!checked) {
+      setAutoEnter('none');
+      setAutoSweep(false);
+    }
+    prevChecked.current = checked;
+  }, [checkEnter, checked, reducedMotion]);
+
   const progress = Math.max(
     0,
     Math.min(1, fraction ?? (segments && segments.total > 0 ? segments.current / segments.total : checked ? 1 : 0)),
@@ -94,6 +132,12 @@ export function Tick({
   // Timer and large-count ticks read their state from the arc, so they never
   // get a check; everything else does the moment it is done.
   const completed = checked && !progressRing;
+  const enterMode = checkEnter === 'auto' ? autoEnter : checkEnter;
+  const showSweep = sweep || autoSweep;
+  const handleSweepEnd = () => {
+    setAutoSweep(false);
+    onSweepEnd?.();
+  };
 
   return (
     <span
@@ -136,14 +180,14 @@ export function Tick({
             is no disc under it any more. Drawn for segmented counts too — a
             finished multi-step task earns the same tick as a single one. */}
         {completed && (
-          <g className={checkEnter === 'none' ? undefined : checkEnter === 'burst' ? 'check-burst' : 'check-pop'}>
+          <g className={enterMode === 'none' ? undefined : enterMode === 'burst' ? 'check-burst' : 'check-pop'}>
             <circle cx="10" cy="10" r="9" fill={color} />
             {/* pathLength 1 lets the burst draw the check in one stroke, in step
                 with the disc, whatever the path's real length. */}
             <path
               d="M6 10.5L8.8 13.2 14 7"
               pathLength={1}
-              className={checkEnter === 'burst' ? 'check-stroke' : undefined}
+              className={enterMode === 'burst' ? 'check-stroke' : undefined}
               fill="none"
               stroke="var(--color-surface-0)"
               strokeWidth="2.4"
@@ -182,7 +226,7 @@ export function Tick({
           </>
         )}
       </svg>
-      {sweep && (
+      {showSweep && (
         <span className="pointer-events-none absolute inset-0" aria-hidden>
           <span
             className="nova-wave absolute inset-0 rounded-ui-full"
@@ -190,7 +234,7 @@ export function Tick({
             style={{ '--tick-color': color } as CSSProperties}
             // The longest-running piece owns the completion callback, so the
             // sweep state clears exactly once rather than per element.
-            onAnimationEnd={onSweepEnd}
+            onAnimationEnd={handleSweepEnd}
           />
         </span>
       )}
@@ -280,6 +324,89 @@ export function ProgressBar({
   );
 }
 
+type MeterProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
+  value: number;
+  max?: number;
+  color: string;
+  height?: number;
+  label?: string;
+  valueText?: string;
+  variant?: 'linear' | 'ring';
+  size?: number;
+  stroke?: number;
+  fillStyle?: CSSProperties;
+  children?: ReactNode;
+};
+
+/** One shared meter for linear bars and rings: clamped [0, max], GPU scaleX fill, optional ARIA meter semantics. */
+export function Meter({
+  value,
+  max = 1,
+  color,
+  height = 4,
+  label,
+  valueText,
+  variant = 'linear',
+  size = 40,
+  stroke = 4,
+  fillStyle,
+  children,
+  className = '',
+  style,
+  role,
+  ...props
+}: MeterProps) {
+  const safeMax = max > 0 ? max : 1;
+  const clamped = Math.max(0, Math.min(safeMax, value));
+  const fraction = clamped / safeMax;
+  const meterAria =
+    label !== undefined || role === 'meter'
+      ? {
+          role: role ?? 'meter',
+          ...(label !== undefined ? { 'aria-label': label } : {}),
+          'aria-valuemin': 0,
+          'aria-valuemax': safeMax,
+          'aria-valuenow': clamped,
+          ...(valueText !== undefined ? { 'aria-valuetext': valueText } : {}),
+        }
+      : role
+        ? { role }
+        : { 'aria-hidden': 'true' as const };
+
+  if (variant === 'ring') {
+    return (
+      <ProgressBar
+        {...meterAria}
+        {...props}
+        value={fraction}
+        color={color}
+        variant="ring"
+        size={size}
+        stroke={stroke}
+        className={className}
+        style={style}
+      >
+        {children}
+      </ProgressBar>
+    );
+  }
+
+  return (
+    <div
+      {...meterAria}
+      {...props}
+      data-full={fraction >= 1 || undefined}
+      className={`meter relative mt-1.5 overflow-hidden rounded-ui-full bg-fill-3 ${className}`}
+      style={{ height, '--meter-ink': color, ...style } as CSSProperties}
+    >
+      <div
+        className="meter-fill h-full w-full origin-left rounded-ui-full transition-transform duration-(--dur-4) ease-(--ease-move) motion-reduce:transition-none"
+        style={{ transform: `scaleX(${fraction})`, background: color, ...fillStyle }}
+      />
+    </div>
+  );
+}
+
 /** A flat energy level. Text beside the bar carries the value and status. */
 export function ReactorTube({
   value,
@@ -296,17 +423,449 @@ export function ReactorTube({
   fillStyle?: CSSProperties;
 }) {
   return (
-    <div
+    <Meter
+      value={value}
+      max={1}
+      color={tone}
+      height={height}
+      className={className}
+      style={style}
+      fillStyle={fillStyle}
       {...props}
-      aria-hidden="true"
-      data-full={value >= 1 || undefined}
-      className={`meter relative mt-1.5 overflow-hidden rounded-ui-full bg-fill-3 ${className}`}
-      style={{ height, '--meter-ink': tone, ...style } as CSSProperties}
+    />
+  );
+}
+
+/** A nested row steps in 12px a level, and never past two levels, so a 360px screen keeps its words. */
+export const ROW_INDENT_PX = 12;
+export const ROW_MAX_INDENT = 2;
+export const rowIndentPx = (indent = 0): number =>
+  Math.max(0, Math.min(ROW_MAX_INDENT, Math.floor(indent))) * ROW_INDENT_PX;
+
+export type RowDensity = 'compact' | 'regular';
+
+type RowProps = Omit<HTMLAttributes<HTMLDivElement>, 'title'> & {
+  title: ReactNode;
+  /** A second line, or facts after the title: a subtitle, a count, a source. */
+  meta?: ReactNode;
+  /** A tick, an icon or a disclosure chevron, before the title. */
+  leading?: ReactNode;
+  /** Pills, a countdown or the row's own controls, at its end. */
+  trailing?: ReactNode;
+  indent?: number;
+  density?: RowDensity;
+  done?: boolean;
+  /** Done by something else (a quest), never by a mark of its own. */
+  derived?: 'quest';
+  /** The row's own action, for Enter, Space and a press anywhere that is not one of its controls. */
+  onActivate?: () => void;
+  ref?: Ref<HTMLDivElement>;
+};
+
+const INTERACTIVE = 'button, a[href], input, select, textarea, [role="button"], [role="checkbox"], [role="switch"]';
+
+/**
+ * One interactive row for every list: Backlog's tree, a drawer, Settings.
+ * 44px tall under a finger, denser under a mouse; a press on a control inside
+ * stays with that control.
+ */
+export function Row({
+  title,
+  meta,
+  leading,
+  trailing,
+  indent = 0,
+  density = 'regular',
+  done = false,
+  derived,
+  onActivate,
+  className = '',
+  style,
+  onKeyDown,
+  onClick,
+  role,
+  tabIndex,
+  ref,
+  ...props
+}: RowProps) {
+  const activatable = Boolean(onActivate);
+  // Plain rows with leading/trailing buttons split their activation onto the
+  // body `<button>` so interactive tick controls are never nested inside `role="button"`.
+  const splitActivate = activatable && !role;
+  const keyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    onKeyDown?.(event);
+    if (event.defaultPrevented || !onActivate || splitActivate || event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      onActivate();
+    }
+  };
+  const click = (event: MouseEvent<HTMLDivElement>) => {
+    onClick?.(event);
+    if (event.defaultPrevented || !onActivate) return;
+    const control = (event.target as Element).closest(INTERACTIVE);
+    if (control && control !== event.currentTarget) return;
+    onActivate();
+  };
+  return (
+    <div
+      ref={ref}
+      role={role}
+      tabIndex={tabIndex}
+      className={`ws-row ${className}`}
+      data-activatable={splitActivate || undefined}
+      data-density={density}
+      data-done={done || undefined}
+      data-derived={derived}
+      style={{ '--ws-indent': `${rowIndentPx(indent)}px`, ...style } as CSSProperties}
+      onKeyDown={keyDown}
+      onClick={click}
+      {...props}
     >
-      <div
-        className="meter-fill h-full w-full origin-left rounded-ui-full transition-transform duration-(--dur-4) ease-(--ease-move) motion-reduce:transition-none"
-        style={{ transform: `scaleX(${Math.max(0, Math.min(1, value))})`, background: tone, ...fillStyle }}
-      />
+      {leading && <span className="ws-row-leading">{leading}</span>}
+      {splitActivate ? (
+        <button type="button" className="ws-row-body ws-row-main" onClick={onActivate}>
+          <span className="ws-row-title">{title}</span>
+          {meta && <span className="ws-row-meta">{meta}</span>}
+        </button>
+      ) : (
+        <span className="ws-row-body">
+          <span className="ws-row-title">{title}</span>
+          {meta && <span className="ws-row-meta">{meta}</span>}
+        </span>
+      )}
+      {trailing && <span className="ws-row-trailing">{trailing}</span>}
     </div>
+  );
+}
+
+/**
+ * One line above a list: the scope (or a breadcrumb trail), the filters, then
+ * search and the view switch. On a narrow screen the filters scroll sideways
+ * rather than wrapping the bar onto a second and third line.
+ */
+export function Toolbar({
+  label,
+  leading,
+  filters,
+  trailing,
+  sticky = false,
+  className = '',
+}: {
+  label: string;
+  leading?: ReactNode;
+  filters?: ReactNode;
+  trailing?: ReactNode;
+  sticky?: boolean;
+  className?: string;
+}) {
+  return (
+    <div role="group" aria-label={label} className={`ws-toolbar ${className}`} data-sticky={sticky || undefined}>
+      {leading && <div className="ws-toolbar-leading">{leading}</div>}
+      {filters && <div className="ws-toolbar-filters">{filters}</div>}
+      {trailing && <div className="ws-toolbar-trailing">{trailing}</div>}
+    </div>
+  );
+}
+
+/**
+ * A titled group: Backlog's lanes, the drawer's parts, Settings' groups. Its
+ * count and action sit on the title's line; a collapsible one folds under its
+ * title, which stays a heading for the page's outline.
+ */
+export function Section({
+  title,
+  count,
+  badge,
+  action,
+  collapsible = false,
+  open,
+  defaultOpen = true,
+  onOpenChange,
+  level = 2,
+  className = '',
+  children,
+}: {
+  title: ReactNode;
+  count?: number;
+  badge?: ReactNode;
+  action?: ReactNode;
+  collapsible?: boolean;
+  /** Controlled open state; leave out to let the section keep its own. */
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  level?: 2 | 3;
+  className?: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const shown = !collapsible || (open ?? ownOpen);
+  const Heading = level === 2 ? 'h2' : 'h3';
+  const toggle = () => {
+    const next = !shown;
+    if (open === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
+  const name = (
+    <>
+      <span className="ws-section-name">{title}</span>
+      {count != null && <span className="ws-section-count numeral">{count}</span>}
+      {badge}
+    </>
+  );
+  return (
+    <section
+      className={`ws-section ${className}`}
+      aria-labelledby={`${id}-title`}
+      data-collapsible={collapsible || undefined}
+      data-open={shown || undefined}
+    >
+      <div className="ws-section-head">
+        <Heading id={`${id}-title`} className="ws-section-title">
+          {collapsible ? (
+            <button
+              type="button"
+              className="ws-section-toggle"
+              aria-expanded={shown}
+              aria-controls={`${id}-body`}
+              onClick={toggle}
+            >
+              <Chevron open={shown} />
+              {name}
+            </button>
+          ) : (
+            name
+          )}
+        </Heading>
+        {action && <div className="ws-section-action">{action}</div>}
+      </div>
+      <div id={`${id}-body`} className="ws-section-body" hidden={!shown}>
+        {children}
+      </div>
+    </section>
+  );
+}
+
+/** The disclosure mark: points right when folded, down when open. */
+export function Chevron({ open, className = '' }: { open: boolean; className?: string }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      className={`ws-chevron ${className}`}
+      data-open={open || undefined}
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      <path d="m6 4 4 4-4 4" />
+    </svg>
+  );
+}
+
+export interface PopoverTriggerProps {
+  ref: Ref<HTMLButtonElement>;
+  'aria-expanded': boolean;
+  'aria-controls': string;
+  'aria-haspopup': 'dialog';
+  onClick: () => void;
+}
+
+/**
+ * Anchored disclosure dialog: opens from its trigger, closes on Escape or outside
+ * pointerdown, and restores focus to its trigger when dismissed with Escape.
+ */
+export function Popover({
+  label,
+  trigger,
+  open: controlledOpen,
+  defaultOpen = false,
+  onOpenChange,
+  align = 'start',
+  side = 'bottom',
+  className = '',
+  children,
+}: {
+  label: string;
+  trigger: (props: PopoverTriggerProps) => ReactNode;
+  open?: boolean;
+  defaultOpen?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  align?: 'start' | 'end';
+  side?: 'bottom' | 'top';
+  className?: string;
+  children: ReactNode;
+}) {
+  const panelId = useId();
+  const wrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+  const reduced = useReducedMotion();
+  const [ownOpen, setOwnOpen] = useState(defaultOpen);
+  const [shiftX, setShiftX] = useState(0);
+  const open = controlledOpen ?? ownOpen;
+
+  const setOpen = (next: boolean) => {
+    if (controlledOpen === undefined) setOwnOpen(next);
+    onOpenChange?.(next);
+  };
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setShiftX(0);
+      return;
+    }
+    const el = panelRef.current;
+    if (!el || typeof window === 'undefined') return;
+    const rect = el.getBoundingClientRect();
+    if (!rect.width) return;
+    const pad = 8;
+    const maxRight = window.innerWidth - pad;
+    let delta = 0;
+    if (rect.right > maxRight) delta = maxRight - rect.right;
+    if (rect.left + delta < pad) delta = pad - rect.left;
+    setShiftX(Math.round(delta));
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (controlledOpen === undefined) setOwnOpen(false);
+      onOpenChange?.(false);
+      triggerRef.current?.focus();
+    };
+    const onPointerDown = (event: PointerEvent) => {
+      if (wrapRef.current && !wrapRef.current.contains(event.target as Node)) {
+        if (controlledOpen === undefined) setOwnOpen(false);
+        onOpenChange?.(false);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    document.addEventListener('pointerdown', onPointerDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      document.removeEventListener('pointerdown', onPointerDown);
+    };
+  }, [open, controlledOpen, onOpenChange]);
+
+  const origin = `${side === 'top' ? 'bottom' : 'top'} ${align === 'end' ? 'right' : 'left'}`;
+  const enterY = side === 'top' ? 4 : -4;
+
+  return (
+    <div ref={wrapRef} className="ws-popover">
+      {trigger({
+        ref: triggerRef,
+        'aria-expanded': open,
+        'aria-controls': panelId,
+        'aria-haspopup': 'dialog',
+        onClick: () => setOpen(!open),
+      })}
+      <AnimatePresence>
+        {open && (
+          <m.div
+            key="popover"
+            ref={panelRef}
+            id={panelId}
+            role="dialog"
+            aria-label={label}
+            className={`ws-popover-panel ${className}`}
+            data-align={align}
+            data-side={side}
+            style={{ transformOrigin: origin }}
+            initial={reduced ? { opacity: 0, x: shiftX } : { opacity: 0, x: shiftX, y: enterY, scale: 0.96 }}
+            animate={
+              reduced
+                ? { opacity: 1, x: shiftX, transition: { duration: duration[1] } }
+                : { opacity: 1, x: shiftX, y: 0, scale: 1, transition: { duration: duration[1], ease: easing.enter } }
+            }
+            exit={
+              reduced
+                ? { opacity: 0, transition: { duration: duration[1] } }
+                : {
+                    opacity: 0,
+                    x: shiftX,
+                    y: enterY,
+                    scale: 0.96,
+                    transition: { duration: duration[1], ease: easing.exit },
+                  }
+            }
+          >
+            {children}
+          </m.div>
+        )}
+      </AnimatePresence>
+    </div>
+  );
+}
+
+export interface SwatchOption<Id extends string> {
+  id: Id;
+  label?: ReactNode;
+  ariaLabel?: string;
+  blurb?: ReactNode;
+  preview: ReactNode;
+  badge?: ReactNode;
+  itemClassName?: string;
+  itemProps?: Record<string, unknown>;
+}
+
+/**
+ * Shared single-choice grid for Looks, Palettes, Icon sets, Brand options, and Accents.
+ * Reuses Radix ToggleGroup semantics while centralizing swatch states and touch targets.
+ */
+export function SwatchGrid<Id extends string>({
+  label,
+  options,
+  value,
+  onChange,
+  variant = 'cards',
+  className = '',
+}: {
+  label: string;
+  options: readonly SwatchOption<Id>[];
+  value: Id;
+  onChange: (value: Id) => void;
+  variant?: 'cards' | 'compact' | 'dots';
+  className?: string;
+}) {
+  return (
+    <ToggleGroupPrimitive.Root
+      type="single"
+      value={value}
+      onValueChange={(next) => {
+        if (next) onChange(next as Id);
+      }}
+      aria-label={label}
+      data-variant={variant}
+      className={`ws-swatch-grid ${className}`}
+    >
+      {options.map((option) => (
+        <ToggleGroupPrimitive.Item
+          key={option.id}
+          value={option.id}
+          aria-label={option.ariaLabel}
+          className={`${variant === 'dots' ? 'ws-swatch-dot' : 'ws-swatch-option'} ${option.itemClassName ?? ''}`}
+          {...(option.itemProps ?? {})}
+        >
+          {option.preview}
+          {variant !== 'dots' && (option.label !== undefined || option.badge !== undefined) && (
+            <span className="ws-swatch-name">
+              {option.label}
+              {option.badge}
+            </span>
+          )}
+          {variant !== 'dots' && option.blurb !== undefined && (
+            <span className="ws-swatch-blurb say">{option.blurb}</span>
+          )}
+        </ToggleGroupPrimitive.Item>
+      ))}
+    </ToggleGroupPrimitive.Root>
   );
 }

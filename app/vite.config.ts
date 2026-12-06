@@ -21,6 +21,8 @@ function woff2Only() {
 
 /** A game's quest catalog: loaded when its Quests tab opens. */
 const QUEST_CATALOG = /src[\\/]data[\\/]quests[\\/][^\\/]+\.json$/;
+/** A game's achievement catalog: loaded when the Achievements view or an import needs it. */
+const ACHIEVEMENT_CATALOG = /src[\\/]data[\\/]achievements[\\/][^\\/]+\.json$/;
 /** The event archive: loaded when History or an old month opens. */
 const FEED_ARCHIVE = /src[\\/]data[\\/]feed[\\/](?:archive[\\/][^\\/]+|history)\.json$/;
 
@@ -31,6 +33,7 @@ const FEED_ARCHIVE = /src[\\/]data[\\/]feed[\\/](?:archive[\\/][^\\/]+|history)\
 function chunkFileName(chunk: { facadeModuleId?: string | null; moduleIds?: readonly string[] }): string {
   const ids = [chunk.facadeModuleId ?? '', ...(chunk.moduleIds ?? [])];
   if (ids.some((id) => QUEST_CATALOG.test(id))) return 'assets/catalog-[name]-[hash].js';
+  if (ids.some((id) => ACHIEVEMENT_CATALOG.test(id))) return 'assets/catalog-achievements-[name]-[hash].js';
   if (ids.some((id) => FEED_ARCHIVE.test(id))) return 'assets/archive-[name]-[hash].js';
   return 'assets/[name]-[hash].js';
 }
@@ -98,7 +101,7 @@ export default defineConfig(() => {
           // requested, so precaching it would cost weight for nothing.
           globPatterns: ['**/*.{js,css,html,ico,png,jpg,svg,webmanifest,woff2}'],
           // cyrillic-ext arrives with Black Ops One; same reasoning.
-          // Quest catalogs and the event archive are only read when their tab opens:
+          // Quest and achievement catalogs and the event archive are only read when their tab opens:
           // they are cached then (below), not downloaded at install.
           globIgnores: [
             '**/*-{devanagari,vietnamese,cyrillic,cyrillic-ext,hebrew,thai,greek,greek-ext}-*',

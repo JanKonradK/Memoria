@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { emptyState } from '@memoria/shared';
 import { makeGame, makeEvent } from '../../shared/test/helpers';
-import { editFromQuickView, openSettings, calendarAxe, showTimeline } from './support';
+import { openSettings, calendarAxe, showTimeline } from './support';
 
 test('MW uses an inline tag and owner tag changes persist', async ({ page }) => {
   const now = Date.parse('2026-09-17T12:00:00Z');
@@ -62,10 +62,20 @@ test('MW uses an inline tag and owner tag changes persist', async ({ page }) => 
   await page.waitForTimeout(400);
   expect(await calendarAxe(page, { all: true })).toEqual([]);
   await page.getByRole('button', { name: 'Open Genshin category test event: Miliastra test', exact: true }).click();
-  await editFromQuickView(page);
+  await page.getByRole('button', { name: 'Open editor', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit event' })).toBeVisible();
   await page.getByRole('combobox', { name: 'Genshin world' }).click();
   await page.getByRole('option', { name: 'Teyvat', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit event' })).toHaveCount(0);
+  const peekSheet = page.getByRole('dialog', { name: 'Miliastra test' });
+  if (await peekSheet.isVisible()) await peekSheet.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('button', { name: 'Calendar', exact: true })
+    .click();
+  await showTimeline(page);
   await expect(page.locator('[data-event-id="mw-test"] [data-event-tag]')).toHaveCount(0);
   await page.waitForTimeout(400);
   await page.reload();

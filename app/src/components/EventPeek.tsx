@@ -25,6 +25,7 @@ import { useIdentityColors } from './roster';
 import { Sheet, SheetFooter } from './Sheet';
 import { Btn, Segmented } from './ui';
 import '../event-peek.css';
+import { resolveEvents } from '../event-status';
 
 /** A pin, drawn small beside a pinned event's name wherever it is listed. */
 export function PinMark({ className = '' }: { className?: string }) {
@@ -57,7 +58,12 @@ export function EventPeek({ open, eventId }: { open: boolean; eventId: string })
   const now = useNow(30_000);
   const ground = useGround();
   const state = useApp(
-    useShallow((s) => ({ games: s.state.games, events: s.state.events, settings: s.state.settings })),
+    useShallow((s) => ({
+      games: s.state.games,
+      events: s.state.events,
+      questMarks: s.state.questMarks,
+      settings: s.state.settings,
+    })),
   );
   const closeSheet = useUI((ui) => ui.closeSheet);
   const openSheet = useUI((ui) => ui.openSheet);
@@ -65,7 +71,7 @@ export function EventPeek({ open, eventId }: { open: boolean; eventId: string })
     void import('./EventSheet');
   }, []);
   const identityColors = useIdentityColors(state.games);
-  const event = state.events.find((item) => item.id === eventId && !item.deleted);
+  const event = resolveEvents(state).find((item) => item.id === eventId && !item.deleted);
   const game = event && state.games.find((item) => item.id === event.gameId && !item.deleted);
 
   if (!event || !game) {
@@ -120,7 +126,7 @@ export function EventPeek({ open, eventId }: { open: boolean; eventId: string })
     >
       <div className="event-peek" style={{ '--game-ink': ink } as React.CSSProperties}>
         <div className="flex min-w-0 items-center gap-3">
-          <GameLogo game={visualGame} size={56} flippable />
+          <GameLogo game={visualGame} size={56} />
           <div className="min-w-0">
             <p className="truncate text-body" style={{ color: ink }}>
               {game.name}

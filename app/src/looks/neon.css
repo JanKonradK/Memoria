@@ -12,134 +12,87 @@
     --label-case: uppercase;
     --label-tracking: 0.08em;
     --ground-fixed:
-      linear-gradient(180deg, transparent 62%, color-mix(in srgb, var(--color-accent) 7%, transparent) 100%),
+      linear-gradient(180deg, transparent 62%, color-mix(in oklch, var(--color-accent) 7%, transparent) 100%),
       repeating-linear-gradient(
         90deg,
-        color-mix(in srgb, var(--color-accent) 5%, transparent) 0 1px,
+        color-mix(in oklch, var(--color-accent) 5%, transparent) 0 1px,
         transparent 1px 56px
       ),
       var(--color-surface-0);
     --icon-stroke: 1.5;
-    --dock-fill: color-mix(in srgb, var(--color-surface-0) 80%, transparent);
-    --dock-edge: color-mix(in srgb, var(--color-accent) 45%, transparent);
+    --dock-fill: color-mix(in oklch, var(--color-surface-0) 80%, transparent);
+    --dock-edge: color-mix(in oklch, var(--color-accent) 45%, transparent);
     --dock-pill: transparent;
-    --dock-pill-edge: color-mix(in srgb, var(--color-accent) 80%, transparent);
+    --dock-pill-edge: color-mix(in oklch, var(--color-accent) 80%, transparent);
     --dock-pill-fg: var(--color-accent-fg);
     --dock-shadow:
-      0 0 18px -6px color-mix(in srgb, var(--color-accent) 55%, transparent), 0 16px 36px -14px rgb(0 0 0 / 0.7);
+      0 0 18px -6px color-mix(in oklch, var(--color-accent) 55%, transparent), 0 16px 36px -14px rgb(0 0 0 / 0.7);
     --place-current-fill: transparent;
-    --place-current-edge: color-mix(in srgb, var(--color-accent) 70%, transparent);
+    --place-current-edge: color-mix(in oklch, var(--color-accent) 70%, transparent);
+    --look-h1-shadow: 0 0 18px color-mix(in oklch, var(--color-accent) 45%, transparent);
+    --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 85%, transparent);
+    --look-bar-border: color-mix(in oklch, var(--color-accent) 30%, transparent);
+    --look-rule-size: var(--text-caption);
+    --look-rule-color: var(--color-accent-fg);
+    --look-rule-rose-shadow: 0 0 10px color-mix(in oklch, var(--color-rose) 70%, transparent);
+    --look-rule-line-bg: color-mix(in oklch, var(--color-accent) 35%, transparent);
+    --look-rule-line-shadow: 0 0 6px color-mix(in oklch, var(--color-accent) 50%, transparent);
+    --look-row-mb: 6px;
+    --look-row-bg: color-mix(in oklch, var(--color-surface-0) 84%, transparent);
+    --look-row-shadow: inset 0 0 0 1px color-mix(in oklch, var(--step-ink) 28%, transparent);
+    --look-row-urgent-shadow:
+      inset 0 0 0 1px var(--step-ink), 0 0 16px -4px color-mix(in oklch, var(--step-ink) 75%, transparent),
+      inset 0 0 14px -6px color-mix(in oklch, var(--step-ink) 60%, transparent);
+    /* Zen Dots is a display face; at countdown size it reads in the body face. */
+    --look-when-font: var(--font-body);
+    --look-when-size: 0.875rem;
+    --look-meter-h: 6px;
+    --look-meter-track: transparent;
+    --look-meter-shadow: inset 0 0 0 1px color-mix(in oklch, var(--meter-ink) 45%, transparent);
+    --look-meter-fill-bg: color-mix(in oklch, var(--meter-ink) 70%, transparent);
+    --look-meter-fill-image: linear-gradient(
+      180deg,
+      transparent 30%,
+      color-mix(in oklch, #fff 55%, var(--meter-ink)) 30% 70%,
+      transparent 70%
+    );
+    --look-meter-fill-shadow: 0 0 10px var(--meter-ink);
+    --look-rail-label-size: 0.6875rem;
+    --look-rail-label-tracking: 0.06em;
+    --look-rail-countdown-font: var(--font-body);
+    --look-rail-countdown-size: 0.75rem;
+    --look-rail-countdown-weight: 700;
+    --look-rail-countdown-now-shadow: 0 0 8px var(--color-rose);
+    --look-logo-ring-filter: saturate(1.4) brightness(1.15);
+    --look-logo-face-bg: var(--color-surface-0);
+    --look-switch-border: color-mix(in oklch, var(--color-accent) 35%, transparent);
+    --look-switch-btn-font: var(--font-label);
+    --look-switch-btn-size: 0.6875rem;
+    --look-switch-btn-tracking: 0.06em;
+    --look-switch-active-bg: transparent;
+    --look-switch-active-fg: var(--color-accent-fg);
+    --look-switch-active-shadow: inset 0 0 0 1px var(--color-accent), 0 0 10px -2px var(--color-accent);
   }
   :scope:is(html),
   :scope:is(html) body {
     background-color: transparent;
   }
-  :is(.page-title h1, .look-preview-h1) {
-    text-shadow: 0 0 18px color-mix(in srgb, var(--color-accent) 45%, transparent);
-  }
-  .page-bar {
-    background: color-mix(in srgb, var(--color-surface-0) 85%, transparent);
-    border-bottom-color: color-mix(in srgb, var(--color-accent) 30%, transparent);
-  }
-  :is(.today-steps-rule h2, .look-rule-label, .tab-label, .look-preview-h2) {
-    font-size: var(--text-caption);
-    color: var(--color-accent-fg);
-  }
-  :is(.today-steps-rule h2, .look-preview-h2)[data-tone='rose'] {
-    color: var(--color-rose);
-    text-shadow: 0 0 10px color-mix(in srgb, var(--color-rose) 70%, transparent);
-  }
-  .today-steps-rule::after,
-  .look-rule-line,
-  .tab-label::after {
-    background: color-mix(in srgb, var(--color-accent) 35%, transparent);
-    box-shadow: 0 0 6px color-mix(in srgb, var(--color-accent) 50%, transparent);
-  }
-  :is(.today-step, .look-row) {
-    margin-bottom: 6px;
-    background: color-mix(in srgb, var(--color-surface-0) 84%, transparent);
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--step-ink) 28%, transparent);
-  }
-  .today-step:is([data-tone='rose'], [data-tone='danger']) {
-    box-shadow:
-      inset 0 0 0 1px var(--step-ink),
-      0 0 16px -4px color-mix(in srgb, var(--step-ink) 75%, transparent),
-      inset 0 0 14px -6px color-mix(in srgb, var(--step-ink) 60%, transparent);
-  }
-  /* Zen Dots is a display face; at countdown size it reads in the body face. */
-  .today-step-when b {
-    font-family: var(--font-body);
-    font-weight: 700;
-    font-size: 0.875rem;
-  }
-  .meter {
-    min-height: 6px;
-    background: transparent;
-    box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--meter-ink) 45%, transparent);
-  }
-  .meter > .meter-fill {
-    background-image: linear-gradient(
-      180deg,
-      transparent 30%,
-      color-mix(in srgb, #fff 55%, var(--meter-ink)) 30% 70%,
-      transparent 70%
-    ) !important;
-    background-color: color-mix(in srgb, var(--meter-ink) 70%, transparent) !important;
-    box-shadow: 0 0 10px var(--meter-ink);
-  }
-  .rail-countdown,
-  .rail-label,
-  .view-switch button {
-    font-family: var(--font-label);
-    font-size: 0.6875rem;
-    letter-spacing: 0.06em;
-  }
-  .rail-countdown {
-    font-family: var(--font-body);
-    font-weight: 700;
-    font-size: 0.75rem;
-  }
-  .rail-countdown[data-tone='now'] {
-    text-shadow: 0 0 8px var(--color-rose);
-  }
   :is(.rail-places, .rail-foot) .rail-view[aria-current='page'] .rail-icon {
     filter: drop-shadow(0 0 6px var(--color-accent));
-  }
-  .game-logo-ring {
-    filter: saturate(1.4) brightness(1.15);
   }
   .rail-game[aria-current='page'] .game-logo-ring,
   .game-bar .game-logo-ring {
     filter: saturate(1.4) brightness(1.15) drop-shadow(0 0 5px var(--rail-ink, var(--logo-a)));
   }
-  .game-logo-face {
-    background: var(--color-surface-0);
-  }
-  .view-switch {
-    background: transparent;
-    border-color: color-mix(in srgb, var(--color-accent) 35%, transparent);
-  }
-  .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
-    background: transparent;
-    box-shadow:
-      inset 0 0 0 1px var(--color-accent),
-      0 0 10px -2px var(--color-accent);
-    color: var(--color-accent-fg);
-  }
 }
 
 @scope (:root[data-theme='light'][data-look='neon'], :root[data-theme='light'] [data-look='neon']) to ([data-look]:not([data-look='neon'])) {
-  .today-step:is([data-tone='rose'], [data-tone='danger']) {
-    box-shadow:
-      inset 0 0 0 1.5px var(--step-ink),
-      0 6px 16px -8px color-mix(in srgb, var(--step-ink) 60%, transparent);
-  }
-  .meter > .meter-fill {
-    background-image: none !important;
-    background-color: var(--meter-ink) !important;
-    box-shadow: none;
-  }
-  :is(.page-title h1, .look-preview-h1) {
-    text-shadow: none;
+  :scope {
+    --look-h1-shadow: none;
+    --look-row-urgent-shadow:
+      inset 0 0 0 1.5px var(--step-ink), 0 6px 16px -8px color-mix(in oklch, var(--step-ink) 60%, transparent);
+    --look-meter-fill-image: none;
+    --look-meter-fill-bg: var(--meter-ink);
+    --look-meter-fill-shadow: none;
   }
 }

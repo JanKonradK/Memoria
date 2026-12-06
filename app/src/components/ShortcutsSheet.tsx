@@ -16,6 +16,7 @@ const GROUPS: { title: string; hint?: string; items: Shortcut[] }[] = [
       { keys: ['Alt', '5'], does: 'Settings' },
       { keys: ['Alt', '←'], does: 'Back from a game to Today' },
       { keys: ['Ctrl', '1–9'], does: 'Open your first to ninth game' },
+      { keys: ['Ctrl', 'K'], does: 'Command palette: go anywhere, tick, spend, add' },
       { keys: ['?'], does: 'Show these shortcuts' },
     ],
   },

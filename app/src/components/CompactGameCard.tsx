@@ -25,6 +25,7 @@ import { GameLogo } from './GameLogo';
 import { Tick } from './primitives';
 import { ServerChip, Tooltip } from './ui';
 import '../compact-card.css';
+import { resolveEvents } from '../event-status';
 
 export { endingSoon };
 
@@ -276,7 +277,7 @@ function CardContent({ game, state, now, onOpen }: { game: Game; state: AppState
   const checklist = (derived.checklistByGame.get(game.id) ?? []).filter((item) => !hidden.has(`task:${item.taskId}`));
   const dailies = groupChecklist(checklist).find((group) => group.cadence === 'daily');
   const listRef = useRef<HTMLDivElement>(null);
-  const ending = hidden.has('events') ? [] : endingSoon(state.events, game.id, now);
+  const ending = hidden.has('events') ? [] : endingSoon(resolveEvents(state), game.id, now);
 
   // Enter in the reading moves on to the first daily still owed.
   const nextAfterReading = () => {

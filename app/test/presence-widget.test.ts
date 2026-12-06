@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { makeGame, makeResource, makeSnapshot, makeTask } from '../../shared/test/helpers';
 import { watchList } from '../src/presence';
 import { openFromWidget, widgetSnapshot } from '../src/home-widget';
+import { useUI } from '../src/ui-store';
 
 const scan = vi.hoisted(() => vi.fn(async () => undefined));
 vi.mock('../src/connectors', () => ({ scanWithCamera: scan }));
@@ -84,11 +85,46 @@ describe('widget ticks', () => {
     expect(applyWidgetTicks(queue, now)).toEqual(['g1']);
     expect(applyWidgetTicks('not json', now)).toEqual([]);
   });
+
+  it('drains pendingActions entries next to legacy ticks, once per entry, through the shared actions', async () => {
+    const { useApp } = await import('../src/store');
+    const { applyWidgetActions } = await import('../src/home-widget');
+    const game = makeGame({ id: 'g1', codes: [{ id: 'c1', code: 'HourofRuin', addedAt: 1 }] });
+    useApp.setState({
+      state: { ...emptyState(), games: [game], tasks: [makeTask({ gameId: 'g1', cadence: 'daily' })] },
+      loaded: true,
+    });
+    const redeem = { id: 'a1', kind: 'code.redeem', args: { gameId: 'g1', codeId: 'c1', redeemed: true }, ts: now - 5 };
+    const queue = JSON.stringify([
+      { id: 'd1', kind: 'dailies.complete', args: { gameId: 'g1' }, ts: now - 60_000 },
+      { gameId: 'g1', at: now - 30_000 },
+      redeem,
+      redeem,
+      { id: 'bad', kind: 'code.redeem', args: { gameId: 'g1', codeId: 'c1', redeemed: 'yes' }, ts: now },
+      { id: 'later', kind: 'code.redeem', args: { gameId: 'g1', codeId: 'c1', redeemed: false }, ts: now + 1 },
+      { id: 'x', kind: 'nuke', args: {}, ts: now },
+    ]);
+    expect(applyWidgetActions(queue, now)).toEqual(['g1', 'a1']);
+    const saved = useApp.getState().state;
+    expect(saved.games[0]?.codes?.[0]?.redeemed).toBe(true);
+    expect(saved.completions.some((row) => row.taskId === 't1' && row.done)).toBe(true);
+  });
 });
 
 describe('widget links', () => {
   it('opens the camera reader from the Quick Scan widget', async () => {
     openFromWidget('memoria://scan');
     await vi.waitFor(() => expect(scan).toHaveBeenCalledOnce());
+  });
+
+  it('routes folded Settings links, Calendar views and missing games safely', () => {
+    openFromWidget('memoria://settings/device');
+    expect(useUI.getState()).toMatchObject({ tab: 'settings', settingsSection: 'sync', settingsPicked: true });
+
+    openFromWidget('memoria://calendar/month');
+    expect(useUI.getState()).toMatchObject({ tab: 'timeline', timelineView: 'month' });
+
+    openFromWidget('memoria://game/missing');
+    expect(useUI.getState().tab).toBe('today');
   });
 });

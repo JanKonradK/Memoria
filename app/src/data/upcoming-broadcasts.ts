@@ -1,5 +1,6 @@
 import { parseServerDateTime, presetForGame, PRESETS, type AppState } from '@memoria/shared';
 import { SEED_EVENTS } from './seed-feed';
+import { isEventDone } from '../event-status';
 
 export interface UpcomingBroadcast {
   id: string;
@@ -21,7 +22,8 @@ export function upcomingBroadcasts(state: AppState, now: number): UpcomingBroadc
   const broadcasts: UpcomingBroadcast[] = [];
   for (const event of state.events) {
     const game = byId.get(event.gameId);
-    if (!game || event.deleted || event.done || event.type !== 'livestream' || event.end <= now) continue;
+    if (!game || event.deleted || isEventDone(state, event) || event.type !== 'livestream' || event.end <= now)
+      continue;
     broadcasts.push({
       id: event.id,
       game: presetForGame(game)?.key ?? game.id,

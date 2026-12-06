@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import AxeBuilder from '@axe-core/playwright';
-import { gameRow, openGame, addFromShell, showTodayGames, editFromQuickView } from './support';
+import { gameRow, openGame, addFromShell, showTodayGames } from './support';
 
 test.beforeEach(async ({ page }, info) => {
   test.skip(!['android-s23', 'mobile-320', 'mobile-390'].includes(info.project.name), 'Phone check-in flow');
@@ -98,8 +98,8 @@ test('event actions stay visible while the form scrolls and both event views rem
   page,
 }, info) => {
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
-  // A phone opens on the Agenda: a week of time bars leaves a bar no room for its name.
-  await expect(page.getByRole('radio', { name: 'Agenda', exact: true })).toHaveAttribute('data-state', 'on');
+  // Timeline is the Calendar default across all screen sizes.
+  await expect(page.getByRole('radio', { name: 'Timeline', exact: true })).toHaveAttribute('data-state', 'on');
   await addFromShell(page, 'Event');
   const dialog = page.getByRole('dialog', { name: 'New event' });
   const save = dialog.getByRole('button', { name: 'Add event', exact: true });
@@ -113,13 +113,21 @@ test('event actions stay visible while the form scrolls and both event views rem
   expect(Math.abs((await save.boundingBox())!.y - before!.y)).toBeLessThan(2);
   await save.click();
   await expect(dialog).toHaveCount(0);
-  // The agenda row opens its quick view, and the editor keeps the note.
-  const row = page.locator('.cal-agenda .cal-row-main').filter({ hasText: 'Phone test event' }).first();
+
+  // Backlog By deadline shows the event row, opens its details, and the editor keeps the note.
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'By deadline', exact: true })
+    .click();
+  const row = page.locator('.backlog-day .ws-row-main').filter({ hasText: 'Phone test event' }).first();
   await expect(row).toBeVisible();
   await row.click();
-  await editFromQuickView(page);
+  await page.getByRole('button', { name: 'Open editor', exact: true }).click();
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue('Keep this note.');
   await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Edit event' })).toHaveCount(0);
+  if ((await page.getByRole('dialog').count()) > 0) await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
@@ -127,7 +135,14 @@ test('event actions stay visible while the form scrolls and both event views rem
     ),
   ).toEqual([]);
   await page.screenshot({ path: info.outputPath('phone-event-list.png') });
-  await page.getByRole('radio', { name: 'Timeline', exact: true }).click();
+
+  await page
+    .getByRole('navigation', { name: 'Primary' })
+    .getByRole('button', { name: 'Calendar', exact: true })
+    .click();
   await expect(page.locator('[data-timeline-scale]')).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await page.getByRole('radio', { name: 'Month', exact: true }).click();
+  await expect(page.locator('.cal-month')).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });

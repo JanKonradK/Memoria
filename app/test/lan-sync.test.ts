@@ -52,7 +52,15 @@ async function pcAnswer(url: string, path: string, packet: LanPacket, request: o
     ),
   };
 }
-vi.mock('idb-keyval', () => ({ get: vi.fn(), set: vi.fn(), del: vi.fn(), keys: vi.fn(async () => []) }));
+vi.mock('idb-keyval', () => ({
+  get: vi.fn(),
+  set: vi.fn(),
+  del: vi.fn(),
+  keys: vi.fn(async () => []),
+  getMany: vi.fn(async (keys: string[]) => keys.map(() => undefined)),
+  setMany: vi.fn(),
+  delMany: vi.fn(),
+}));
 import {
   disconnectLanSync,
   resolveFirstSync,

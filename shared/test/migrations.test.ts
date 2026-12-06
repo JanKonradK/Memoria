@@ -319,7 +319,7 @@ describe('content normalizers', () => {
   it('run on current documents without a schema bump, and leave untouched input as is', () => {
     const current = makeState();
     expect(current.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
-    expect(CURRENT_SCHEMA_VERSION).toBe(13);
+    expect(CURRENT_SCHEMA_VERSION).toBe(14);
     expect(migrateState(current)).toBe(current);
     expect(normalizeContent(current)).toBe(current);
     expect(normalizeContent(null)).toBeNull();

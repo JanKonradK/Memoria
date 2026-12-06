@@ -3,7 +3,14 @@ import { IANAZone } from 'luxon';
 import type { AppState } from './types';
 import { GamePitySchema } from './pity';
 import { GameSavingsSchema } from './savings';
-import { CURRENT_SCHEMA_VERSION, GAME_IMAGE_PATTERN, MAX_GAME_IMAGE_LENGTH } from './types';
+import {
+  CURRENT_SCHEMA_VERSION,
+  GAME_IMAGE_PATTERN,
+  MAX_ACHIEVEMENT_ENTRIES,
+  MAX_ACHIEVEMENT_LEDGERS,
+  MAX_GAME_IMAGE_LENGTH,
+} from './types';
+import { ACHIEVEMENT_ID_PATTERN, achievementLedgerId } from './achievements';
 
 // Browser CSP forbids code generation. Skip Zod's new Function probe instead
 // of causing a CSP violation before its interpreter fallback takes over.
@@ -253,6 +260,9 @@ const questMark = z.object({
   state: z.enum(['done', 'partial', 'skipped']),
 });
 
+/** A tree node reference (see NodeRef in actions.ts). */
+const nodeRef = z.string().min(1).max(400);
+
 const customQuest = z.object({
   ...syncable,
   id,
@@ -266,6 +276,9 @@ const customQuest = z.object({
     .max(200)
     .optional(),
   notes: longText.optional(),
+  parentRef: nodeRef.optional(),
+  nodeKind: z.enum(['group', 'task']).optional(),
+  parentTitle: z.string().max(300).optional(),
 });
 
 const notificationStyle = z.enum(['silent', 'gentle', 'standard', 'alarm']);
@@ -319,7 +332,33 @@ const note = z.object({
   color: z.enum(['game', 'red', 'amber', 'green', 'blue', 'violet', 'pink']).optional(),
   pinned: z.boolean().optional(),
   sort: finite,
+  attachRef: nodeRef.optional(),
 });
+
+export const AchievementKeySchema = z
+  .string()
+  .regex(ACHIEVEMENT_ID_PATTERN)
+  .refine((key) => key !== '__proto__', 'Reserved achievement id.');
+export const AchievementEntrySchema = z.tuple([
+  z.union([z.literal(0), z.literal(1), z.literal(2), z.literal(3)]),
+  HlcSchema.shape.wall,
+  HlcSchema.shape.counter,
+  HlcSchema.shape.device,
+]);
+
+const achievementLedger = z
+  .object({
+    ...syncable,
+    id: z.string().min(1).max(200),
+    gameId: id,
+    e: z
+      .record(AchievementKeySchema, AchievementEntrySchema)
+      .refine(
+        (entries) => Object.keys(entries).length <= MAX_ACHIEVEMENT_ENTRIES,
+        `An achievement ledger holds at most ${MAX_ACHIEVEMENT_ENTRIES} entries.`,
+      ),
+  })
+  .refine((ledger) => ledger.id === achievementLedgerId(ledger.gameId), 'An achievement ledger id names its game.');
 
 export const APP_STATE_COLLECTION_LIMITS = {
   games: 100,
@@ -331,9 +370,10 @@ export const APP_STATE_COLLECTION_LIMITS = {
   chips: 1_000,
   alertRules: 2_000,
   reminders: 5_000,
-  questMarks: 40_000,
+  questMarks: 80_000,
   customQuests: 2_000,
   notes: 2_000,
+  achievementLedgers: MAX_ACHIEVEMENT_LEDGERS,
 } as const;
 
 export const AppStateSchema = z.object({
@@ -350,6 +390,7 @@ export const AppStateSchema = z.object({
   questMarks: z.array(questMark).max(APP_STATE_COLLECTION_LIMITS.questMarks).default([]),
   customQuests: z.array(customQuest).max(APP_STATE_COLLECTION_LIMITS.customQuests).default([]),
   notes: z.array(note).max(APP_STATE_COLLECTION_LIMITS.notes).default([]),
+  achievementLedgers: z.array(achievementLedger).max(APP_STATE_COLLECTION_LIMITS.achievementLedgers).default([]),
   settings,
 });
 

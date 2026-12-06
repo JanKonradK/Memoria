@@ -16,7 +16,7 @@ import { GameEvents } from './GameEvents';
 import { AttentionIndicator } from './AttentionIndicator';
 import { PageBar, PageBarEnd } from './shell/PageBar';
 import { closeWorkspace, openGame, recordWorkspaceHistory } from '../workspace-navigation';
-import { titleStyle } from '../fonts';
+import { titleStyle, useTitleFont } from '../fonts';
 import { gameTitleInk } from '../game-color';
 import { localResetLabel } from '../util';
 import { gameServerLabel, sameGameKey } from '../server-choice';
@@ -24,6 +24,7 @@ import { useCatchUpUnread } from '../catch-up-status';
 import { useActiveCodeCount } from '../codes';
 import { gameTabAvailable } from './game-tabs/availability';
 import './game-tabs/game-tabs.css';
+import { isEventDone } from '../event-status';
 
 const GamePulls = lazy(() => import('./game-tabs/GamePulls').then((module) => ({ default: module.GamePulls })));
 const GameQuests = lazy(() => import('./game-tabs/GameQuests').then((module) => ({ default: module.GameQuests })));
@@ -45,9 +46,10 @@ function GameIdentity({ game, now, urgent }: { game: Game; now: number; urgent: 
   const ground = useGround();
   const zone = useApp((s) => s.state.settings.localTz);
   const account = game.accountLabel?.trim();
+  useTitleFont(game.titleFont);
   return (
     <div className="game-bar-id">
-      <GameLogo game={game} size={52} flippable className="game-bar-logo" />
+      <GameLogo game={game} size={52} className="game-bar-logo" />
       <div className="min-w-0">
         <h1
           tabIndex={-1}
@@ -295,7 +297,7 @@ export function GamePage({ now }: { now: number }) {
   if (!focusedEntry) return null;
   const game = { ...focusedEntry.game, ...(identityColors[focusedEntry.game.id] ?? {}) };
   const eventCount = state.events.filter(
-    (event) => event.gameId === game.id && !event.deleted && !event.done && event.end > now,
+    (event) => event.gameId === game.id && !event.deleted && event.end > now && !isEventDone(state, event),
   ).length;
   const urgent = !game.paused && focusedEntry.next != null && focusedEntry.next.at - now < 2 * 60 * 60_000;
 

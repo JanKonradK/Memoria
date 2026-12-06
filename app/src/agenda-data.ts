@@ -7,6 +7,7 @@ import {
   type AgendaRow,
 } from './timeline-sort';
 import { TIMELINE_AHEAD_DAYS, TIMELINE_BACK_DAYS } from './timeline-window';
+import { resolveEvents } from './event-status';
 
 /**
  * What the agenda is, independent of anything that draws it.
@@ -40,7 +41,7 @@ export function selectAgendaData(state: AppState, now: number, mode: AgendaMode 
   const windowStart = mode === 'dashboard' ? now : now - TIMELINE_BACK_DAYS * DAY;
   const windowEnd = mode === 'dashboard' ? now + DASHBOARD_AGENDA_DAYS * DAY : now + TIMELINE_AHEAD_DAYS * DAY;
   const games = new Map(state.games.filter((game) => !game.deleted).map((game) => [game.id, game]));
-  const availableEvents = state.events.filter((event) => !event.deleted && games.has(event.gameId));
+  const availableEvents = resolveEvents(state).filter((event) => !event.deleted && games.has(event.gameId));
 
   if (mode === 'dashboard') {
     const sections = selectDashboardAgendaSections(

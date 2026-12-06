@@ -1,6 +1,6 @@
 import { Activity } from './settings/Activity';
 import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
-import { detectLocalTz, normalizeState, safeParseAppState } from '@memoria/shared';
+import { detectLocalTz, normalizeState, presetForGame, safeParseAppState } from '@memoria/shared';
 import { useApp } from '../store';
 import { PageBar, PageTitle } from './shell/PageBar';
 import { useUI, type ThemePreference } from '../ui-store';
@@ -38,7 +38,7 @@ import { resolveHomeTimeZone, SYSTEM_TIMEZONE_VALUE } from '../timezone';
 import { fmtClock } from '../util';
 import { HomeTimeZoneField } from './HomeTimeZoneField';
 import { rosterGames, useIdentityColors } from './roster';
-import { Btn, FileButton, Page, Segmented } from './ui';
+import { Btn, FileButton, Page, Segmented, Toggle } from './ui';
 import { confirmDialog } from './ConfirmDialog';
 // Today is lazy-loaded, so its heading rule is brought in here as well.
 import '../today.css';
@@ -46,6 +46,9 @@ import '../settings.css';
 
 const MAX_BACKUP_BYTES = 20_000_000;
 const Connections = lazy(() => import('./settings/Connections').then((m) => ({ default: m.Connections })));
+const AchievementImportRow = lazy(() =>
+  import('./settings/AchievementImportRow').then((m) => ({ default: m.AchievementImportRow })),
+);
 
 export function SettingsPage() {
   // Only what the page shows: a snapshot or a tick elsewhere does not redraw Settings.
@@ -67,6 +70,8 @@ export function SettingsPage() {
   const openSettings = useUI((state) => state.openSettings);
   const picked = useUI((state) => state.settingsPicked);
   const closeSection = useUI((state) => state.closeSettingsSection);
+  const showMiliastra = useUI((state) => state.showMiliastra);
+  const setShowMiliastra = useUI((state) => state.setShowMiliastra);
   const split = useMediaQuery('(min-width: 900px)');
   const touch = useMediaQuery('(pointer: coarse)');
   const presence = usePresence((store) => store.presence);
@@ -151,15 +156,11 @@ export function SettingsPage() {
     { key: 'games', label: 'Games', badge: <span className="numeral">{games.length}</span> },
     { key: 'reminders', label: 'Time & reminders' },
     { key: 'appearance', label: 'Appearance' },
-    { key: 'sync', label: 'Device sync', badge: syncBadge },
     { key: 'connections', label: 'Accounts' },
-  ];
-  if (presence) sections.push({ key: 'device', label: 'This PC' });
-  sections.push(
-    { key: 'data', label: 'Data' },
+    { key: 'sync', label: 'This device & sync', badge: syncBadge },
     {
-      key: 'activity',
-      label: 'Activity & About',
+      key: 'data',
+      label: 'Data & About',
       badge:
         update.release && updateTarget() !== 'none' ? (
           <span className="settings-nav-new">New</span>
@@ -167,7 +168,7 @@ export function SettingsPage() {
           <span className="numeral">{displayVersion(APP_VERSION)}</span>
         ),
     },
-  );
+  ];
   const active = sections.some((section) => section.key === requestedSection) ? requestedSection : 'games';
   // A wide window shows one pane beside the menu; a narrow one is one page of every section.
   // A narrow screen is a menu, then one section at a time, like the phone's own settings.
@@ -255,12 +256,31 @@ export function SettingsPage() {
               ) : (
                 <p className="settings-note text-body text-dim">No games yet.</p>
               )}
+              {games.some((game) => (game.presetKey ?? presetForGame(game)?.key) === 'genshin') && (
+                <div className="settings-rows mt-4">
+                  <SettingRow
+                    label="Miliastra Wonderland lane"
+                    kind="toggle"
+                    hint="Show Genshin’s Miliastra lane in Backlog even before you tick anything there."
+                  >
+                    <Toggle
+                      checked={showMiliastra}
+                      onChange={setShowMiliastra}
+                      ariaLabel="Show Miliastra Wonderland lane"
+                    />
+                  </SettingRow>
+                </div>
+              )}
             </SettingsPane>
 
             {/* The clock every reset and reminder is read on, then everything that reaches you outside the app. */}
             <SettingsPane {...pane('reminders')}>
               <div className="settings-rows">
-                <SettingRow label="Home timezone" hint="Resets, countdowns and reminders are shown on this clock.">
+                <SettingRow
+                  label="Home timezone"
+                  kind="choice"
+                  hint="Resets, countdowns and reminders are shown on this clock."
+                >
                   <HomeTimeZoneField
                     value={settings.localTz === detectedTz ? SYSTEM_TIMEZONE_VALUE : settings.localTz}
                     resolvedTz={settings.localTz}
@@ -292,6 +312,13 @@ export function SettingsPage() {
             </SettingsPane>
 
             <SettingsPane {...pane('sync')}>
+              {presence && (
+                <SettingsGroup title="This PC">
+                  <div className="settings-rows">
+                    <DesktopPresence />
+                  </div>
+                </SettingsGroup>
+              )}
               <div className="settings-sync-grid">
                 {syncAvailable && (
                   <SettingsGroup title="Wi-Fi sync">
@@ -302,15 +329,32 @@ export function SettingsPage() {
                 )}
                 {!isNativeApp && (
                   <SettingsGroup title="Shared-folder sync">
-                    <div className="settings-note space-y-3">
-                      <p className="say aside text-meta text-muted">
-                        One file in a synced folder, such as Google Drive or OneDrive, shared by every device.
-                      </p>
-                      {!cloudSupported && (
-                        <p className="text-meta text-muted">Needs Chrome or Edge. Use Export and Import instead.</p>
-                      )}
-                      {cloudSupported && !cloudConnected && (
-                        <>
+                    <div className="settings-rows">
+                      <SettingRow
+                        label={cloudConnected ? 'Sync file' : 'One file in a synced folder'}
+                        kind={cloudConnected ? 'link' : undefined}
+                        hintKind={cloudConnected ? 'fact' : 'say'}
+                        hint={
+                          cloudConnected ? (
+                            <span>
+                              <span className="text-fg-soft">{cloudFileName}</span>
+                              {cloudStatus === 'syncing' && ' · syncing…'}
+                              {cloudStatus === 'ok' &&
+                                lastCloudSyncAt !== null &&
+                                ` · ✓ ${fmtClock(lastCloudSyncAt, settings.localTz)}`}
+                            </span>
+                          ) : !cloudSupported ? (
+                            'Needs Chrome or Edge. Use Export and Import instead.'
+                          ) : (
+                            <>
+                              Create <code className="text-fg-soft">{CLOUD_FILE_SUGGESTED_NAME}</code> in Google Drive
+                              or OneDrive on the first device, then pick it on the others.
+                            </>
+                          )
+                        }
+                        control={!cloudConnected ? 'below' : 'end'}
+                      >
+                        {cloudSupported && !cloudConnected && (
                           <div className="flex flex-wrap items-center gap-2">
                             <Btn
                               kind={syncAvailable ? 'ghost' : 'primary'}
@@ -334,43 +378,35 @@ export function SettingsPage() {
                               Use existing file…
                             </Btn>
                           </div>
-                          <p className="say aside text-label text-muted">
-                            Create <code className="text-fg-soft">{CLOUD_FILE_SUGGESTED_NAME}</code> on the first
-                            device. Pick it on the others.
-                          </p>
-                        </>
-                      )}
-                      {cloudSupported && cloudConnected && (
-                        <div className="flex flex-wrap items-center gap-3">
-                          {cloudStatus === 'needs-permission' ? (
-                            <Btn kind="primary" onClick={() => void reconnectCloudFile().catch(reportError)}>
-                              Reconnect
+                        )}
+                        {cloudSupported && cloudConnected && (
+                          <div className="flex flex-wrap items-center gap-2">
+                            {cloudStatus === 'needs-permission' ? (
+                              <Btn kind="primary" onClick={() => void reconnectCloudFile().catch(reportError)}>
+                                Reconnect
+                              </Btn>
+                            ) : (
+                              <Btn kind="primary" onClick={() => void cloudSyncNow().catch(reportError)}>
+                                Sync now
+                              </Btn>
+                            )}
+                            <Btn
+                              onClick={() => {
+                                void disconnectCloudFile()
+                                  .then(() => setStatusMessage('Stopped syncing.'))
+                                  .catch(reportError);
+                              }}
+                            >
+                              Stop syncing
                             </Btn>
-                          ) : (
-                            <Btn kind="primary" onClick={() => void cloudSyncNow().catch(reportError)}>
-                              Sync now
-                            </Btn>
-                          )}
-                          <Btn
-                            onClick={() => {
-                              void disconnectCloudFile()
-                                .then(() => setStatusMessage('Stopped syncing.'))
-                                .catch(reportError);
-                            }}
-                          >
-                            Stop syncing
-                          </Btn>
-                          <span className="text-meta text-muted">
-                            <span className="text-fg-soft">{cloudFileName}</span>
-                            {cloudStatus === 'syncing' && ' · syncing…'}
-                            {cloudStatus === 'ok' &&
-                              lastCloudSyncAt !== null &&
-                              ` · ✓ ${fmtClock(lastCloudSyncAt, settings.localTz)}`}
-                          </span>
-                        </div>
-                      )}
+                          </div>
+                        )}
+                      </SettingRow>
                       {(cloudStatus === 'error' || cloudStatus === 'needs-permission') && cloudError && (
-                        <p className="border-l-2 border-warn/60 pl-3 text-meta text-warn-fg" role="status">
+                        <p
+                          className="settings-note border-l-2 border-warn/60 pl-3 text-meta text-warn-fg"
+                          role="status"
+                        >
                           {cloudError}
                         </p>
                       )}
@@ -385,14 +421,6 @@ export function SettingsPage() {
                 <Connections />
               </Suspense>
             </SettingsPane>
-
-            {presence && (
-              <SettingsPane {...pane('device')}>
-                <div className="settings-rows">
-                  <DesktopPresence />
-                </div>
-              </SettingsPane>
-            )}
 
             <SettingsPane {...pane('data')}>
               <div className="settings-rows">
@@ -462,7 +490,14 @@ export function SettingsPage() {
                     </div>
                   </div>
                 )}
-                <SettingRow label="Clear local data" hint="Deletes every game, reading and event on this device.">
+                <Suspense fallback={null}>
+                  <AchievementImportRow />
+                </Suspense>
+                <SettingRow
+                  label="Clear local data"
+                  kind="danger"
+                  hint="Deletes every game, reading and event on this device."
+                >
                   <Btn
                     kind="danger"
                     onClick={async () => {
@@ -485,10 +520,7 @@ export function SettingsPage() {
                   </Btn>
                 </SettingRow>
               </div>
-            </SettingsPane>
-
-            {/* The app itself, its version, tour and keys, then what has changed on this device. */}
-            <SettingsPane {...pane('activity')}>
+              {/* The app itself, its version, tour and keys, then what has changed on this device. */}
               <SettingsGroup title="About">
                 <div className="settings-rows">
                   {updateTarget() === 'none' ? (
@@ -498,13 +530,18 @@ export function SettingsPage() {
                   )}
                   <SettingRow
                     label="Guide"
+                    kind="link"
                     hint="Today, bars, your games, overnight and getting around, in five steps."
                   >
                     <Btn onClick={() => openSheet({ kind: 'guide' })}>Open guide</Btn>
                   </SettingRow>
                   {/* Keys need a keyboard: on a touch screen there is nothing to show. */}
                   {!touch && (
-                    <SettingRow label="Keyboard shortcuts" hint="Every key Memoria answers to, on one sheet.">
+                    <SettingRow
+                      label="Keyboard shortcuts"
+                      kind="link"
+                      hint="Every key Memoria answers to, on one sheet."
+                    >
                       <Btn onClick={() => openSheet({ kind: 'shortcuts' })}>Show shortcuts</Btn>
                     </SettingRow>
                   )}
@@ -538,7 +575,7 @@ function ThemeRow() {
   const preference = useUI((s) => s.themePreference);
   const setPreference = useUI((s) => s.setThemePreference);
   return (
-    <SettingRow label="Theme" hint="Device follows this device's light or dark setting.">
+    <SettingRow label="Theme" kind="choice" hint="Device follows this device's light or dark setting.">
       <Segmented ariaLabel="Theme" options={THEME_OPTIONS} value={preference} onChange={setPreference} />
     </SettingRow>
   );

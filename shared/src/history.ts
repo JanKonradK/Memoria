@@ -63,6 +63,40 @@ function rowId(row: Row): string {
 function put(state: AppState, key: Collection, list: Row[]): void {
   (state as unknown as Row)[key] = key === 'settings' ? list[0] : list;
 }
+/** A ledger row's entries, tolerating any shape. */
+function entriesOf(row?: Row): Entries {
+  const e = row?.e;
+  return (e && typeof e === 'object' ? e : {}) as Entries;
+}
+/**
+ * A ledger change as the journal keeps it: only the entries that changed, plus
+ * the row's identity, so one tick on a 10,000-entry ledger costs a few dozen
+ * bytes of history instead of the whole map twice.
+ */
+function compactLedgerChange(id: string, a?: Row, b?: Row): RecordChange {
+  const left = entriesOf(a);
+  const right = entriesOf(b);
+  const keys = [...new Set([...Object.keys(left), ...Object.keys(right)])]
+    .filter((key) => !sameValue(left[key], right[key]))
+    .sort();
+  const slim = (row: Row | undefined, entries: Entries): Row | undefined => {
+    if (!row) return undefined;
+    const kept = Object.fromEntries(keys.filter((key) => key in entries).map((key) => [key, entries[key]]));
+    return {
+      id: row.id,
+      gameId: row.gameId,
+      ...(row.deviceId !== undefined ? { deviceId: row.deviceId } : {}),
+      ...(row.deleted !== undefined ? { deleted: row.deleted } : {}),
+      e: kept,
+    };
+  };
+  return {
+    collection: 'achievementLedgers',
+    id,
+    ...(a ? { before: slim(a, left) } : {}),
+    ...(b ? { after: slim(b, right) } : {}),
+  };
+}
 export function diffState(before: AppState, after: AppState): RecordChange[] {
   const changes: RecordChange[] = [];
   for (const collection of [...RECORD_COLLECTIONS, 'settings'] as Collection[]) {
@@ -71,7 +105,12 @@ export function diffState(before: AppState, after: AppState): RecordChange[] {
     for (const id of new Set([...left.keys(), ...right.keys()])) {
       const a = left.get(id),
         b = right.get(id);
-      if (!sameValue(a, b)) changes.push({ collection, id, ...(a ? { before: a } : {}), ...(b ? { after: b } : {}) });
+      if (sameValue(a, b)) continue;
+      changes.push(
+        collection === 'achievementLedgers'
+          ? compactLedgerChange(id, a, b)
+          : { collection, id, ...(a ? { before: a } : {}), ...(b ? { after: b } : {}) },
+      );
     }
   }
   return changes;
@@ -97,6 +136,7 @@ export function stampChanges(
       const old = previous.get(rowId(row));
       if (sameValue(body(old), body(row))) return old ?? row;
       const result = { ...row, hlc: clock, deviceId: history.deviceId, updatedAt: at };
+      if (collection === 'achievementLedgers') Object.assign(result, { e: stampEntries(old?.e, row.e, clock) });
       if (collection === 'settings') {
         const fieldHlc = { ...before.settings.fieldHlc };
         for (const field of SETTINGS_FIELDS) {
@@ -116,8 +156,27 @@ export function stampChanges(
   }
   return { state, clock };
 }
+type Entries = Record<string, [number, number, number, string]>;
+/**
+ * Ledger entries this action changed get the action's clock, so they win the
+ * key-by-key merge; unchanged ones keep theirs. A key that disappeared (an undo
+ * restoring an older map) comes back as a cleared tombstone, because a missing
+ * key would let any peer's copy of the entry return.
+ */
+function stampEntries(before: unknown, after: unknown, clock: Hlc): Entries {
+  const old = (before && typeof before === 'object' ? before : {}) as Entries;
+  const next = (after && typeof after === 'object' ? after : {}) as Entries;
+  const out: Entries = {};
+  for (const key of [...new Set([...Object.keys(old), ...Object.keys(next)])].sort()) {
+    const entry = next[key];
+    if (entry && sameValue(entry, old[key])) out[key] = entry;
+    else if (entry || old[key]?.[0] !== 0) out[key] = [entry ? entry[0] : 0, clock.wall, clock.counter, clock.device];
+    else out[key] = old[key]!;
+  }
+  return out;
+}
 /** UTF-8 bytes without TextEncoder (the PC QuickJS runtime has none). */
-function jsonBytes(value: unknown): number {
+export function jsonBytes(value: unknown): number {
   const text = JSON.stringify(value);
   let bytes = 0;
   for (let i = 0; i < text.length; i++) {
@@ -246,10 +305,41 @@ export function restoreCheckpoint(current: AppState, saved: AppState): AppState 
   return result;
 }
 /** Conditional inverse, per field. Later actions protect even fields set back to the same value. */
+/**
+ * Undo of a compact ledger change, entry by entry: an entry a later action
+ * touched, or that changed since (a sync), is left alone; an entry the action
+ * created becomes a cleared tombstone, so no peer can bring it back. The
+ * caller's stampChanges gives every restored entry a fresh clock.
+ */
+function undoLedgerChange(live: Row, change: RecordChange, later: JournalEntry[]): Row {
+  const protectedKeys = new Set(
+    later.flatMap((action) =>
+      action.changes
+        .filter((item) => item.collection === 'achievementLedgers' && item.id === change.id)
+        .flatMap((item) => [...Object.keys(entriesOf(item.before)), ...Object.keys(entriesOf(item.after))]),
+    ),
+  );
+  const before = entriesOf(change.before);
+  const after = entriesOf(change.after);
+  const entries = { ...entriesOf(live) };
+  for (const key of Object.keys(after)) {
+    if (protectedKeys.has(key) || !sameValue(entries[key], after[key])) continue;
+    entries[key] = before[key] ?? [0, after[key]![1], after[key]![2], after[key]![3]];
+  }
+  return { ...live, e: entries };
+}
 export function undoAction(current: AppState, entry: JournalEntry, later: JournalEntry[] = []): AppState {
   const result = { ...current };
   for (const change of entry.changes) {
     const list = rows(result, change.collection).slice();
+    if (change.collection === 'achievementLedgers') {
+      const at = list.findIndex((row) => rowId(row) === change.id);
+      if (at >= 0) {
+        list[at] = undoLedgerChange(list[at]!, change, later);
+        put(result, change.collection, list);
+      }
+      continue;
+    }
     const index = list.findIndex((row) => rowId(row) === change.id);
     const live = list[index];
     const protectedFields = new Set(

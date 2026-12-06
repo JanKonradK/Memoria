@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState, type FocusEvent, type ReactNode } fr
 import type { EnergyProjection, Resource } from '@memoria/shared';
 import { effectiveReserveRegenMinutes, effectiveResourceKind } from '@memoria/shared';
 import { clamp, fmtClock, fmtDur, intOr } from '../util';
+import { useHoldStep } from '../hold';
 import { ProgressBar } from './primitives';
 import { Tooltip } from './ui';
 import { useScrub } from '../scrub';
@@ -18,41 +19,6 @@ const ENERGY_STEP_KEYS: Readonly<Record<string, number>> = {
   f: 10,
 };
 
-/** Hold-to-repeat: starts at 180ms, accelerates down to 40ms. */
-function useHoldStep(onStep: (delta: number) => void) {
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  const active = useRef(false);
-  // Repeat ticks must see the handler from the latest render, not the one
-  // captured when the press started, or steps after the first reuse stale drafts.
-  const stepRef = useRef(onStep);
-  useEffect(() => {
-    stepRef.current = onStep;
-  }, [onStep]);
-
-  const clear = () => {
-    active.current = false;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = undefined;
-  };
-
-  const tick = (delta: number, delay: number) => {
-    if (!active.current) return;
-    stepRef.current(delta);
-    timer.current = setTimeout(() => tick(delta, Math.max(40, delay - 20)), delay);
-  };
-
-  const start = (delta: number) => {
-    clear();
-    active.current = true;
-    stepRef.current(delta);
-    timer.current = setTimeout(() => tick(delta, 160), 280);
-  };
-
-  useEffect(() => clear, []);
-
-  return { start, clear };
-}
-
 function StepBtn({ delta, onStep, label }: { delta: number; onStep: (d: number) => void; label: string }) {
   const hold = useHoldStep(onStep);
   const pending = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
@@ -65,6 +31,8 @@ function StepBtn({ delta, onStep, label }: { delta: number; onStep: (d: number) 
   return (
     <button
       type="button"
+      data-hold-step=""
+      data-holding={hold.holding || undefined}
       onPointerDown={(e) => {
         if (!e.isPrimary || e.button !== 0) return;
         stop();

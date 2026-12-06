@@ -48,6 +48,16 @@ describe('looks', () => {
     expect(useUI.getState().railGamesOpen).toBe(true);
     expect(isLookId('vaporwave')).toBe(false);
   });
+
+  it('loads a store saved while logos could still be flipped, and drops the flip', () => {
+    localStorage.setItem(
+      'memoria-ui',
+      JSON.stringify({ state: { look: 'paper', logoFlipped: { genshin: true } }, version: 0 }),
+    );
+    useUI.persist.rehydrate();
+    expect(useUI.getState().look).toBe('paper');
+    expect(useUI.getState()).not.toHaveProperty('logoFlipped');
+  });
 });
 
 describe('the dock shelf', () => {

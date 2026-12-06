@@ -1,6 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
-import { addFromShell, closeGuide, editFromQuickView, openGame } from './support';
+import { addFromShell, closeGuide, openGame } from './support';
 
 async function addGames(page: Page) {
   await page.addInitScript(() => localStorage.setItem('memoria-onboarding', 'complete'));
@@ -49,18 +49,21 @@ test('shared game focus and event editing work at every size', async ({ page }, 
   const shown = page.getByRole('group', { name: 'Games shown' }).getByRole('button');
   await expect(shown).toHaveCount(3);
   for (const toggle of await shown.all()) await expect(toggle).toHaveAttribute('aria-pressed', 'true');
-  await page
-    .getByRole('radiogroup', { name: 'Event view' })
-    .getByRole('radio', { name: 'Agenda', exact: true })
-    .click();
+  await page.getByRole('radio', { name: 'Month', exact: true }).click();
   await addFromShell(page, 'Event');
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Review window');
   await page.getByRole('textbox', { name: 'Notes', exact: true }).fill('Keep these notes.');
   await page.getByRole('button', { name: 'End 3 days after start', exact: true }).click();
   await page.getByRole('button', { name: 'Add event', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
-  await page.locator('.cal-agenda .cal-row-main').filter({ hasText: 'Review window' }).first().click();
-  await editFromQuickView(page);
+  await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Backlog', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Backlog view' })
+    .getByRole('radio', { name: 'By deadline', exact: true })
+    .click();
+  await page.locator('.backlog-day .ws-row-main').filter({ hasText: 'Review window' }).first().click();
+  await page.getByRole('button', { name: 'Open editor', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit event' })).toBeVisible();
   await expect(page.getByRole('textbox', { name: 'Notes', exact: true })).toHaveValue('Keep these notes.');
   const start = await page.getByLabel('Starts', { exact: true }).inputValue();
   await page.getByLabel('Ends', { exact: true }).fill(start);
@@ -68,6 +71,8 @@ test('shared game focus and event editing work at every size', async ({ page }, 
   await expect(page.getByRole('button', { name: 'Save', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'End 7 days after start', exact: true }).click();
   await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit event' })).toHaveCount(0);
+  if ((await page.getByRole('dialog').count()) > 0) await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('timeline-list.png') });
   await page.getByRole('button', { name: 'Settings', exact: true }).click();

@@ -7,8 +7,8 @@ import { eventFingerprint } from '../src/data/seed-events';
 
 describe('Genshin world classification', () => {
   const game = makeGame({ presetKey: 'genshin' });
-  const seeded = seedBundledEvents({ ...emptyState(), games: [game] }, Date.parse('2026-08-01T00:00:00Z'));
-  const mw = seeded.events.find((event) => event.sourceKey === 'seed:genshin:7.0-event-ode')!;
+  const seeded = seedBundledEvents({ ...emptyState(), games: [game] }, Date.parse('2026-11-10T00:00:00Z'));
+  const mw = seeded.events.find((event) => event.sourceKey === 'genshin:21991')!;
 
   it('classifies old owner-edited MW rows without replacing their notes', () => {
     const legacy = { ...mw, category: undefined, notes: 'My reward plan' };
@@ -22,13 +22,13 @@ describe('Genshin world classification', () => {
     const legacy = { ...mw, category: undefined, sort: 7 };
     legacy.seedHash = eventFingerprint(legacy);
     const before = { ...seeded, events: [legacy] };
-    const adopted = seedBundledEvents(before, Date.parse('2026-09-17T00:00:00Z')).events.find(
+    const adopted = seedBundledEvents(before, Date.parse('2026-11-12T00:00:00Z')).events.find(
       (event) => event.id === mw.id,
     )!;
     expect(adopted.category).toBe('miliastra');
     expect(adopted.sort).toBe(7);
     const edited = { ...adopted, category: 'teyvat' as const, notes: 'Keep my classification' };
-    const after = seedBundledEvents({ ...before, events: [edited] }, Date.parse('2026-09-17T00:00:00Z'));
+    const after = seedBundledEvents({ ...before, events: [edited] }, Date.parse('2026-11-12T00:00:00Z'));
     expect(after.events.find((event) => event.id === edited.id)).toEqual(edited);
   });
 });

@@ -22,9 +22,9 @@ async function seed(page: Page) {
       id: 'motion-event',
       gameId: 'motion-one',
       name: 'Handoff story',
-      type: 'event',
-      start: now - 2 * DAY,
-      end: now + 20 * DAY,
+      type: 'livestream',
+      start: now + 2 * DAY,
+      end: now + 2 * DAY + 3_600_000,
       updatedAt: now,
     }),
   ];
@@ -117,12 +117,12 @@ test('a place arrives under its page bar, which never moves', async ({ page }, i
   await seed(page);
   const nav = page.getByRole('navigation', { name: 'Primary' });
   // Each place once first, so its chunk is here and what is measured is the arrival itself.
-  for (const place of ['Calendar', 'Notes', 'Settings', 'Today']) {
+  for (const place of ['Calendar', 'Backlog', 'Settings', 'Today']) {
     await nav.getByRole('button', { name: place, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: place, exact: true })).toBeVisible();
   }
   const upright = (page.viewportSize()?.height ?? 0) > (page.viewportSize()?.width ?? 0);
-  for (const place of ['Notes', 'Calendar', 'Today']) {
+  for (const place of ['Backlog', 'Calendar', 'Today']) {
     const frames = (await sampleArrival(page, place)).filter((frame) => frame.bar !== null);
     expect(frames.length).toBeGreaterThan(0);
     // The bar is drawn in one place, untransformed, from the first frame of the arrival to its last.
@@ -311,11 +311,11 @@ test('under reduced motion nothing slides or fades on its way in', async ({ page
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await seed(page);
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const place of ['Calendar', 'Notes', 'Today']) {
+  for (const place of ['Calendar', 'Backlog', 'Today']) {
     await nav.getByRole('button', { name: place, exact: true }).click();
     await expect(page.getByRole('heading', { level: 1, name: place, exact: true })).toBeVisible();
   }
-  const frames = (await sampleArrival(page, 'Notes')).filter((frame) => frame.bar !== null);
+  const frames = (await sampleArrival(page, 'Backlog')).filter((frame) => frame.bar !== null);
   expect(frames.length).toBeGreaterThan(0);
   expect(frames.every((frame) => frame.moving.length === 0 && frame.transform === 'none')).toBe(true);
   // A game opens with no logo morph and no arrival, and its underline jumps.

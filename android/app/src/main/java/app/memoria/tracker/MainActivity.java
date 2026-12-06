@@ -1,6 +1,8 @@
 package app.memoria.tracker;
 
 import com.getcapacitor.BridgeActivity;
+import com.getcapacitor.WebViewListener;
+import androidx.core.splashscreen.SplashScreen;
 import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Intent;
@@ -9,6 +11,8 @@ import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.provider.Settings;
 import android.webkit.WebView;
 
@@ -21,9 +25,20 @@ public class MainActivity extends BridgeActivity {
         "com.android.webview",
         "com.android.chrome",
     };
+    /** The native splash never outlives this, even if the page never reports a paint. */
+    private static final long SPLASH_MAX_MS = 2_500;
+
+    /** Main thread only: read by the splash's pre-draw check, set by the paint callback or the cap. */
+    private boolean firstPaintReady = false;
+    private final Handler splashTimer = new Handler(Looper.getMainLooper());
+    private final Runnable splashCap = this::releaseSplash;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        // Before super.onCreate: the system splash stays up until the WebView's
+        // first frame is on screen, so the window never flashes blank.
+        SplashScreen.installSplashScreen(this).setKeepOnScreenCondition(() -> !firstPaintReady);
+        splashTimer.postDelayed(splashCap, SPLASH_MAX_MS);
         registerPlugin(NativeBackupPlugin.class);
         registerPlugin(PairingScannerPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
@@ -34,6 +49,17 @@ public class MainActivity extends BridgeActivity {
         // The GitHub build adds its updater and alarm ringer; the Play build adds nothing.
         FlavorPlugins.register(this);
         super.onCreate(savedInstanceState);
+        getBridge().addWebViewListener(new WebViewListener() {
+            @Override
+            public void onPageLoaded(WebView webView) {
+                releaseSplashAfterPaint(webView);
+            }
+
+            @Override
+            public void onReceivedError(WebView webView) {
+                releaseSplash();
+            }
+        });
         // Honour the page's viewport width, so the app can scale itself to the screen
         // (screen-scale.ts): larger on a tablet, a touch smaller on a small phone.
         getBridge().getWebView().getSettings().setUseWideViewPort(true);
@@ -42,6 +68,28 @@ public class MainActivity extends BridgeActivity {
             warnIfWebViewTooOld();
             queueSharedImage(getIntent());
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        splashTimer.removeCallbacks(splashCap);
+        super.onDestroy();
+    }
+
+    /** Lets the splash go once the loaded page has drawn its first frame (minSdk 24, so the callback exists). */
+    private void releaseSplashAfterPaint(WebView webView) {
+        if (firstPaintReady) return;
+        webView.postVisualStateCallback(0, new WebView.VisualStateCallback() {
+            @Override
+            public void onComplete(long requestId) {
+                releaseSplash();
+            }
+        });
+    }
+
+    private void releaseSplash() {
+        firstPaintReady = true;
+        splashTimer.removeCallbacks(splashCap);
     }
 
     @Override

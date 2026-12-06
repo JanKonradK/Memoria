@@ -16,12 +16,26 @@ import {
   checklistFor,
   eventPartsPatch,
   eventProgressPatch,
+  eventRef,
+  eventStatus,
   isTickableDaily,
   type EventProgress,
   type LocalHistory,
+  ACTION_SPECS,
+  AppActionSchema,
+  applyAction,
+  type ActionProvenance,
+  type AppAction,
 } from '@memoria/shared';
 import { create } from 'zustand';
-import { del as idbDel, get as idbGet, keys as idbKeys, set as idbSet } from 'idb-keyval';
+import {
+  del as idbDel,
+  delMany as idbDelMany,
+  get as idbGet,
+  getMany as idbGetMany,
+  set as idbSet,
+  setMany as idbSetMany,
+} from 'idb-keyval';
 import type {
   AlertRule,
   AppState,
@@ -43,14 +57,7 @@ import type {
   QuickChip,
   Task,
 } from '@memoria/shared';
-import {
-  adoptGameNotes,
-  collapseSourceTwins,
-  CUSTOM_QUEST_PREFIX,
-  nextNoteSort,
-  questMarkId,
-  sourceEventId,
-} from '@memoria/shared';
+import { adoptGameNotes, collapseSourceTwins, CUSTOM_QUEST_PREFIX, nextNoteSort, sourceEventId } from '@memoria/shared';
 import {
   completionId,
   assertStateCapacity,
@@ -84,18 +91,19 @@ import {
   SEED_RETENTION_MS,
   SEED_UPDATED,
   type PlannedSeed,
+  type SeedBundle,
 } from './data/seed-events';
 import { uid } from './util';
 import { launcherFetch, servedByLauncher } from './launcher';
+import { assembleSlices, dirtySlices, SLICE_KEYS, SLICE_META_KEY } from './state-slices';
 
+/**
+ * The whole document under one key: what builds before the sliced layout
+ * (state-slices.ts) wrote, and where an adopted or PC-served document lands
+ * before its first sliced write retires it.
+ */
 const IDB_KEY = 'memoria-state';
 const IDB_HISTORY_KEY = 'memoria-history';
-/**
- * Every key this store has shipped under, newest first. The app has been renamed
- * twice and this is the user's ONLY copy of their data — a rename that dropped
- * it would silently look like a first run.
- */
-const LEGACY_IDB_KEYS = ['void-state', 'technogg-state'] as const;
 /** Matches the merge-side retention. */
 const SNAPSHOTS_KEPT = 200;
 type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error';
@@ -120,14 +128,14 @@ function tasksFromPreset(tasks: GamePreset['tasks'], gameId: string, at: number,
     cadence: task.cadence,
     intervalDays: task.intervalDays ?? 1,
     anchorAt: presetTaskAnchor(task, at),
-    mode: task.mode,
-    timerDurationMinutes: task.timerDurationMinutes,
-    timerStepMinutes: task.timerStepMinutes,
-    countTarget: task.countTarget,
-    timerEndsAt: task.mode === 'timer' ? null : undefined,
-    core: task.core,
-    timelineLinked: task.timelineLinked,
-    presetTaskKey: task.key,
+    mode: task.mode ?? 'check',
+    ...(task.timerDurationMinutes !== undefined ? { timerDurationMinutes: task.timerDurationMinutes } : {}),
+    ...(task.timerStepMinutes !== undefined ? { timerStepMinutes: task.timerStepMinutes } : {}),
+    ...(task.countTarget !== undefined ? { countTarget: task.countTarget } : {}),
+    ...(task.mode === 'timer' ? { timerEndsAt: null } : {}),
+    ...(task.core !== undefined ? { core: task.core } : {}),
+    ...(task.timelineLinked !== undefined ? { timelineLinked: task.timelineLinked } : {}),
+    ...(task.key !== undefined ? { presetTaskKey: task.key } : {}),
     sort: sortBase + index,
     updatedAt: at,
   }));
@@ -207,6 +215,30 @@ function liveEvent(state: AppState, id: string): GameEvent | undefined {
   return state.events.find((event) => event.id === id && !event.deleted);
 }
 
+/**
+ * Saves an event's progress in one change: the row's `done` / `partsDone` for
+ * older readers, and its `ev:` mark, which eventStatus treats as the authority
+ * (Schema 14).
+ */
+function writeEventProgress(
+  state: AppState,
+  eventId: string,
+  patch: (event: GameEvent) => { parts?: number; partsDone: number; done: boolean },
+): AppState {
+  const event = liveEvent(state, eventId);
+  if (!event) return state;
+  const fields = patch(event);
+  const byId = new Map(state.events.map((item) => [item.id, item]));
+  applyEventUpsert(byId, { id: event.id, gameId: event.gameId, ...fields });
+  const rowed = { ...state, events: [...byId.values()] };
+  const mark = fields.done ? 'done' : fields.partsDone > 0 ? 'partial' : null;
+  return applyAction(
+    rowed,
+    { kind: 'track.mark', gameId: event.gameId, ref: eventRef(event), state: mark },
+    { via: 'ui', now: now(), makeId: uid },
+  ).state;
+}
+
 function tombstone<T extends { id: string; updatedAt: number; deleted?: boolean }>(
   list: T[],
   match: (x: T) => boolean,
@@ -267,9 +299,11 @@ let lastWrittenState: AppState | null = null;
 let lastWrittenHistory: LocalHistory | null = null;
 let persistInFlight: Promise<void> | null = null;
 let storageEpoch = 0;
-let storedReadInFlight: { epoch: number; promise: Promise<unknown> } | null = null;
+let storedReadInFlight: { epoch: number; promise: Promise<StoredRead | undefined> } | null = null;
 let migrationWriteInFlight: Promise<void> | null = null;
 let clearInFlight: Promise<void> | null = null;
+/** The loaded document came from the single key: the next full sliced write retires it. */
+let retireSingleKey = false;
 const TAB_ID = uid();
 let tabChannel: BroadcastChannel | null = null;
 
@@ -292,10 +326,10 @@ function ensureTabChannel(): void {
     }
     if (data.type === 'saved') {
       const epoch = storageEpoch;
-      void Promise.resolve(idbGet(IDB_KEY))
+      void readCurrentDocument()
         .then((latest) => {
           if (epoch !== storageEpoch || !latest) return;
-          const parsed = safeParseAppState(latest);
+          const parsed = safeParseAppState(latest.raw);
           if (!parsed.success) return;
           useApp.getState().replaceState(mergeState(useApp.getState().state, normalizeState(parsed.data)));
         })
@@ -381,11 +415,21 @@ export async function flushPersist(): Promise<void> {
       await withIdbLock(async () => {
         if (state && state !== lastWrittenState) {
           // A reading log over the limit is thinned on its way to disk. Any
-          // other collection over capacity still refuses the write.
+          // other collection over capacity still refuses the write. Every path
+          // into memory (load, import, sync, restore) has already normalized,
+          // so an edit writes only the collections it changed, in one
+          // transaction.
           const fitted = thinStateSnapshots(state);
           assertStateCapacity(fitted);
-          await idbSet(IDB_KEY, normalizeState(fitted));
-          lastWrittenState = state;
+          const full = lastWrittenState === null;
+          const entries = dirtySlices(fitted, lastWrittenState);
+          if (entries.length) await idbSetMany(entries);
+          // The single-key copy goes only once the sliced copy is known to be there.
+          if (full && retireSingleKey && (await idbGet(SLICE_META_KEY)) !== undefined) {
+            await idbDel(IDB_KEY);
+            retireSingleKey = false;
+          }
+          lastWrittenState = fitted;
           wroteState = true;
         }
         if (history && history !== lastWrittenHistory) {
@@ -422,49 +466,27 @@ function sameJson(left: unknown, right: unknown): boolean {
   }
 }
 
-function migrateGenshinBadge(state: AppState): { state: AppState; repaired: boolean } {
-  let repaired = false;
-  const updatedAt = now();
-  const games = state.games.map((game) => {
-    if (presetForGame(game)?.key !== 'genshin') return game;
-    const legacyBadge = game.short.toLowerCase() === 'gi';
-    const legacyPalette = game.color.toLowerCase() === '#fefef3';
-    if (!legacyBadge && !legacyPalette) return game;
-    repaired = true;
-    return {
-      ...game,
-      ...(legacyBadge ? { short: 'Genshin' } : {}),
-      ...(legacyPalette ? { color: '#f8efdb', color2: '#d8c9b4' } : {}),
-      updatedAt,
-    };
+/**
+ * Whether anything legacy-import.ts repairs is present: a preset game with no
+ * preset key, or Genshin's retired badge or palette. Checked here so that
+ * module loads only when there is work for it.
+ */
+function needsLegacyRepair(state: AppState): boolean {
+  return state.games.some((game) => {
+    const preset = presetForGame(game);
+    if (!preset) return false;
+    if (!game.deleted && !game.presetKey) return true;
+    return preset.key === 'genshin' && (game.short.toLowerCase() === 'gi' || game.color.toLowerCase() === '#fefef3');
   });
-  // The cream palette shipped at the current schema version, so the versioned
-  // migration cannot see it. Delete these repairs after the install base turns over.
-  return repaired ? { state: { ...state, games }, repaired } : { state, repaired };
 }
 
-/**
- * Games made before preset keys existed carry none, so their logos had no
- * artwork and their names no title face. Stamp the key once, and fill the face
- * in that same pass only: after that the key is there, so a face the player
- * later clears on purpose stays cleared.
- */
-export function migrateLegacyIdentity(state: AppState): { state: AppState; repaired: boolean } {
-  let repaired = false;
-  const updatedAt = now();
-  const games = state.games.map((game) => {
-    if (game.deleted || game.presetKey) return game;
-    const preset = presetForGame(game);
-    if (!preset) return game;
-    repaired = true;
-    return {
-      ...game,
-      presetKey: preset.key,
-      ...(!game.titleFont && preset.titleFont ? { titleFont: preset.titleFont } : {}),
-      updatedAt: Math.max(updatedAt, game.updatedAt + 1),
-    };
-  });
-  return repaired ? { state: { ...state, games }, repaired } : { state, repaired };
+/** Applies the legacy repairs when there are any, loading their module only then. */
+async function repairLegacy(state: AppState): Promise<{ state: AppState; repaired: boolean }> {
+  if (!needsLegacyRepair(state)) return { state, repaired: false };
+  const { migrateGenshinBadge, migrateLegacyIdentity } = await import('./legacy-import');
+  const badge = migrateGenshinBadge(state, now());
+  const identity = migrateLegacyIdentity(badge.state, now());
+  return { state: identity.state, repaired: badge.repaired || identity.repaired };
 }
 
 /**
@@ -484,13 +506,12 @@ function seedPresetChips(state: AppState): AppState {
   return added.length ? { ...state, chips: [...state.chips, ...added] } : state;
 }
 
-function stateForStorage(raw: unknown): { state: AppState; repaired: boolean } {
+async function stateForStorage(raw: unknown): Promise<{ state: AppState; repaired: boolean }> {
   const normalized = seedMissingRegenSnapshots(normalizeState(raw), now(), uid);
   const pruned = pruneCompletions(normalized, now() - COMPLETION_RETENTION_MS);
   const swept = pruneRetiredSeedEvents(pruned, now() - SEED_RETENTION_MS);
-  const badgeMigrated = migrateGenshinBadge(swept);
-  const identity = migrateLegacyIdentity(badgeMigrated.state);
-  const state = seedPresetChips(collapseSourceTwins(identity.state, now()));
+  const legacy = await repairLegacy(swept);
+  const state = seedPresetChips(collapseSourceTwins(legacy.state, now()));
   const parsed = safeParseAppState(raw);
   // Successful transforms matter too: future clocks and inferred legacy fields
   // are safe in memory only after repair, so leave no poisoned original on disk.
@@ -500,9 +521,8 @@ function stateForStorage(raw: unknown): { state: AppState; repaired: boolean } {
     state,
     repaired:
       schemaChanged ||
-      badgeMigrated.repaired ||
-      identity.repaired ||
-      state !== badgeMigrated.state ||
+      legacy.repaired ||
+      state !== legacy.state ||
       state.completions.length !== normalized.completions.length ||
       // A sweep that is not written back runs again on every single load.
       state.events.length !== normalized.events.length,
@@ -581,66 +601,22 @@ function applySeedPlan(state: AppState, plan: PlannedSeed[], version = SEED_UPDA
  * Plan against the full document. The refresh stamp is global, so scoping this
  * to one new game could mark older accounts refreshed before they get fixes.
  */
-export function seedBundledEvents(state: AppState, at: number): AppState {
-  const plan = planSeedImport(state, at);
-  return plan.length > 0 ? applySeedPlan(state, plan) : state;
+export function seedBundledEvents(state: AppState, at: number, bundle?: SeedBundle): AppState {
+  const plan = planSeedImport(state, at, undefined, bundle);
+  return plan.length > 0 ? applySeedPlan(state, plan, bundle?.updated) : state;
 }
 
-/** How many real games a candidate document holds — the tie-breaker below. */
-export function countTrackedGames(document: unknown): number {
-  if (!document || typeof document !== 'object') return 0;
-  const games = (document as { games?: unknown }).games;
-  if (!Array.isArray(games)) return 0;
-  return games.filter((game) => game && typeof game === 'object' && !(game as { deleted?: boolean }).deleted).length;
+type StoredRead = { raw: unknown; layout: 'sliced' | 'single' };
+
+/** The current document: the sliced copy when there is one, else the single key. */
+async function readCurrentDocument(): Promise<StoredRead | undefined> {
+  const sliced = assembleSlices(await idbGetMany([...SLICE_KEYS]));
+  if (sliced) return { raw: sliced, layout: 'sliced' };
+  const single = await idbGet(IDB_KEY);
+  return single !== undefined ? { raw: single, layout: 'single' } : undefined;
 }
 
-/**
- * Legacy documents this build can still adopt, richest first.
- *
- * Builds that had accounts stored each identity under a SUFFIXED key —
- * `void-state::user:<id>` — and left the bare key for local mode only. Accounts
- * are gone, but a user upgrading from one of those builds may have their only
- * copy under a suffix, and reading just the bare key would show them an empty
- * first run while their real data sat one key away. That is silent data loss,
- * so the suffixes are enumerated rather than assumed absent.
- */
-async function legacyCandidates(): Promise<Array<{ key: IDBValidKey; value: unknown }>> {
-  // Unscoped keys first, newest name first. The bare key is what LOCAL mode
-  // wrote, and local mode is what this build is — a suffixed key belongs to a
-  // signed-in identity the product no longer has a concept of. Ranking these by
-  // richness instead would let a stale account document outrank the very
-  // document this install has been writing all along.
-  const unscoped: Array<{ key: IDBValidKey; value: unknown }> = [];
-  for (const legacyKey of LEGACY_IDB_KEYS) {
-    const value = await idbGet(legacyKey);
-    if (value !== undefined) unscoped.push({ key: legacyKey, value });
-  }
-
-  let stored: IDBValidKey[] = [];
-  try {
-    stored = await idbKeys();
-  } catch {
-    // Enumeration is best-effort; the bare keys above are still handled.
-    return unscoped;
-  }
-
-  const scoped: Array<{ key: IDBValidKey; value: unknown }> = [];
-  for (const key of stored) {
-    if (typeof key !== 'string') continue;
-    if (!LEGACY_IDB_KEYS.some((legacyKey) => key.startsWith(`${legacyKey}::`))) continue;
-    const value = await idbGet(key);
-    if (value !== undefined) scoped.push({ key, value });
-  }
-
-  // Among identities there is no principled winner, so pick the fullest and
-  // break ties by key — the same device then always resolves the same way.
-  scoped.sort(
-    (a, b) => countTrackedGames(b.value) - countTrackedGames(a.value) || String(a.key).localeCompare(String(b.key)),
-  );
-  return [...unscoped, ...scoped];
-}
-
-async function readStoredState(epoch: number): Promise<unknown> {
+async function readStoredState(epoch: number): Promise<StoredRead | undefined> {
   // StrictMode and Refresh can overlap. Share adoption work within one storage
   // lifetime, while allowing a new lifetime to ignore a stale pending read.
   if (storedReadInFlight?.epoch === epoch) return storedReadInFlight.promise;
@@ -653,16 +629,18 @@ async function readStoredState(epoch: number): Promise<unknown> {
   }
 }
 
-async function readAndAdoptStoredState(epoch: number): Promise<unknown> {
-  const existing = await idbGet(IDB_KEY);
+async function readAndAdoptStoredState(epoch: number): Promise<StoredRead | undefined> {
+  const existing = await readCurrentDocument();
   if (epoch !== storageEpoch) return undefined;
   if (existing !== undefined) return existing;
 
+  // Only a device with no current document reads the names before the last rename.
+  const { legacyCandidates } = await import('./legacy-import');
   const candidates = await legacyCandidates();
   if (epoch !== storageEpoch) return undefined;
   for (const candidate of candidates) {
     // Re-check immediately before writing so an already-created value wins.
-    const current = await idbGet(IDB_KEY);
+    const current = await readCurrentDocument();
     if (epoch !== storageEpoch) return undefined;
     if (current !== undefined) return current;
 
@@ -687,7 +665,7 @@ async function readAndAdoptStoredState(epoch: number): Promise<unknown> {
     } catch {
       // The new copy is durable; leaving the old one makes a later retry safe.
     }
-    return migrated;
+    return { raw: migrated, layout: 'single' };
   }
   if (servedByLauncher()) {
     // A new desktop profile must read the existing PC document before its first
@@ -701,7 +679,7 @@ async function readAndAdoptStoredState(epoch: number): Promise<unknown> {
     if (!parsed.success) throw new Error('The PC data is invalid. Update Memoria and try again.');
     if (epoch !== storageEpoch) return undefined;
     // Clear or another writer may have filled the key during the request.
-    const current = await idbGet(IDB_KEY);
+    const current = await readCurrentDocument();
     if (epoch !== storageEpoch) return undefined;
     if (current !== undefined) return current;
     const write = idbSet(IDB_KEY, parsed.data);
@@ -712,36 +690,50 @@ async function readAndAdoptStoredState(epoch: number): Promise<unknown> {
       if (migrationWriteInFlight === write) migrationWriteInFlight = null;
     }
     if (epoch !== storageEpoch) return undefined;
-    return parsed.data;
+    return { raw: parsed.data, layout: 'single' };
   }
   return undefined;
 }
 
-/**
- * One-time purge of the retired local secret store.
- *
- * Discord and Telegram support is gone, but the credentials that feature kept
- * were PLAINTEXT in localStorage — a Discord webhook URL and a Telegram bot
- * token. Deleting the code without deleting the data would leave live,
- * long-lived credentials sitting on disk indefinitely for every existing user,
- * which is a worse outcome than the feature existing. Cheap and idempotent, so
- * it runs on every load rather than needing a migration flag.
- */
-const RETIRED_SECRET_KEYS = ['void-local-secrets-v1', 'technogg-local-secrets-v1'];
+let purgeScheduled = false;
 
-function purgeRetiredSecrets(): void {
-  if (typeof localStorage === 'undefined') return;
-  try {
-    // Accounts are gone, but their identity-suffixed keys (`base::user:abc`)
-    // can still be on disk from an earlier signed-in install — match those too.
-    for (const key of Object.keys(localStorage)) {
-      if (RETIRED_SECRET_KEYS.some((base) => key === base || key.startsWith(`${base}::`))) {
-        localStorage.removeItem(key);
-      }
-    }
-  } catch {
-    // Private-mode or quota-locked storage: nothing to purge that we can reach.
-  }
+/**
+ * Plaintext credentials from retired notification channels (legacy-import.ts)
+ * are purged once per session, while the app idles, so startup never waits on it.
+ */
+function schedulePurgeRetiredSecrets(): void {
+  if (purgeScheduled) return;
+  purgeScheduled = true;
+  const run = () =>
+    void import('./legacy-import').then((legacy) => legacy.purgeRetiredSecrets()).catch(() => (purgeScheduled = false));
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 5000 });
+  else setTimeout(run, 0);
+}
+
+/** How a reading's provenance is told to a shared action. */
+function actionProvenance(provenance: ObservationProvenance | undefined): ActionProvenance {
+  if (!provenance || provenance.kind === 'manual' || provenance.kind === 'estimate') return { via: 'ui' };
+  return {
+    via: provenance.kind === 'screenshot' ? 'ocr' : 'connector',
+    observedAt: provenance.observedAt,
+    ...(provenance.provider ? { provider: provenance.provider } : {}),
+  };
+}
+
+/**
+ * Applies one shared action as one history entry under `label`. Returns the
+ * action that puts it back; undefined for an invalid action or a no-op.
+ */
+function runAction(action: AppAction, provenance: ActionProvenance, label: string): AppAction | undefined {
+  const parsed = AppActionSchema.safeParse(action);
+  if (!parsed.success) return undefined;
+  let undo: AppAction | undefined;
+  useApp.getState().batch((state) => {
+    const result = applyAction(state, parsed.data, { ...provenance, now: now(), makeId: uid });
+    undo = result.undoAction;
+    return result.state;
+  }, label);
+  return undo;
 }
 
 function announceMutation(): void {
@@ -783,6 +775,12 @@ export interface AppStore {
   setCloudFileName(name: string): void;
   mutate(fn: (s: AppState) => AppState): void;
   batch(fn: (s: AppState) => AppState, label?: string): void;
+  /**
+   * Applies one shared action (`@memoria/shared` actions.ts) as one history
+   * entry. Returns the action that puts it back; undefined when the action is
+   * invalid or changes nothing.
+   */
+  dispatchAction(action: AppAction, provenance?: ActionProvenance): AppAction | undefined;
 
   addGameFromPreset(
     preset: GamePreset,
@@ -887,7 +885,7 @@ export const useApp = create<AppStore>((set, get) => ({
     if (clearInFlight) await clearInFlight;
     const epoch = storageEpoch;
     set({ loadError: '' });
-    purgeRetiredSecrets();
+    schedulePurgeRetiredSecrets();
     const before = get().state;
     // Refresh must not replace an edit made during the debounce window.
     try {
@@ -899,13 +897,14 @@ export const useApp = create<AppStore>((set, get) => ({
     if (epoch !== storageEpoch) return;
     try {
       ensureTabChannel();
-      const [disk, storedHistory] = await Promise.all([readStoredState(epoch), idbGet<LocalHistory>(IDB_HISTORY_KEY)]);
+      const [read, storedHistory] = await Promise.all([readStoredState(epoch), idbGet<LocalHistory>(IDB_HISTORY_KEY)]);
+      const disk = read?.raw;
       const legacyHistory = (disk as LegacyStoredDocument | undefined)?.localHistory;
       const raw =
         disk && typeof disk === 'object'
           ? Object.fromEntries(Object.entries(disk).filter(([key]) => key !== 'localHistory'))
           : disk;
-      const stored = stateForStorage(raw);
+      const stored = await stateForStorage(raw);
       if (epoch !== storageEpoch) return;
       const at = now();
       const editedWhileLoading = get().loaded && get().state !== before;
@@ -937,6 +936,7 @@ export const useApp = create<AppStore>((set, get) => ({
       history = daily.history;
       const stateUnchangedOnDisk =
         raw !== undefined &&
+        read?.layout === 'sliced' &&
         !editedWhileLoading &&
         !stored.repaired &&
         legacyHistory === undefined &&
@@ -948,6 +948,7 @@ export const useApp = create<AppStore>((set, get) => ({
         legacyHistory === undefined &&
         storedHistory !== undefined &&
         history === storedHistory;
+      retireSingleKey = read?.layout === 'single';
       lastWrittenState = stateUnchangedOnDisk ? next : null;
       lastWrittenHistory = historyUnchangedOnDisk ? history : null;
       set({ state: next, history, loaded: true, loadError: '' });
@@ -977,6 +978,7 @@ export const useApp = create<AppStore>((set, get) => ({
     pendingBroadcast = false;
     lastWrittenState = null;
     lastWrittenHistory = null;
+    retireSingleKey = false;
     const clearing = (async () => {
       try {
         // Finish an older write before deleting, so it cannot restore cleared data.
@@ -989,8 +991,10 @@ export const useApp = create<AppStore>((set, get) => ({
         pendingBroadcast = false;
         lastWrittenState = null;
         lastWrittenHistory = null;
+        await idbDelMany([...SLICE_KEYS]);
         await idbDel(IDB_KEY);
         await idbDel(IDB_HISTORY_KEY);
+        const { legacyCandidates, purgeRetiredSecrets } = await import('./legacy-import');
         // Every legacy document, INCLUDING the identity-suffixed ones the reader
         // deliberately leaves in place. Adoption is conservative because it must
         // not destroy data; an explicit wipe is the opposite, and leaving another
@@ -1055,6 +1059,10 @@ export const useApp = create<AppStore>((set, get) => ({
 
   mutate(fn) {
     get().batch(fn);
+  },
+
+  dispatchAction(action, provenance = { via: 'ui' }) {
+    return runAction(action, provenance, ACTION_SPECS[action.kind]?.label ?? 'Edit');
   },
 
   batch(fn, label = 'Edit') {
@@ -1297,8 +1305,10 @@ export const useApp = create<AppStore>((set, get) => ({
     const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
     const code = game?.codes?.find((item) => item.id === codeId);
     if (!code) return;
-    patchGameCodes(get().batch, gameId, code.redeemed ? 'Unmark code' : 'Mark code redeemed', (codes) =>
-      codes.map((item) => (item.id === codeId ? { ...item, redeemed: !item.redeemed } : item)),
+    runAction(
+      { kind: 'code.redeem', gameId, codeId, redeemed: !code.redeemed },
+      { via: 'ui' },
+      code.redeemed ? 'Unmark code' : 'Mark code redeemed',
     );
   },
 
@@ -1428,38 +1438,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setEnergy(resourceId, value, reserve, provenance) {
-    get().mutate((s) => {
-      const res = s.resources.find((item) => item.id === resourceId && !item.deleted);
-      if (!res) return s;
-      const clamped = Math.min(res.cap, Math.max(0, Math.round(value)));
-      // A reading of the main bar alone says nothing about the reserve, so the
-      // reserve carries over as projected. Dropping it zeroed the reserve
-      // whenever only the main number was entered.
-      let keptReserve = reserve;
-      if (keptReserve == null && res.reserveCap > 0) {
-        const game = s.games.find((item) => item.id === res.gameId);
-        const snap = latestSnapshots(s.snapshots).get(resourceId);
-        keptReserve = snap ? (projectEnergy(res, snap, now(), game).reserve ?? snap.reserve) : undefined;
-      }
-      const clampedReserve =
-        keptReserve != null && res.reserveCap > 0
-          ? Math.min(res.reserveCap, Math.max(0, Math.round(keptReserve)))
-          : undefined;
-      const at = now();
-      // A screenshot shows the bar as it was when it was taken, so the reading dates from then.
-      const takenAt = provenance && provenance.kind !== 'manual' ? Math.min(at, provenance.observedAt) : undefined;
-      return recordEnergySnapshot(
-        s,
-        {
-          resourceId,
-          value: clamped,
-          ...(clampedReserve != null ? { reserve: clampedReserve } : {}),
-          ...(provenance ? { provenance } : {}),
-        },
-        at,
-        takenAt,
-      );
-    });
+    runAction(
+      { kind: 'energy.set', resourceId, value, ...(reserve != null ? { reserve } : {}) },
+      actionProvenance(provenance),
+      'Edit',
+    );
   },
 
   applyScreenshotReadings(input) {
@@ -1550,6 +1533,11 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   adjustEnergy(resourceId, delta) {
+    // A spend is the shared action; a gain has no action of its own yet.
+    if (delta < 0 && Number.isFinite(delta)) {
+      runAction({ kind: 'energy.spend', resourceId, amount: -delta, opId: uid() }, { via: 'ui' }, 'Edit');
+      return;
+    }
     get().mutate((s) => {
       const res = s.resources.find((r) => r.id === resourceId && !r.deleted);
       if (!res) return s;
@@ -1799,18 +1787,17 @@ export const useApp = create<AppStore>((set, get) => ({
   },
 
   setEventProgress(eventId, progress) {
-    const event = liveEvent(get().state, eventId);
-    if (event) get().upsertEvent({ id: event.id, gameId: event.gameId, ...eventProgressPatch(event, progress) });
+    get().batch((s) => writeEventProgress(s, eventId, (event) => eventProgressPatch(event, progress)));
   },
 
   toggleEventDone(eventId) {
-    const event = liveEvent(get().state, eventId);
-    if (event) get().setEventProgress(eventId, event.done === true ? 'none' : 'done');
+    const state = get().state;
+    const event = liveEvent(state, eventId);
+    if (event) get().setEventProgress(eventId, eventStatus(state, event) === 'done' ? 'none' : 'done');
   },
 
   setEventPartsDone(eventId, partsDone) {
-    const event = liveEvent(get().state, eventId);
-    if (event) get().upsertEvent({ id: event.id, gameId: event.gameId, ...eventPartsPatch(event, partsDone) });
+    get().batch((s) => writeEventProgress(s, eventId, (event) => eventPartsPatch(event, partsDone)));
   },
 
   upsertRule(rule) {
@@ -1867,29 +1854,18 @@ export const useApp = create<AppStore>((set, get) => ({
 
   setQuestMarks(gameId, marks) {
     if (!marks.length) return;
-    get().mutate((s) => {
-      const byId = new Map(s.questMarks.map((mark) => [mark.id, mark]));
-      let changed = false;
-      const at = now();
-      for (const { questId, partId, state } of marks) {
-        const id = questMarkId(gameId, questId, partId);
-        const existing = byId.get(id);
-        const live = existing && !existing.deleted ? existing.state : null;
-        if (live === state) continue;
-        changed = true;
-        if (state == null) byId.set(id, { ...existing!, deleted: true, updatedAt: at });
-        else
-          byId.set(id, {
-            id,
-            gameId,
-            questId,
-            ...(partId != null ? { partId } : {}),
-            state,
-            updatedAt: at,
-          });
-      }
-      return changed ? { ...s, questMarks: [...byId.values()] } : s;
-    });
+    runAction(
+      {
+        kind: 'track.markMany',
+        gameId,
+        marks: marks.map(({ questId, partId, state }) => ({
+          ref: partId != null ? `${questId}|${partId}` : questId,
+          state,
+        })),
+      },
+      { via: 'ui' },
+      'Edit',
+    );
   },
 
   saveCustomQuest(quest) {
@@ -2018,11 +1994,17 @@ export const useApp = create<AppStore>((set, get) => ({
       const parsed = safeParseAppState(raw);
       if (!parsed.success) return false;
       // Imports do not go through stateForStorage, so apply the shared schema
-      // migrations and the temporary legacy badge repair at this boundary too.
-      // Keep original clocks so impossible future readings are discarded before
-      // merge, as they are for sync. Schema transforms would promote them to now.
-      const migrated = migrateLegacyIdentity(migrateGenshinBadge(normalizeState(raw)).state).state;
+      // migrations at this boundary too. Keep original clocks so impossible
+      // future readings are discarded before merge, as they are for sync.
+      // Schema transforms would promote them to now.
+      const migrated = normalizeState(raw);
       get().batch((s) => mergeState(s, migrated), 'Backup import');
+      // An old backup's legacy repairs follow once their module has loaded.
+      if (needsLegacyRepair(get().state)) {
+        void import('./legacy-import').then(({ migrateGenshinBadge, migrateLegacyIdentity }) =>
+          get().batch((s) => migrateLegacyIdentity(migrateGenshinBadge(s, now()).state, now()).state, 'Migration'),
+        );
+      }
       return true;
     } catch {
       return false;

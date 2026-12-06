@@ -34,7 +34,7 @@ import org.json.JSONObject;
  * countdown to full.
  *
  * It also holds what every Memoria widget shares: the app's snapshot, the queue
- * of dailies ticked on a widget, the request codes, the coin drawing and the
+ * of actions taken on a widget, the request codes, the coin drawing and the
  * countdown. The app writes a snapshot whenever its data changes; the widgets
  * only read it and move energy forward by the clock, so they never need the app
  * running. The countdowns are Chronometers, which tick on the home screen by
@@ -47,8 +47,12 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
     private static final String ACTION_REFRESH = "app.memoria.tracker.WIDGET_REFRESH";
     private static final String ACTION_DAILIES = "app.memoria.tracker.WIDGET_DAILIES";
     private static final String EXTRA_GAME = "gameId";
-    /** Dailies ticked on a widget, waiting for the app: a JSON array of {gameId, at}. */
-    static final String QUEUE = "dailiesDone";
+    /** Actions taken on a widget, waiting for the app: a JSON array of {id, kind, args, ts}. */
+    static final String QUEUE = "pendingActions";
+    /** The queue of builds before pendingActions: {gameId, at} dailies ticks. Drained, never written. */
+    private static final String LEGACY_QUEUE = "dailiesDone";
+    /** The ring's act, applied by the app as pressing the ring there does (home-widget.ts). */
+    private static final String DAILIES_DONE = "dailies.complete";
     /**
      * Every read, write and clear of the queue and the snapshot holds this lock and
      * commits before letting go, so a tick on the widget never races the app taking
@@ -60,18 +64,9 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
     /** The request code of the redraw alarm, outside every widget's block. */
     private static final int ALARM_REQUEST = -1;
     private static final int LOGO_PX = 132;
-    private static final int[] LINES = { R.id.line0, R.id.line1, R.id.line2, R.id.line3 };
-    // Cell, logo, label, energy, time to full, countdown.
-    private static final int[][] CELLS = {
-        { R.id.cell0, R.id.cell0_logo, R.id.cell0_label, R.id.cell0_energy, R.id.cell0_full, R.id.cell0_timer },
-        { R.id.cell1, R.id.cell1_logo, R.id.cell1_label, R.id.cell1_energy, R.id.cell1_full, R.id.cell1_timer },
-        { R.id.cell2, R.id.cell2_logo, R.id.cell2_label, R.id.cell2_energy, R.id.cell2_full, R.id.cell2_timer },
-        { R.id.cell3, R.id.cell3_logo, R.id.cell3_label, R.id.cell3_energy, R.id.cell3_full, R.id.cell3_timer },
-        { R.id.cell4, R.id.cell4_logo, R.id.cell4_label, R.id.cell4_energy, R.id.cell4_full, R.id.cell4_timer },
-        { R.id.cell5, R.id.cell5_logo, R.id.cell5_label, R.id.cell5_energy, R.id.cell5_full, R.id.cell5_timer },
-        { R.id.cell6, R.id.cell6_logo, R.id.cell6_label, R.id.cell6_energy, R.id.cell6_full, R.id.cell6_timer },
-        { R.id.cell7, R.id.cell7_logo, R.id.cell7_label, R.id.cell7_energy, R.id.cell7_full, R.id.cell7_timer },
-    };
+    /** Rows of two games Glance can show, at its tallest. */
+    private static final int MAX_ROWS = 4;
+    private static final int PER_ROW = 2;
     /** Height in dp the header and padding take, and each row of two adds. */
     private static final int CHROME_DP = 50;
     private static final int ROW_DP = 58;
@@ -130,7 +125,14 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
             SharedPreferences preferences = preferences(context);
             try {
                 JSONArray queue = new JSONArray(preferences.getString(QUEUE, "[]"));
-                if (queue.length() < 200) queue.put(new JSONObject().put("gameId", gameId).put("at", now));
+                if (queue.length() < 200)
+                    queue.put(
+                        new JSONObject()
+                            .put("id", java.util.UUID.randomUUID().toString())
+                            .put("kind", DAILIES_DONE)
+                            .put("args", new JSONObject().put("gameId", gameId))
+                            .put("ts", now)
+                    );
                 JSONObject snapshot = new JSONObject(preferences.getString(SNAPSHOT, "{}"));
                 JSONArray rows = snapshot.optJSONArray("rows");
                 for (int index = 0; rows != null && index < rows.length(); index++) {
@@ -147,13 +149,39 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
         redrawEverything(context, text);
     }
 
-    /** Returns the queued widget ticks and clears them, in one step under the lock. */
+    /**
+     * Returns the queued widget actions and clears them, in one step under the lock.
+     * Ticks an older build queued under the legacy key come first, in the same
+     * shape, so no tap made before an update is lost.
+     */
     static String takeQueue(Context context) {
         synchronized (LOCK) {
             SharedPreferences preferences = preferences(context);
-            String queue = preferences.getString(QUEUE, "[]");
-            preferences.edit().remove(QUEUE).commit();
-            return queue;
+            JSONArray queue = new JSONArray();
+            try {
+                JSONArray legacy = new JSONArray(preferences.getString(LEGACY_QUEUE, "[]"));
+                for (int index = 0; index < legacy.length(); index++) {
+                    JSONObject tick = legacy.optJSONObject(index);
+                    if (tick == null || tick.optString("gameId").isEmpty()) continue;
+                    queue.put(
+                        new JSONObject()
+                            .put("id", "legacy-" + index + "-" + tick.optLong("at"))
+                            .put("kind", DAILIES_DONE)
+                            .put("args", new JSONObject().put("gameId", tick.optString("gameId")))
+                            .put("ts", tick.optLong("at"))
+                    );
+                }
+            } catch (Exception ignored) {
+                // A damaged legacy queue holds nothing worth keeping.
+            }
+            try {
+                JSONArray pending = new JSONArray(preferences.getString(QUEUE, "[]"));
+                for (int index = 0; index < pending.length(); index++) queue.put(pending.get(index));
+            } catch (Exception ignored) {
+                // A damaged queue is dropped; the app's next snapshot repaints the rings.
+            }
+            preferences.edit().remove(QUEUE).remove(LEGACY_QUEUE).commit();
+            return queue.toString();
         }
     }
 
@@ -195,13 +223,13 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
         JSONObject snapshot = parse(text);
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             Map<SizeF, RemoteViews> sizes = new LinkedHashMap<>();
-            for (int rows = 1; rows <= LINES.length; rows++)
+            for (int rows = 1; rows <= MAX_ROWS; rows++)
                 sizes.put(new SizeF(160f, CHROME_DP + rows * ROW_DP - 14f), render(context, snapshot, rows, id));
             return new RemoteViews(sizes);
         }
         int height = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0);
         int rows = height <= 0 ? 2 : (height - CHROME_DP + 14) / ROW_DP;
-        return render(context, snapshot, Math.max(1, Math.min(LINES.length, rows)), id);
+        return render(context, snapshot, Math.max(1, Math.min(MAX_ROWS, rows)), id);
     }
 
     /** Opens the app on Today, on one game's page, or on the camera reader. */
@@ -249,27 +277,36 @@ public class MemoriaWidgetProvider extends AppWidgetProvider {
         if (games == null) games = new JSONArray();
         long now = System.currentTimeMillis();
         views.setViewVisibility(R.id.widget_empty, games.length() == 0 ? View.VISIBLE : View.GONE);
-        for (int line = 0; line < LINES.length; line++)
-            views.setViewVisibility(LINES[line], line < maxRows && line * 2 < games.length() ? View.VISIBLE : View.GONE);
-        for (int index = 0; index < CELLS.length; index++) {
-            int[] cell = CELLS[index];
-            JSONObject game = index < maxRows * 2 ? games.optJSONObject(index) : null;
-            // An empty cell keeps its space, so a lone game stays in its column.
-            views.setViewVisibility(cell[0], game == null ? View.INVISIBLE : View.VISIBLE);
-            if (game == null) continue;
-            fillGame(context, views, cell[1], cell[2], cell[3], cell[4], cell[5], game, now, "Now");
-            views.setOnClickPendingIntent(
-                cell[0],
-                open(context, "game/" + Uri.encode(game.optString("id")), requestCode(appWidgetId, 2 + index))
-            );
-            // The ring is its own button: "dailies done". The rest of the cell opens the game.
-            if (game.optInt("dailyTotal") > 0)
-                views.setOnClickPendingIntent(
-                    cell[1],
-                    dailiesIntent(context, game.optString("id"), requestCode(appWidgetId, 2 + CELLS.length + index))
-                );
+        views.removeAllViews(R.id.widget_lines);
+        int shown = Math.min(games.length(), maxRows * PER_ROW);
+        for (int start = 0; start < shown; start += PER_ROW) {
+            RemoteViews line = new RemoteViews(context.getPackageName(), R.layout.widget_row);
+            for (int index = start; index < start + PER_ROW; index++)
+                line.addView(R.id.widget_row, cell(context, index < shown ? games.optJSONObject(index) : null, index, now, appWidgetId));
+            views.addView(R.id.widget_lines, line);
         }
         return views;
+    }
+
+    /** One game's cell. With no game, an empty cell keeps its space, so a lone game stays in its column. */
+    private static RemoteViews cell(Context context, JSONObject game, int index, long now, int appWidgetId) {
+        RemoteViews cell = new RemoteViews(context.getPackageName(), R.layout.widget_cell);
+        if (game == null) {
+            cell.setViewVisibility(R.id.cell, View.INVISIBLE);
+            return cell;
+        }
+        fillGame(context, cell, R.id.cell_logo, R.id.cell_label, R.id.cell_energy, R.id.cell_full, R.id.cell_timer, game, now, "Now");
+        cell.setOnClickPendingIntent(
+            R.id.cell,
+            open(context, "game/" + Uri.encode(game.optString("id")), requestCode(appWidgetId, 2 + index))
+        );
+        // The ring is its own button: "dailies done". The rest of the cell opens the game.
+        if (game.optInt("dailyTotal") > 0)
+            cell.setOnClickPendingIntent(
+                R.id.cell_logo,
+                dailiesIntent(context, game.optString("id"), requestCode(appWidgetId, 2 + MAX_ROWS * PER_ROW + index))
+            );
+        return cell;
     }
 
     /**

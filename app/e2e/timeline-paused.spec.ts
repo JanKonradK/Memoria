@@ -1,29 +1,7 @@
-import { expect, test, type Page } from '@playwright/test';
-import { openSettings, calendarAxe } from './support';
+import { expect, test } from '@playwright/test';
+import { openSettings, calendarAxe, readStoredState } from './support';
 import { emptyState } from '@memoria/shared';
 import { makeEvent, makeGame } from '../../shared/test/helpers';
-
-async function stored(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<import('@memoria/shared').AppState>((resolve, reject) => {
-        const request = indexedDB.open('keyval-store');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          const document = db.transaction('keyval').objectStore('keyval').get('memoria-state');
-          document.onsuccess = () => {
-            resolve(document.result);
-            db.close();
-          };
-          document.onerror = () => {
-            reject(document.error);
-            db.close();
-          };
-        };
-      }),
-  );
-}
 
 test('paused accounts stay compact in both views and resume their saved events', async ({ page }, info) => {
   test.skip(!['desktop', 'android-s23', 'mobile-320'].includes(info.project.name), 'Timeline and editing sizes');
@@ -90,11 +68,11 @@ test('paused accounts stay compact in both views and resume their saved events',
   await page.getByRole('button', { name: 'Merge backup', exact: true }).click();
   await page.getByRole('button', { name: 'Calendar', exact: true }).click();
   const view = page.getByRole('radiogroup', { name: 'Event view' });
-  const altRows = page.locator('[data-event-id^="alt-"], [data-list-event^="alt-"]');
+  const altRows = page.locator('[data-event-id^="alt-"], [data-panel-event^="alt-"]');
   const altPause = page.locator('[data-paused-game="alt"]');
   for (const theme of ['dark', 'light']) {
     if (theme === 'light') await page.emulateMedia({ colorScheme: 'light' });
-    for (const mode of ['Timeline', 'Agenda']) {
+    for (const mode of ['Timeline', 'Month']) {
       await view.getByRole('radio', { name: mode, exact: true }).click();
       await expect(altPause).toBeVisible();
       await expect(altRows).toHaveCount(0);
@@ -118,17 +96,20 @@ test('paused accounts stay compact in both views and resume their saved events',
       expect(await calendarAxe(page)).toEqual([]);
     }
   }
+  await view.getByRole('radio', { name: 'Timeline', exact: true }).click();
   await page.getByRole('button', { name: 'Show finished events' }).click();
   await expect(altRows).toHaveCount(0);
   await altPause.getByRole('button', { name: 'Resume tracking for Shared game, Alt, ASIA', exact: true }).click();
   await expect(altRows).toHaveCount(3);
   // The resumed account's three events join the other account's one.
   await expect(page.locator('.timeline-caption')).toContainText('4 events');
-  // Focus lands on the resumed account's first agenda row.
-  await expect(page.locator('[data-list-game="alt"] .cal-row-main').first()).toBeFocused();
+  // Focus lands on the resumed account's timeline lane toggle.
+  await expect(page.locator('#timeline-game-alt h2 button')).toBeFocused();
   await expect(page.locator('[data-paused-game="long"]')).toBeVisible();
-  await expect.poll(async () => (await stored(page)).games.find((game) => game.id === alt.id)?.paused).toBe(false);
-  expect((await stored(page)).events.sort((a, b) => a.id.localeCompare(b.id))).toMatchObject(
+  await expect
+    .poll(async () => (await readStoredState(page))?.games.find((game) => game.id === alt.id)?.paused)
+    .toBe(false);
+  expect(((await readStoredState(page))?.events ?? []).sort((a, b) => a.id.localeCompare(b.id))).toMatchObject(
     [...state.events].sort((a, b) => a.id.localeCompare(b.id)),
   );
   await page.reload();

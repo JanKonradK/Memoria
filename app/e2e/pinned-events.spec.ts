@@ -63,19 +63,12 @@ test('a pinned event stands out on the calendar in both views and in its strip',
   expect(await calendarAxe(page)).toEqual([]);
   await page.screenshot({ path: info.outputPath('pinned-events-timeline.png') });
 
-  await page
-    .getByRole('radiogroup', { name: 'Event view' })
-    .getByRole('radio', { name: 'Agenda', exact: true })
-    .click();
-  await expect(page.locator('[data-list-event="pinned-event"]')).toHaveAttribute('data-pinned', 'true');
-  await expect(page.locator('[data-list-event="plain-event"]')).not.toHaveAttribute('data-pinned');
-
-  // A row opens the quick view, where the pin is turned off.
-  await page.locator('[data-list-event="pinned-event"] .cal-row-main').click();
+  // A pinned chip opens the quick view, where the pin is turned off.
+  await strip.getByRole('button').click();
   const peek = page.getByRole('dialog', { name: 'Pinned strip event' });
   await peek.getByRole('button', { name: 'Pinned', exact: true }).click();
   await expect(peek.getByRole('button', { name: 'Pin', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Pinned events' })).toHaveCount(0);
-  await expect(page.locator('[data-list-event="pinned-event"]')).not.toHaveAttribute('data-pinned');
+  await expect(page.locator('[data-event-id="pinned-event"] [data-event-bar]')).not.toHaveAttribute('data-pinned');
 });

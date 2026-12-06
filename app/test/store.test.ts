@@ -1,5 +1,7 @@
 import {
+  achievementState,
   effectiveCountTarget,
+  eventStatus,
   emptyHistory,
   emptyState,
   latestSnapshots,
@@ -15,6 +17,13 @@ const idb = vi.hoisted(() => new Map<string, unknown>());
 
 vi.mock('idb-keyval', () => ({
   get: vi.fn(async (key: string) => idb.get(key)),
+  getMany: vi.fn(async (keys: string[]) => keys.map((key) => idb.get(key))),
+  setMany: vi.fn(async (entries: [string, unknown][]) => {
+    for (const [key, value] of entries) idb.set(key, value);
+  }),
+  delMany: vi.fn(async (keys: string[]) => {
+    for (const key of keys) idb.delete(key);
+  }),
   set: vi.fn(async (key: string, value: unknown) => {
     idb.set(key, value);
   }),
@@ -25,10 +34,26 @@ vi.mock('idb-keyval', () => ({
 }));
 
 import { closeTabSyncForTest, flushPersist, useApp } from '../src/store';
-import { get as idbGet, set as idbSet } from 'idb-keyval';
+import { get as idbGet, getMany as idbGetMany, set as idbSet, setMany as idbSetMany } from 'idb-keyval';
 import { SEED_UPDATED } from '../src/data/seed-events';
+import { dirtySlices, SLICE_KEYS } from '../src/state-slices';
+import { storedDocument } from './stored-document';
 
 const IDB_KEY = 'memoria-state';
+
+/** Stores `document` as builds before the sliced layout did: under one key, with no slices. */
+function putSingleKeyDocument(document: unknown): void {
+  for (const key of SLICE_KEYS) idb.delete(key);
+  idb.set(IDB_KEY, document);
+}
+
+/** Stores `document` in the current sliced layout. */
+function putSlicedDocument(document: AppState): void {
+  idb.delete(IDB_KEY);
+  for (const [key, value] of dirtySlices(document, null)) idb.set(key, value);
+}
+
+const hasStoredDocument = () => storedDocument(idb) !== undefined;
 
 /** Drop everything the module-level store holds so nothing leaks between tests. */
 async function freshStore(): Promise<void> {
@@ -76,6 +101,7 @@ afterEach(() => {
 it('skips storage, subscribers, and sync for unchanged mutations but still saves real edits', async () => {
   await flushPersist();
   vi.mocked(idbSet).mockClear();
+  vi.mocked(idbSetMany).mockClear();
   const subscriber = vi.fn();
   const announce = vi.fn();
   const unsubscribe = useApp.subscribe(subscriber);
@@ -85,26 +111,32 @@ it('skips storage, subscribers, and sync for unchanged mutations but still saves
     useApp.getState().setEnergy('missing-resource', 10);
     await flushPersist();
     expect(idbSet).not.toHaveBeenCalled();
+    expect(idbSetMany).not.toHaveBeenCalled();
     expect(subscriber).not.toHaveBeenCalled();
     expect(announce).not.toHaveBeenCalled();
 
     useApp.getState().addBlankGame('Saved game');
     await flushPersist();
-    expect(idbSet).toHaveBeenCalledTimes(2);
-    expect(idbSet).toHaveBeenNthCalledWith(
-      1,
-      IDB_KEY,
-      expect.objectContaining({ games: useApp.getState().state.games }),
-    );
-    expect((idb.get(IDB_KEY) as Record<string, unknown>).localHistory).toBeUndefined();
-    expect(idbSet).toHaveBeenNthCalledWith(
-      2,
+    // A first save writes every collection and the layout marker, in one transaction.
+    expect(idbSetMany).toHaveBeenCalledTimes(1);
+    const first = new Map(vi.mocked(idbSetMany).mock.calls[0]![0] as [string, unknown][]);
+    expect(first.get('memoria-s:games')).toEqual(useApp.getState().state.games);
+    expect([...first.keys()].sort()).toEqual([...SLICE_KEYS].sort());
+    expect((storedDocument(idb) as Record<string, unknown>).localHistory).toBeUndefined();
+    expect(idbSet).toHaveBeenCalledTimes(1);
+    expect(idbSet).toHaveBeenCalledWith(
       'memoria-history',
       expect.objectContaining({ journal: useApp.getState().history.journal }),
     );
     expect(subscriber).toHaveBeenCalledTimes(1);
     expect(announce).toHaveBeenCalledTimes(1);
-    expect(idb.get(IDB_KEY)).toEqual(expect.objectContaining({ games: useApp.getState().state.games }));
+    expect(storedDocument(idb)).toEqual(expect.objectContaining({ games: useApp.getState().state.games }));
+
+    // After that, an edit rewrites only the collections it changed.
+    vi.mocked(idbSetMany).mockClear();
+    useApp.getState().updateGame(useApp.getState().state.games[0]!.id, { name: 'Renamed' });
+    await flushPersist();
+    expect(idbSetMany).toHaveBeenCalledWith([['memoria-s:games', useApp.getState().state.games]]);
   } finally {
     unsubscribe();
     document.removeEventListener('tg-mutated', announce);
@@ -117,10 +149,11 @@ it('saves an edit that only reorders rows without rewriting the history blob', a
   await flushPersist();
   const history = useApp.getState().history;
   vi.mocked(idbSet).mockClear();
+  vi.mocked(idbSetMany).mockClear();
   useApp.getState().batch((state) => ({ ...state, games: [...state.games].reverse() }));
   await flushPersist();
   expect(useApp.getState().history).toBe(history);
-  expect(idbSet).toHaveBeenCalledWith(IDB_KEY, expect.anything());
+  expect(idbSetMany).toHaveBeenCalledWith([['memoria-s:games', useApp.getState().state.games]]);
   expect(idbSet).not.toHaveBeenCalledWith('memoria-history', expect.anything());
 });
 
@@ -136,7 +169,7 @@ it('keeps failed writes for retry and keeps the current view during a failed ref
   const { resourceId } = addGameWithResource();
   await flushPersist();
   writeEnergy(resourceId, 37);
-  vi.mocked(idbSet).mockRejectedValueOnce(new Error('Storage full'));
+  vi.mocked(idbSetMany).mockRejectedValueOnce(new Error('Storage full'));
   await useApp.getState().load();
   expect(useApp.getState().loaded).toBe(true);
   expect(useApp.getState().loadError).toBe('');
@@ -155,9 +188,9 @@ it('serializes overlapping saves and writes the newest edit last', async () => {
   const delayed = new Promise<void>((resolve) => {
     release = resolve;
   });
-  vi.mocked(idbSet).mockImplementationOnce(async (key, value) => {
+  vi.mocked(idbSetMany).mockImplementationOnce(async (entries) => {
     await delayed;
-    idb.set(String(key), value);
+    for (const [key, value] of entries) idb.set(String(key), value);
   });
   writeEnergy(resourceId, 37);
   const first = flushPersist();
@@ -172,13 +205,13 @@ it('serializes overlapping saves and writes the newest edit last', async () => {
 it('does not restore cleared data when an older load finishes late', async () => {
   useApp.getState().addBlankGame('To be cleared');
   await flushPersist();
-  const old = idb.get(IDB_KEY);
-  let release!: (value: unknown) => void;
+  const old = SLICE_KEYS.map((key) => idb.get(key));
+  let release!: (value: unknown[]) => void;
   let started!: () => void;
   const reading = new Promise<void>((resolve) => {
     started = resolve;
   });
-  vi.mocked(idbGet).mockImplementationOnce(() => {
+  vi.mocked(idbGetMany).mockImplementationOnce(() => {
     started();
     return new Promise((resolve) => {
       release = resolve;
@@ -191,14 +224,14 @@ it('does not restore cleared data when an older load finishes late', async () =>
   await load;
   await flushPersist();
   expect(useApp.getState().state.games).toEqual([]);
-  expect(idb.has(IDB_KEY)).toBe(false);
+  expect(hasStoredDocument()).toBe(false);
 });
 
 it('retains an over-capacity edit in memory without truncating the last saved copy', async () => {
   useApp.getState().addBlankGame('Saved game');
   await flushPersist();
   const saved = useApp.getState().state;
-  const disk = idb.get(IDB_KEY);
+  const disk = storedDocument(idb);
   useApp.getState().replaceState({
     ...saved,
     games: Array.from({ length: 101 }, (_, i) => ({ ...saved.games[0]!, id: `game-${i}` })),
@@ -206,7 +239,7 @@ it('retains an over-capacity edit in memory without truncating the last saved co
   await expect(flushPersist()).rejects.toThrow('limit');
   expect(useApp.getState().state.games).toHaveLength(101);
   expect(useApp.getState().saveError).toContain('limit');
-  expect(idb.get(IDB_KEY)).toEqual(disk);
+  expect(storedDocument(idb)).toEqual(disk);
   useApp.getState().replaceState(saved);
   await flushPersist();
 });
@@ -214,12 +247,12 @@ it('retains an over-capacity edit in memory without truncating the last saved co
 describe('local load validation', () => {
   it('leaves newer stored data untouched and asks for an app update', async () => {
     const future = { ...emptyState(), schemaVersion: 999, futureField: 'keep me' };
-    idb.set(IDB_KEY, future);
+    putSingleKeyDocument(future);
     await useApp.getState().load();
     await flushPersist();
     expect(useApp.getState().loaded).toBe(false);
     expect(useApp.getState().loadError).toMatch(/newer version/);
-    expect(idb.get(IDB_KEY)).toEqual(future);
+    expect(storedDocument(idb)).toEqual(future);
   });
 
   it('repairs a malformed document row-wise and writes the valid result back', async () => {
@@ -233,7 +266,7 @@ describe('local load validation', () => {
         { ...useApp.getState().state.games[0]!, id: '', name: 'Broken' },
       ],
     };
-    idb.set(IDB_KEY, raw);
+    putSingleKeyDocument(raw);
 
     await useApp.getState().load();
 
@@ -243,7 +276,7 @@ describe('local load validation', () => {
     expect(loaded.resources.some((resource) => resource.gameId === gameId)).toBe(true);
 
     await flushPersist();
-    const persisted = idb.get(IDB_KEY);
+    const persisted = storedDocument(idb);
     expect(safeParseAppState(persisted).success).toBe(true);
     expect((persisted as typeof loaded).games[0]!.monthlyResetDay).toBe(28);
   });
@@ -252,7 +285,7 @@ describe('local load validation', () => {
     const gameId = useApp.getState().addBlankGame('Stored without a reading');
     await flushPersist();
     const resource = useApp.getState().state.resources.find((item) => item.gameId === gameId)!;
-    idb.set(IDB_KEY, { ...useApp.getState().state, snapshots: [] });
+    putSingleKeyDocument({ ...useApp.getState().state, snapshots: [] });
 
     await useApp.getState().load();
 
@@ -285,7 +318,7 @@ describe('local load validation', () => {
     await flushPersist();
     const state = useApp.getState().state;
     const originalUpdatedAt = 1_700_000_000_000;
-    idb.set(IDB_KEY, {
+    putSingleKeyDocument({
       ...state,
       games: state.games.map((game) =>
         game.id === gameId ? { ...game, presetKey: undefined, color: '#fefef3', updatedAt: originalUpdatedAt } : game,
@@ -310,7 +343,7 @@ describe('local load validation', () => {
     const gameId = useApp.getState().addGameFromPreset(genshin, {});
     await flushPersist();
     const state = useApp.getState().state;
-    idb.set(IDB_KEY, {
+    putSingleKeyDocument({
       ...state,
       games: state.games.map((game) => (game.id === gameId ? { ...game, color: '#123456' } : game)),
     });
@@ -326,7 +359,7 @@ describe('local load validation', () => {
     await flushPersist();
     const state = useApp.getState().state;
     const originalUpdatedAt = 1_700_000_000_000;
-    idb.set(IDB_KEY, {
+    putSingleKeyDocument({
       ...state,
       games: state.games.map((game) =>
         game.id === gameId ? { ...game, presetKey: undefined, short: 'GI', updatedAt: originalUpdatedAt } : game,
@@ -351,7 +384,7 @@ describe('local load validation', () => {
     const gameId = useApp.getState().addGameFromPreset(genshin, {});
     await flushPersist();
     const state = useApp.getState().state;
-    idb.set(IDB_KEY, {
+    putSingleKeyDocument({
       ...state,
       games: state.games.map((game) => (game.id === gameId ? { ...game, short: 'GI-EU' } : game)),
     });
@@ -446,7 +479,7 @@ describe('legacy document adoption', () => {
     await freshStore();
     for (const name of names) useApp.getState().addBlankGame(name);
     await flushPersist();
-    const built = idb.get(IDB_KEY);
+    const built = storedDocument(idb);
     idb.clear();
     return built;
   }
@@ -461,7 +494,7 @@ describe('legacy document adoption', () => {
     expect(useApp.getState().state.games.map((game) => game.name)).toEqual(['Scoped only']);
     // Adopted, then cleared — the document now lives under the current key.
     expect(idb.has('void-state::user:abc')).toBe(false);
-    expect(idb.has(IDB_KEY)).toBe(true);
+    expect(hasStoredDocument()).toBe(true);
   });
 
   it('picks the fullest document and never destroys the ones it passes over', async () => {
@@ -501,7 +534,7 @@ describe('legacy document adoption', () => {
     await useApp.getState().clearLocalData();
 
     expect([...idb.keys()].filter((key) => key.startsWith('void-state'))).toEqual([]);
-    expect(idb.has(IDB_KEY)).toBe(false);
+    expect(hasStoredDocument()).toBe(false);
   });
 
   it('does not adopt a cached legacy document after Clear finishes', async () => {
@@ -534,7 +567,7 @@ describe('legacy document adoption', () => {
       await Promise.all([first, second]);
       await flushPersist();
       expect(useApp.getState().state.games).toEqual([]);
-      expect(idb.has(IDB_KEY)).toBe(false);
+      expect(hasStoredDocument()).toBe(false);
       expect(idb.has('void-state')).toBe(false);
       expect(idbSet).not.toHaveBeenCalled();
     } finally {
@@ -581,7 +614,7 @@ describe('legacy document adoption', () => {
       await flushPersist();
       expect(useApp.getState().loadError).toBe('');
       expect(useApp.getState().state.games).toEqual([]);
-      expect(idb.has(IDB_KEY)).toBe(false);
+      expect(hasStoredDocument()).toBe(false);
       expect(idb.has('void-state::user:old')).toBe(false);
       expect(idbSet).toHaveBeenCalledTimes(1);
     },
@@ -1229,17 +1262,17 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
     await flushPersist();
     const state = useApp.getState().state;
     const legacyHistory = { ...emptyHistory('legacy'), journal: useApp.getState().history.journal };
-    idb.set(IDB_KEY, { ...state, localHistory: legacyHistory });
+    putSingleKeyDocument({ ...state, localHistory: legacyHistory });
     idb.delete('memoria-history');
 
     await useApp.getState().load();
     await flushPersist();
 
-    expect((idb.get(IDB_KEY) as Record<string, unknown>).localHistory).toBeUndefined();
+    expect((storedDocument(idb) as Record<string, unknown>).localHistory).toBeUndefined();
     expect((idb.get('memoria-history') as { journal: unknown[] }).journal.length).toBeGreaterThan(0);
 
     await useApp.getState().clearLocalData();
-    expect(idb.has(IDB_KEY)).toBe(false);
+    expect(hasStoredDocument()).toBe(false);
     expect(idb.has('memoria-history')).toBe(false);
   });
 
@@ -1269,7 +1302,7 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
       deleted: true,
       updatedAt: t - 10_000,
     };
-    idb.set(IDB_KEY, {
+    putSingleKeyDocument({
       ...useApp.getState().state,
       games: [baseGame, agedTombstone, recentTombstone],
     });
@@ -1294,21 +1327,21 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
       updatedAt: deletedAt,
       hlc: { wall: deletedAt, counter: 0, device: 'other-phone' },
     };
-    idb.set(IDB_KEY, { ...useApp.getState().state, games: [baseGame, aged] });
+    putSingleKeyDocument({ ...useApp.getState().state, games: [baseGame, aged] });
 
     await useApp.getState().load();
     await flushPersist();
-    const saved = (idb.get(IDB_KEY) as { games: Record<string, unknown>[] }).games.find(
+    const saved = (storedDocument(idb) as { games: Record<string, unknown>[] }).games.find(
       (game) => game.id === 'aged-tombstone',
     );
     expect(saved).toMatchObject({ deleted: true, name: baseGame.name, updatedAt: deletedAt, hlc: aged.hlc });
     expect(saved).not.toHaveProperty('image');
     expect(saved).not.toHaveProperty('titleFont');
 
-    vi.mocked(idbSet).mockClear();
+    vi.mocked(idbSetMany).mockClear();
     await useApp.getState().load();
     await flushPersist();
-    expect(idbSet).not.toHaveBeenCalledWith(IDB_KEY, expect.anything());
+    expect(idbSetMany).not.toHaveBeenCalled();
   });
 
   it('thins a reading log over the document limit instead of failing every save', async () => {
@@ -1336,7 +1369,7 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
     });
     await flushPersist();
     expect(useApp.getState().saveError).toBe('');
-    const saved = idb.get(IDB_KEY) as { snapshots: { resourceId: string; value: number }[] };
+    const saved = storedDocument(idb) as { snapshots: { resourceId: string; value: number }[] };
     expect(saved.snapshots).toHaveLength(20_000);
     expect(safeParseAppState(saved).success).toBe(true);
     expect(latestSnapshots(saved.snapshots as never).get(resourceId)?.value).toBe(37);
@@ -1361,7 +1394,7 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
               : g,
           ),
       };
-      idb.set(IDB_KEY, updated);
+      putSlicedDocument(updated);
       listener.mockClear();
       other.postMessage({ type: 'saved', sender: 'other-tab' });
 
@@ -1375,5 +1408,179 @@ describe('Wave 1 storage, preset anchors, compaction and cross-tab sync', () => 
       other.close();
       closeTabSyncForTest();
     }
+  });
+});
+
+describe('sliced storage', () => {
+  it('moves a single-key document into slices, then retires the single key', async () => {
+    useApp.getState().addBlankGame('From before slices');
+    await flushPersist();
+    putSingleKeyDocument(storedDocument(idb));
+    expect(idb.has('memoria-s:meta')).toBe(false);
+
+    await useApp.getState().load();
+    await flushPersist();
+
+    expect(useApp.getState().state.games.map((game) => game.name)).toEqual(['From before slices']);
+    expect(idb.has('memoria-s:meta')).toBe(true);
+    expect(idb.has(IDB_KEY)).toBe(false);
+    expect(storedDocument(idb).games.map((game: { name: string }) => game.name)).toEqual(['From before slices']);
+  });
+
+  it('keeps the single key when the sliced write fails, and retries', async () => {
+    useApp.getState().addBlankGame('Kept');
+    await flushPersist();
+    putSingleKeyDocument(storedDocument(idb));
+    vi.mocked(idbSetMany).mockRejectedValueOnce(new Error('disk full'));
+
+    await useApp.getState().load();
+    await expect(flushPersist()).rejects.toThrow('disk full');
+    expect(idb.has(IDB_KEY)).toBe(true);
+
+    useApp.getState().updateGame(useApp.getState().state.games[0]!.id, { name: 'Kept, then saved' });
+    await flushPersist();
+    expect(idb.has(IDB_KEY)).toBe(false);
+    expect(storedDocument(idb).games[0].name).toBe('Kept, then saved');
+  });
+
+  it('adopts a pre-rename document straight into slices', async () => {
+    useApp.getState().addBlankGame('Technogg game');
+    await flushPersist();
+    const old = storedDocument(idb);
+    idb.clear();
+    idb.set('technogg-state', old);
+
+    await useApp.getState().load();
+    await flushPersist();
+
+    expect(useApp.getState().state.games.map((game) => game.name)).toEqual(['Technogg game']);
+    expect(idb.has('technogg-state')).toBe(false);
+    expect(idb.has(IDB_KEY)).toBe(false);
+    expect(idb.has('memoria-s:meta')).toBe(true);
+  });
+});
+
+describe('dispatchAction', () => {
+  it('applies a shared action as one history entry and returns its undo', () => {
+    const gameId = useApp.getState().addBlankGame('Marks');
+    const undo = useApp
+      .getState()
+      .dispatchAction({ kind: 'track.mark', gameId, ref: 'archon-prologue', state: 'done' });
+    expect(useApp.getState().state.questMarks.find((mark) => mark.questId === 'archon-prologue')?.state).toBe('done');
+    expect(useApp.getState().history.journal.at(-1)?.label).toBe('Mark');
+    expect(undo).toEqual({ kind: 'track.mark', gameId, ref: 'archon-prologue', state: null });
+    useApp.getState().dispatchAction(undo!);
+    const mark = useApp.getState().state.questMarks.find((item) => item.questId === 'archon-prologue');
+    expect(mark?.deleted).toBe(true);
+  });
+
+  it('refuses an invalid action and changes nothing', () => {
+    const before = useApp.getState().state;
+    expect(useApp.getState().dispatchAction({ kind: 'energy.spend', resourceId: 'x', amount: -1, opId: 'a' })).toBe(
+      undefined,
+    );
+    expect(useApp.getState().state).toBe(before);
+  });
+
+  it('keeps the store methods on the shared actions', () => {
+    const { resourceId } = addGameWithResource(100, 8);
+    writeEnergy(resourceId, 50);
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().adjustEnergy(resourceId, -20);
+    expect(latestSnapshots(useApp.getState().state.snapshots).get(resourceId)?.value).toBe(30);
+    useApp
+      .getState()
+      .setQuestMarks(useApp.getState().state.games[0]!.id, [
+        { questId: 'archon-prologue', partId: '1', state: 'partial' },
+      ]);
+    expect(useApp.getState().state.questMarks.at(-1)).toMatchObject({
+      questId: 'archon-prologue',
+      partId: '1',
+      state: 'partial',
+    });
+  });
+});
+
+describe('Schema 14 writes', () => {
+  it('saves event progress as the ev: mark eventStatus reads, keeping the row in step', async () => {
+    const gameId = useApp.getState().addBlankGame('Genshin');
+    useApp.getState().upsertEvent({ id: 'ev1', gameId, name: 'Hour of Ruin', sourceKey: 'genshin:21970' });
+    useApp.getState().upsertEvent({ id: 'ev2', gameId, name: 'Hand-made' });
+    const state = () => useApp.getState().state;
+    const status = (id: string) =>
+      eventStatus(
+        state(),
+        state().events.find((event) => event.id === id)!,
+      );
+    const mark = (questId: string) => state().questMarks.find((row) => row.id === `${gameId}|${questId}`);
+
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().toggleEventDone('ev1');
+    expect(mark('ev:genshin:21970')).toMatchObject({ state: 'done' });
+    expect(status('ev1')).toBe('done');
+    expect(state().events.find((event) => event.id === 'ev1')!.done).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().toggleEventDone('ev1');
+    expect(mark('ev:genshin:21970')!.deleted).toBe(true);
+    expect(status('ev1')).toBe('none');
+
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().setEventPartsDone('ev2', 1);
+    expect(mark('ev:id:ev2')).toMatchObject({ state: 'partial' });
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().setEventPartsDone('ev2', 2);
+    expect(mark('ev:id:ev2')).toMatchObject({ state: 'done' });
+    expect(status('ev2')).toBe('done');
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().setEventPartsDone('ev2', 0);
+    expect(mark('ev:id:ev2')!.deleted).toBe(true);
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().setEventProgress('ev2', 'partial');
+    expect(status('ev2')).toBe('partial');
+    expect(state().events.find((event) => event.id === 'ev2')!.partsDone).toBe(1);
+  });
+
+  it('keeps tree links on custom quests and notes', () => {
+    const quest = useApp.getState().saveCustomQuest({
+      gameId: 'g1',
+      title: 'Chests',
+      kind: 'side',
+      parentRef: 'archon-ch7-act5|2',
+      nodeKind: 'task',
+      parentTitle: 'Like Melting Snow',
+    });
+    const note = useApp.getState().saveNote({ gameId: 'g1', body: 'East side', attachRef: 'ev:genshin:21970' });
+    const state = useApp.getState().state;
+    expect(state.customQuests.find((row) => row.id === quest)).toMatchObject({
+      parentRef: 'archon-ch7-act5|2',
+      nodeKind: 'task',
+      parentTitle: 'Like Melting Snow',
+    });
+    expect(state.notes.find((row) => row.id === note)!.attachRef).toBe('ev:genshin:21970');
+    expect(safeParseAppState(state).success).toBe(true);
+  });
+
+  it('writes achievement ticks to their own slice and undoes them out of order', async () => {
+    const gameId = useApp.getState().addBlankGame('Genshin');
+    await flushPersist();
+    vi.mocked(idbSetMany).mockClear();
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().dispatchAction({ kind: 'track.mark', gameId, ref: 'ach:a', state: 'done' });
+    await flushPersist();
+    expect(idbSetMany).toHaveBeenCalledWith([
+      ['memoria-s:achievementLedgers', useApp.getState().state.achievementLedgers],
+    ]);
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().dispatchAction({ kind: 'track.mark', gameId, ref: 'ach:b', state: 'done' });
+    const journal = useApp.getState().history.journal;
+    const first = journal.find((entry) => entry.changes.some((change) => 'a' in ((change.after?.e as object) ?? {})))!;
+    // The journal keeps the changed entry only, not the ledger.
+    expect(Object.keys(first.changes[0]!.after!.e as object)).toEqual(['a']);
+    vi.advanceTimersByTime(1_000);
+    useApp.getState().undoActivity(first.id);
+    const state = useApp.getState().state;
+    expect(achievementState(state, gameId, 'a')).toBeNull();
+    expect(achievementState(state, gameId, 'b')).toBe('done');
+    expect(state.achievementLedgers[0]!.e.a![0]).toBe(0);
   });
 });

@@ -1,8 +1,8 @@
 import { create } from 'zustand';
-import { presetForGame, type AppState } from '@memoria/shared';
+import { buildWrapUp, presetForGame, type AppState } from '@memoria/shared';
 import type { DesktopPreferences, DesktopPresence } from './desktop-host';
 import { useGameLaunch } from './game-launch';
-import { endSession, nudgeLine, nudgeSession, startSession, useSession } from './session-focus';
+import { finishSession, nudgeLine, nudgeSession, startSession, toastWrapUp, useSession } from './session-focus';
 import { useApp } from './store';
 import { useUI } from './ui-store';
 import { openGame } from './workspace-navigation';
@@ -92,7 +92,8 @@ export function initPresence(): (() => void) | undefined {
     }),
     host.onGameStopped?.((gameId) => {
       cancelNudge(gameId);
-      endSession(gameId);
+      const wrapUp = finishSession(gameId);
+      if (wrapUp) scheduleWrapUpNotice(wrapUp.endedAt);
     }) ?? (() => undefined),
     host.onOpenGame((gameId) => {
       if (useApp.getState().state.games.some((game) => game.id === gameId && !game.deleted)) openGame(gameId);
@@ -103,7 +104,35 @@ export function initPresence(): (() => void) | undefined {
     for (const stop of stops) stop();
     for (const timer of nudges.values()) clearTimeout(timer);
     nudges.clear();
+    clearTimeout(wrapUpTimer);
   };
+
+  /**
+   * Today shows the wrap-up when the window comes forward. If it stays in the
+   * background three minutes, and no other game has started, it comes as a
+   * notice instead: Looks right, or Review.
+   */
+  function scheduleWrapUpNotice(endedAt: number) {
+    clearTimeout(wrapUpTimer);
+    wrapUpTimer = setTimeout(() => {
+      const { session, pendingWrapUp } = useSession.getState();
+      if (!pendingWrapUp || pendingWrapUp.endedAt !== endedAt || session) return;
+      if (typeof document !== 'undefined' && document.hasFocus?.()) return;
+      toastWrapUp();
+      const state = useApp.getState().state;
+      const wrap = buildWrapUp(state, pendingWrapUp.gameId, pendingWrapUp.startedAt, pendingWrapUp.endedAt, Date.now());
+      if (!wrap) return;
+      const body = [
+        wrap.energy && `${wrap.energy.name} ${wrap.energy.value}/${wrap.energy.cap}${wrap.energy.guessed ? '?' : ''}`,
+        wrap.dailiesLeft.length > 0 &&
+          `${wrap.dailiesLeft.length} ${wrap.dailiesLeft.length === 1 ? 'daily' : 'dailies'} left`,
+        wrap.next?.line,
+      ]
+        .filter(Boolean)
+        .join(' · ');
+      void host!.notify({ gameId: wrap.gameId, title: `${wrap.gameName} wrap-up`, body }).catch(() => undefined);
+    }, wrapUpTiming.unfocusedMs);
+  }
 
   /**
    * A minute in, the player is through the login screens with the game's
@@ -131,6 +160,9 @@ export function initPresence(): (() => void) | undefined {
 
 /** How long after a game starts its notice comes, if one is needed. */
 export const nudgeTiming = { delayMs: 60_000 };
+/** How long a wrap-up waits for the window before it comes as a notice. */
+export const wrapUpTiming = { unfocusedMs: 3 * 60_000 };
+let wrapUpTimer: ReturnType<typeof setTimeout> | undefined;
 const nudges = new Map<string, ReturnType<typeof setTimeout>>();
 
 function cancelNudge(gameId: string) {

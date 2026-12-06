@@ -1,11 +1,11 @@
 import {
   lazy,
   Suspense,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
-  type FocusEvent,
   type ReactNode,
   type RefObject,
 } from 'react';
@@ -16,6 +16,7 @@ import { initNotifications } from './notifications';
 import { initSync } from './sync';
 import { disconnectLanSync, initLanSync } from './lan-sync';
 import { useUI, type Tab } from './ui-store';
+import { useSession } from './session-focus';
 import { useNow, useOnline } from './hooks';
 import { applyPwaUpdate } from './pwa';
 import { useAppUpdate } from './app-update-state';
@@ -27,18 +28,22 @@ import { initDesktopHost, type DesktopSurface, type DesktopSurfaceChange, type D
 import { dismissLaunchNotice, initGameLaunch, useGameLaunch } from './game-launch';
 import { initPresence } from './presence';
 import { initHomeWidget } from './home-widget';
-import { easing, duration } from './motion';
 import { nextGameStop, useTabSwipe } from './gestures';
 import { refreshData } from './refresh-data';
 import { AppRail } from './components/shell/AppRail';
 import { Btn, focusSilently } from './components/ui';
 import { confirmDialog, ConfirmHost, SuspendDialogs } from './components/ConfirmDialog';
+import { ContextMenuHost } from './components/workspace/ContextMenu';
+import { holdWhileUsed, toastMotion } from './components/workspace/Toast';
 import { splashDone } from './splash';
 import { isNativeApp } from './native';
 
-/** The dock's order, left to right, which the pages slide in from; `home` is a game's page, the Games place. */
-const TAB_ORDER: readonly Tab[] = ['timeline', 'home', 'today', 'notes', 'settings'];
-const tabRank = (tab: Tab) => TAB_ORDER.indexOf(tab);
+/**
+ * The dock's order, left to right, which the pages slide in from; `home` is a
+ * game's page, the Games place. The old Notes place is the Backlog's Notes.
+ */
+const TAB_ORDER: readonly Tab[] = ['timeline', 'home', 'today', 'backlog', 'settings'];
+const tabRank = (tab: Tab) => TAB_ORDER.indexOf(tab === 'notes' ? 'backlog' : tab);
 
 const ONBOARDING_KEY = 'memoria-onboarding';
 /** The key this flag shipped under before the rename; still honoured on read. */
@@ -65,37 +70,6 @@ function markOnboardingComplete(): void {
     // Without storage the setup shows again next time, which is harmless.
   }
 }
-
-const toastMotion = {
-  hidden: { opacity: 0, y: 12, scale: 0.98 },
-  visible: {
-    opacity: 1,
-    y: 0,
-    scale: 1,
-    transition: { duration: duration.fast, ease: easing.out },
-  },
-  exit: {
-    opacity: 0,
-    y: 8,
-    scale: 0.98,
-    transition: { duration: duration.fast, ease: easing.out },
-  },
-};
-
-/**
- * Pointing at a toast or tabbing into it holds it open; it lets go once both
- * the pointer and focus have left.
- */
-const holdWhileUsed = (hold: (held: boolean) => void) => ({
-  onMouseEnter: () => hold(true),
-  onMouseLeave: (event: { currentTarget: HTMLElement }) =>
-    event.currentTarget.contains(document.activeElement) || hold(false),
-  onFocus: () => hold(true),
-  onBlur: (event: FocusEvent<HTMLElement>) =>
-    event.currentTarget.contains(event.relatedTarget as Node | null) ||
-    event.currentTarget.matches(':hover') ||
-    hold(false),
-});
 
 /** A connector or capture warning raised outside Settings: a snip, Shift+S, the global shortcut. */
 type ConnectorToast = { id: number; tone?: 'warn' | 'error'; text: string };
@@ -127,10 +101,14 @@ const TodayRoute = lazy(() => import('./components/Today').then((module) => ({ d
 // The places past Today, fetched once the app is idle (prefetchPlaces) so a
 // first visit opens without waiting on the network. Still their own chunks.
 const timelineChunk = () => import('./components/Timeline');
-const notesChunk = () => import('./components/Notes');
+const backlogChunk = () => import('./components/Backlog');
 const settingsChunk = () => import('./components/Settings');
 const TimelinePage = lazy(() => timelineChunk().then((module) => ({ default: module.TimelinePage })));
-const NotesPage = lazy(() => notesChunk().then((module) => ({ default: module.NotesPage })));
+const BacklogPage = lazy(() => backlogChunk().then((module) => ({ default: module.BacklogPage })));
+// The one game drawer, for Today, the Backlog and the Calendar alike; fetched when first opened.
+const GameDrawer = lazy(() =>
+  import('./components/workspace/GameDrawer').then((module) => ({ default: module.GameDrawer })),
+);
 const SettingsPage = lazy(() => settingsChunk().then((module) => ({ default: module.SettingsPage })));
 const GameDetailSheet = lazy(() =>
   import('./components/GameDetail').then((module) => ({ default: module.GameDetailSheet })),
@@ -144,6 +122,13 @@ const ReminderSheet = lazy(() =>
 );
 const ScreenshotConfirm = lazy(() =>
   import('./components/ScreenshotConfirm').then((module) => ({ default: module.ScreenshotConfirm })),
+);
+// The palette and the wrap-up notice load the first time they are asked for, never at startup.
+const CommandPalette = lazy(() =>
+  import('./components/workspace/CommandPalette').then((module) => ({ default: module.CommandPalette })),
+);
+const WrapUpToast = lazy(() =>
+  import('./components/today/WrapUpCard').then((module) => ({ default: module.WrapUpToast })),
 );
 const ShortcutsSheet = lazy(() =>
   import('./components/ShortcutsSheet').then((module) => ({ default: module.ShortcutsSheet })),
@@ -246,7 +231,7 @@ function prefetchPlaces(): () => void {
   const saveData = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData;
   if (saveData) return () => undefined;
   const fetchAll = () => {
-    for (const chunk of [timelineChunk, notesChunk, settingsChunk]) void chunk().catch(() => undefined);
+    for (const chunk of [timelineChunk, backlogChunk, settingsChunk]) void chunk().catch(() => undefined);
   };
   if (typeof window.requestIdleCallback === 'function') {
     const idle = window.requestIdleCallback(fetchAll, { timeout: 5000 });
@@ -346,10 +331,80 @@ function PageFrame({
   );
 }
 
-/** Keep countdown updates inside the active page, away from editors and the shell. */
-function LivePage({ tab }: { tab: 'today' | 'home' | 'timeline' }) {
-  const now = useNow(30_000);
-  return tab === 'timeline' ? <TimelinePage now={now} /> : <TodayRoute tab={tab} now={now} />;
+/** Each page holds its own minute clock, so nothing above it re-renders on the tick. */
+function LivePage({ tab }: { tab: Exclude<Tab, 'settings'> }) {
+  if (tab === 'backlog' || tab === 'notes') return <BacklogPlace notes={tab === 'notes'} />;
+  return tab === 'timeline' ? <TimelinePage /> : <TodayRoute tab={tab} />;
+}
+
+/**
+ * The Backlog as a place: its game scope, view and the row to open on are the
+ * app's, shared with Today and the Calendar, and its drawer is the app's one.
+ * The old Notes place opens it on Notes.
+ */
+function BacklogPlace({ notes }: { notes: boolean }) {
+  const scopedGameId = useUI((s) => s.scopedGameId);
+  const setScopedGameId = useUI((s) => s.setScopedGameId);
+  const preset = useUI((s) => s.backlogPreset);
+  const setPreset = useUI((s) => s.setBacklogPreset);
+  const focusRef = useUI((s) => s.backlogFocusRef);
+  const setFocusRef = useUI((s) => s.setBacklogFocusRef);
+  const openDrawer = useUI((s) => s.openDrawer);
+  const focusHandled = useCallback(() => setFocusRef(null), [setFocusRef]);
+  return (
+    <BacklogPage
+      scopedGameId={scopedGameId}
+      onScopeChange={setScopedGameId}
+      preset={notes ? 'notes' : preset}
+      onPresetChange={(next) => (notes ? useUI.getState().openBacklog({ preset: next }) : setPreset(next))}
+      focusRef={focusRef}
+      onFocusHandled={focusHandled}
+      onOpenDrawer={openDrawer}
+    />
+  );
+}
+
+/** Places that show one game's strip, and so answer G with its drawer. */
+const SCOPED_TABS: ReadonlySet<Tab> = new Set(['today', 'backlog', 'notes', 'timeline']);
+
+/**
+ * The app's one game drawer: the strip's Drawer, G on a scoped page, and a
+ * Calendar banner all open it. G is heard here alone, so it never fires twice.
+ */
+function WorkspaceDrawerHost({ hidden }: { hidden: boolean }) {
+  const open = useUI((s) => s.drawerOpen);
+  const gameId = useUI((s) => s.drawerGameId);
+  const section = useUI((s) => s.drawerSection);
+  const tab = useUI((s) => s.tab);
+  const scopedGameId = useUI((s) => s.scopedGameId);
+  const scoped = useApp((s) => s.state.games.some((game) => game.id === scopedGameId && !game.deleted));
+  const now = useNow(60_000);
+  useEffect(() => {
+    if (hidden || !scoped || !scopedGameId || !SCOPED_TABS.has(tab)) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'g' || event.repeat || event.defaultPrevented) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      if (typingInto(event.target) || useUI.getState().sheet) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      useUI.getState().openDrawer(scopedGameId);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hidden, scoped, scopedGameId, tab]);
+  if (!gameId) return null;
+  return (
+    <Suspense fallback={null}>
+      <GameDrawer
+        gameId={gameId}
+        open={open}
+        onClose={() => useUI.getState().closeDrawer()}
+        now={now}
+        section={section}
+        onSectionChange={(next) => useUI.getState().setDrawerSection(next)}
+      />
+    </Suspense>
+  );
 }
 
 /**
@@ -415,6 +470,44 @@ function AppSheets() {
 /** The scrim alone, while the next sheet's chunk is still on its way. */
 function HandoffScrim() {
   return <div aria-hidden className="sheet-scrim fixed inset-0 z-50 bg-scrim-veil backdrop-blur-[2px]" />;
+}
+
+/**
+ * Ctrl+K (Cmd+K on a Mac) opens the command palette, and closes it again; a
+ * dialog already on screen keeps the keys.
+ */
+function CommandPaletteHost({ hidden }: { hidden: boolean }) {
+  const open = useUI((s) => s.paletteOpen);
+  useEffect(() => {
+    if (hidden) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key.toLowerCase() !== 'k' || !(event.ctrlKey || event.metaKey)) return;
+      if (event.altKey || event.shiftKey || event.repeat || event.defaultPrevented) return;
+      const ui = useUI.getState();
+      if (!ui.paletteOpen && (ui.sheet || document.querySelector('[role="dialog"], [role="alertdialog"]'))) return;
+      event.preventDefault();
+      ui.setPaletteOpen(!ui.paletteOpen);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [hidden]);
+  if (!open || hidden) return null;
+  return (
+    <Suspense fallback={null}>
+      <CommandPalette open onClose={() => useUI.getState().setPaletteOpen(false)} />
+    </Suspense>
+  );
+}
+
+/** A session's wrap-up, as a notice, when the window stayed in the background after the game closed. */
+function WrapUpToastHost() {
+  const shown = useSession((s) => s.pendingWrapUp?.toast === true);
+  if (!shown) return null;
+  return (
+    <Suspense fallback={null}>
+      <WrapUpToast now={Date.now()} />
+    </Suspense>
+  );
 }
 
 /** The update screen and its download code load once a newer version is found. */
@@ -492,6 +585,7 @@ export default function App() {
       <SuspendDialogs suspended={Boolean(card)}>
         <AppScreens hidden={Boolean(card)} />
         <ConfirmHost />
+        <ContextMenuHost />
       </SuspendDialogs>
     </>
   );
@@ -607,7 +701,7 @@ function AppScreens({ hidden = false }: { hidden?: boolean }) {
   useEffect(() => {
     if (!loaded) return;
     return startLater(import('./app-update'), ({ initAppUpdates }) =>
-      initAppUpdates(() => useUI.getState().openSettings('activity')),
+      initAppUpdates(() => useUI.getState().openSettings('data')),
     );
   }, [loaded]);
 
@@ -760,7 +854,7 @@ function AppScreens({ hidden = false }: { hidden?: boolean }) {
             The exit slide is what this gives up; the direction still reads. */}
         <Suspense fallback={<div className="px-5 py-12 text-center text-body text-dim">Loading view…</div>}>
           <PageFrame key={tab} tab={tab} direction={direction} positions={pagePositions}>
-            {tab === 'settings' ? <SettingsPage /> : tab === 'notes' ? <NotesPage /> : <LivePage tab={tab} />}
+            {tab === 'settings' ? <SettingsPage /> : <LivePage tab={tab} />}
           </PageFrame>
           {/* Commits with the page, once its lazy chunk has arrived. */}
           <SplashDone />
@@ -871,9 +965,12 @@ function AppScreens({ hidden = false }: { hidden?: boolean }) {
             </m.div>
           )}
         </AnimatePresence>
+        <WrapUpToastHost />
       </div>
 
       <AppSheets />
+      <WorkspaceDrawerHost hidden={hidden} />
+      <CommandPaletteHost hidden={hidden} />
       <ScreenshotConfirmHost />
       <UpdateScreenHost />
     </div>

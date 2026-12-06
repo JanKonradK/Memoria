@@ -1,53 +1,29 @@
 /**
- * Colour palettes a player can pick in Settings → Appearance, the way an editor
- * offers colour themes. Each family has one or more dark flavours, one light
- * variant and a set of named accents. Light or dark still follows the Theme
- * setting.
- *
- * Memoria's own palette lives in index.css; picking it only re-points the
- * accent. Every other palette is written onto the root element as custom
- * properties, derived from a few base colours. The derivation lifts any colour
- * that would read below WCAG AA on the palette's own surfaces, so a pastel
- * accent on a cream ground still clears 4.5:1 as text (palettes.test.ts checks
- * every combination).
+ * Colour palettes for Settings -> Appearance. Each family defines dark flavour(s),
+ * one light variant, and named accents; Light/Dark still follows Theme.
+ * Memoria's own surfaces live in index.css (so picking Memoria only re-points
+ * the accent); every other palette emits AA-verified hex tokens onto `:root`.
  */
 
 import { contrast, legible, mix } from './game-color';
 
 export type Theme = 'dark' | 'light';
+type HueKey = 'green' | 'orange' | 'red' | 'pink' | 'yellow' | 'blue' | 'violet' | 'teal';
 
-/** The colours a variant names; the rest is derived. */
 interface Variant {
-  /** The page ground. */
   ground: string;
-  /** Sheets and panels. Defaults to a step from the ground toward `raised`. */
   panel?: string;
-  /** Hover, popovers and raised chrome. */
   raised: string;
-  /** Wells: inputs, tracks, chip fills. Defaults to a step below the ground. */
   inset?: string;
   fg: string;
-  /** Defaults to between `fg` and `muted`. */
   soft?: string;
   muted: string;
-  /** Decorative strokes only. */
   faint: string;
-  hues: {
-    green: string;
-    orange: string;
-    red: string;
-    pink: string;
-    yellow: string;
-    blue: string;
-    violet: string;
-    teal: string;
-  };
-  /** Accent id to colour. Ids match the family's `accents`. */
+  hues: Record<HueKey, string>;
   accents: Record<string, string>;
 }
 
 export interface Flavour {
-  /** The stored palette id. */
   id: string;
   name: string;
   dark: Variant;
@@ -65,466 +41,312 @@ export interface Family {
 }
 
 export const MONO = 'mono';
+export const DEFAULT_PALETTE = 'memoria';
 
-const CATPPUCCIN_ACCENTS = [
-  ['rosewater', 'Rosewater'],
-  ['flamingo', 'Flamingo'],
-  ['pink', 'Pink'],
-  ['mauve', 'Mauve'],
-  ['red', 'Red'],
-  ['maroon', 'Maroon'],
-  ['peach', 'Peach'],
-  ['yellow', 'Yellow'],
-  ['green', 'Green'],
-  ['teal', 'Teal'],
-  ['sky', 'Sky'],
-  ['sapphire', 'Sapphire'],
-  ['blue', 'Blue'],
-  ['lavender', 'Lavender'],
-] as const;
+const hex = (token: string) => (token === '-' ? undefined : `#${token}`);
+const hexList = (row: string) => row.split(' ').map((token) => `#${token}`);
 
-/** Catppuccin's fourteen accents, in its own order, from one row of hexes. */
-function catppuccin(hexes: string): Record<string, string> {
-  const list = hexes.split(' ');
-  return Object.fromEntries(CATPPUCCIN_ACCENTS.map(([id], index) => [id, `#${list[index]}`]));
+function parseAccents(spec: string): { id: string; name: string }[] {
+  return spec.split('|').map((entry) => {
+    const [id, name] = entry.split(':');
+    return { id: id!, name: name! };
+  });
 }
 
-function catppuccinDark(
-  [ground, mantle, surface0, text, subtext1, subtext0, overlay0]: string[],
-  accents: Record<string, string>,
+function parseVariant(
+  surfacesRow: string,
+  inksRow: string,
+  accentDefs: readonly { id: string }[],
+  accentHexRow: string,
+  hueMap: Record<HueKey, string> | string,
 ): Variant {
+  const [ground, panel, raised, inset] = surfacesRow.split(' ').map(hex);
+  const [fg, soft, muted, faint] = inksRow.split(' ').map(hex);
+  const accentValues = hexList(accentHexRow);
+  const accents = Object.fromEntries(accentDefs.map(({ id }, index) => [id, accentValues[index]!]));
+  const hues =
+    typeof hueMap === 'string'
+      ? (() => {
+          const [green, orange, red, pink, yellow, blue, violet, teal] = hexList(hueMap);
+          return {
+            green: green!,
+            orange: orange!,
+            red: red!,
+            pink: pink!,
+            yellow: yellow!,
+            blue: blue!,
+            violet: violet!,
+            teal: teal!,
+          };
+        })()
+      : (Object.fromEntries(
+          (Object.entries(hueMap) as [HueKey, string][]).map(([key, ref]) => [key, accents[ref]!]),
+        ) as Record<HueKey, string>);
+  return { ground: ground!, panel, raised: raised!, inset, fg: fg!, soft, muted: muted!, faint: faint!, hues, accents };
+}
+
+function buildFamily({
+  id,
+  name,
+  lightName,
+  defaultAccent,
+  accentSpec,
+  hueMap,
+  flavours,
+  light,
+}: {
+  id: string;
+  name: string;
+  lightName: string;
+  defaultAccent: string;
+  accentSpec: string;
+  hueMap: Record<HueKey, string> | { dark: string; light: string };
+  flavours: readonly { id: string; name: string; surfaces: string; inks: string; accents: string }[];
+  light: { surfaces: string; inks: string; accents: string };
+}): Family {
+  const accents = parseAccents(accentSpec);
+  const darkHues =
+    'dark' in hueMap ? (hueMap as { dark: string; light: string }).dark : (hueMap as Record<HueKey, string>);
+  const lightHues =
+    'light' in hueMap ? (hueMap as { dark: string; light: string }).light : (hueMap as Record<HueKey, string>);
   return {
-    ground: `#${ground}`,
-    raised: `#${surface0}`,
-    inset: `#${mantle}`,
-    fg: `#${text}`,
-    soft: `#${subtext1}`,
-    muted: `#${subtext0}`,
-    faint: `#${overlay0}`,
-    hues: {
-      green: accents.green!,
-      orange: accents.peach!,
-      red: accents.red!,
-      pink: accents.pink!,
-      yellow: accents.yellow!,
-      blue: accents.blue!,
-      violet: accents.mauve!,
-      teal: accents.teal!,
-    },
+    id,
+    name,
+    flavours: flavours.map((f) => ({
+      id: f.id,
+      name: f.name,
+      dark: parseVariant(f.surfaces, f.inks, accents, f.accents, darkHues),
+    })),
+    lightName,
+    light: parseVariant(light.surfaces, light.inks, accents, light.accents, lightHues),
     accents,
+    defaultAccent,
   };
 }
 
-const mocha = catppuccin(
-  'f5e0dc f2cdcd f5c2e7 cba6f7 f38ba8 eba0ac fab387 f9e2af a6e3a1 94e2d5 89dceb 74c7ec 89b4fa b4befe',
-);
-const macchiato = catppuccin(
-  'f4dbd6 f0c6c6 f5bde6 c6a0f6 ed8796 ee99a0 f5a97f eed49f a6da95 8bd5ca 91d7e3 7dc4e4 8aadf4 b7bdf8',
-);
-const frappe = catppuccin(
-  'f2d5cf eebebe f4b8e4 ca9ee6 e78284 ea999c ef9f76 e5c890 a6d189 81c8be 99d1db 85c1dc 8caaee babbf1',
-);
-const latte = catppuccin(
-  'dc8a78 dd7878 ea76cb 8839ef d20f39 e64553 fe640b df8e1d 40a02b 179299 04a5e5 209fb5 1e66f5 7287fd',
-);
-
-const KANAGAWA_ACCENTS = [
-  ['blue', 'Crystal blue'],
-  ['violet', 'Oni violet'],
-  ['pink', 'Sakura pink'],
-  ['red', 'Wave red'],
-  ['orange', 'Surimi orange'],
-  ['yellow', 'Carp yellow'],
-  ['green', 'Spring green'],
-  ['aqua', 'Wave aqua'],
-] as const;
-
-function kanagawa(variant: Omit<Variant, 'hues' | 'accents'>, hexes: string): Variant {
-  const [blue, violet, pink, red, orange, yellow, green, aqua] = hexes.split(' ').map((hex) => `#${hex}`) as [
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-    string,
-  ];
-  return {
-    ...variant,
-    hues: { green, orange, red, pink, yellow, blue, violet, teal: aqua },
-    accents: { blue, violet, pink, red, orange, yellow, green, aqua },
-  };
-}
-
-function rosePine(
-  variant: Omit<Variant, 'hues' | 'accents'>,
-  { love, gold, rose, pine, foam, iris }: Record<'love' | 'gold' | 'rose' | 'pine' | 'foam' | 'iris', string>,
-): Variant {
-  return {
-    ...variant,
-    hues: { green: foam, orange: gold, red: love, pink: rose, yellow: gold, blue: pine, violet: iris, teal: foam },
-    accents: { love, gold, rose, pine, foam, iris },
-  };
-}
-
-const TOKYO_ACCENTS = [
-  ['blue', 'Blue'],
-  ['cyan', 'Cyan'],
-  ['magenta', 'Magenta'],
-  ['purple', 'Purple'],
-  ['red', 'Red'],
-  ['orange', 'Orange'],
-  ['yellow', 'Yellow'],
-  ['green', 'Green'],
-  ['teal', 'Teal'],
-] as const;
-
-function tokyo(variant: Omit<Variant, 'hues' | 'accents'>, hexes: string): Variant {
-  const accents = Object.fromEntries(
-    hexes.split(' ').map((hex, index) => [TOKYO_ACCENTS[index]![0], `#${hex}`]),
-  ) as Record<(typeof TOKYO_ACCENTS)[number][0], string>;
-  return {
-    ...variant,
-    hues: {
-      green: accents.green,
-      orange: accents.orange,
-      red: accents.red,
-      pink: accents.magenta,
-      yellow: accents.yellow,
-      blue: accents.blue,
-      violet: accents.purple,
-      teal: accents.teal,
-    },
-    accents,
-  };
-}
-
-const tokyoNight = 'c0caf5 a9b1d6 737aa2 565f89';
-const tokyoDarkAccents = '7aa2f7 7dcfff bb9af7 9d7cd8 f7768e ff9e64 e0af68 9ece6a 73daca';
-function tokyoDark(ground: string, inset: string, raised: string): Variant {
-  const [fg, soft, muted, faint] = tokyoNight.split(' ').map((hex) => `#${hex}`) as [string, string, string, string];
-  return tokyo({ ground, inset, raised, fg, soft, muted, faint }, tokyoDarkAccents);
-}
-
-/**
- * Memoria's own surfaces. Must match index.css, THEME_GROUND in ui-store.ts and
- * THEME_INSET/THEME_PANEL in theme.ts; palettes.test.ts checks.
- */
-const MEMORIA_DARK = { ground: '#0c0d0f', panel: '#151619', raised: '#202126', inset: '#101114' };
-const MEMORIA_LIGHT = { ground: '#f6f7f9', panel: '#ffffff', raised: '#f0f1f4', inset: '#edeef2' };
+const TOKYO_NIGHT_INKS = 'c0caf5 a9b1d6 737aa2 565f89';
+const TOKYO_DARK_ACCENTS = '7aa2f7 7dcfff bb9af7 9d7cd8 f7768e ff9e64 e0af68 9ece6a 73daca';
 
 export const FAMILIES: Family[] = [
-  {
+  buildFamily({
     id: 'memoria',
     name: 'Memoria',
+    lightName: 'Paper',
+    defaultAccent: 'blue',
+    accentSpec: 'blue:Blue|violet:Violet|green:Green|amber:Amber|rose:Rose',
+    hueMap: {
+      dark: '46c795 f0a83c ff5a48 ff6fa5 d9b871 5b8def c084fc 80f4ff',
+      light: '2c7a57 8a5e0a b8341f b03566 785b1a 2f5bb0 7b3fb5 1c6b78',
+    },
     flavours: [
       {
         id: 'memoria',
         name: 'Graphite',
-        dark: {
-          ...MEMORIA_DARK,
-          fg: '#f4f4f6',
-          soft: '#dcdce2',
-          muted: '#9a9aa4',
-          faint: '#63636d',
-          hues: {
-            green: '#46c795',
-            orange: '#f0a83c',
-            red: '#ff5a48',
-            pink: '#ff6fa5',
-            yellow: '#d9b871',
-            blue: '#5b8def',
-            violet: '#c084fc',
-            teal: '#80f4ff',
-          },
-          accents: {
-            blue: '#80c3ff',
-            violet: '#b9a2ff',
-            green: '#6fd6a8',
-            amber: '#f0b45a',
-            rose: '#ff8fb8',
-          },
-        },
+        surfaces: '0c0d0f 151619 202126 101114',
+        inks: 'f4f4f6 dcdce2 9a9aa4 63636d',
+        accents: '80c3ff b9a2ff 6fd6a8 f0b45a ff8fb8',
       },
     ],
-    lightName: 'Paper',
     light: {
-      ...MEMORIA_LIGHT,
-      fg: '#202127',
-      soft: '#353740',
-      muted: '#5b5e69',
-      faint: '#938c7b',
-      hues: {
-        green: '#2c7a57',
-        orange: '#8a5e0a',
-        red: '#b8341f',
-        pink: '#b03566',
-        yellow: '#785b1a',
-        blue: '#2f5bb0',
-        violet: '#7b3fb5',
-        teal: '#1c6b78',
-      },
-      accents: { blue: '#005bbf', violet: '#6a4bc4', green: '#1f7a55', amber: '#8a5e0a', rose: '#b03566' },
+      surfaces: 'f6f7f9 ffffff f0f1f4 edeef2',
+      inks: '202127 353740 5b5e69 938c7b',
+      accents: '005bbf 6a4bc4 1f7a55 8a5e0a b03566',
     },
-    accents: [
-      { id: 'blue', name: 'Blue' },
-      { id: 'violet', name: 'Violet' },
-      { id: 'green', name: 'Green' },
-      { id: 'amber', name: 'Amber' },
-      { id: 'rose', name: 'Rose' },
-    ],
-    defaultAccent: 'blue',
-  },
-  {
+  }),
+  buildFamily({
     id: 'catppuccin',
     name: 'Catppuccin',
+    lightName: 'Latte',
+    defaultAccent: 'mauve',
+    accentSpec:
+      'rosewater:Rosewater|flamingo:Flamingo|pink:Pink|mauve:Mauve|red:Red|maroon:Maroon|peach:Peach|yellow:Yellow|green:Green|teal:Teal|sky:Sky|sapphire:Sapphire|blue:Blue|lavender:Lavender',
+    hueMap: {
+      green: 'green',
+      orange: 'peach',
+      red: 'red',
+      pink: 'pink',
+      yellow: 'yellow',
+      blue: 'blue',
+      violet: 'mauve',
+      teal: 'teal',
+    },
     flavours: [
       {
         id: 'catppuccin-mocha',
         name: 'Mocha',
-        dark: catppuccinDark('1e1e2e 181825 313244 cdd6f4 bac2de a6adc8 6c7086'.split(' '), mocha),
+        surfaces: '1e1e2e - 313244 181825',
+        inks: 'cdd6f4 bac2de a6adc8 6c7086',
+        accents: 'f5e0dc f2cdcd f5c2e7 cba6f7 f38ba8 eba0ac fab387 f9e2af a6e3a1 94e2d5 89dceb 74c7ec 89b4fa b4befe',
       },
       {
         id: 'catppuccin-macchiato',
         name: 'Macchiato',
-        dark: catppuccinDark('24273a 1e2030 363a4f cad3f5 b8c0e0 a5adcb 6e738d'.split(' '), macchiato),
+        surfaces: '24273a - 363a4f 1e2030',
+        inks: 'cad3f5 b8c0e0 a5adcb 6e738d',
+        accents: 'f4dbd6 f0c6c6 f5bde6 c6a0f6 ed8796 ee99a0 f5a97f eed49f a6da95 8bd5ca 91d7e3 7dc4e4 8aadf4 b7bdf8',
       },
       {
         id: 'catppuccin-frappe',
         name: 'Frappé',
-        dark: catppuccinDark('303446 292c3c 414559 c6d0f5 b5bfe2 a5adce 737994'.split(' '), frappe),
+        surfaces: '303446 - 414559 292c3c',
+        inks: 'c6d0f5 b5bfe2 a5adce 737994',
+        accents: 'f2d5cf eebebe f4b8e4 ca9ee6 e78284 ea999c ef9f76 e5c890 a6d189 81c8be 99d1db 85c1dc 8caaee babbf1',
       },
     ],
-    lightName: 'Latte',
     light: {
-      ground: '#eff1f5',
-      panel: '#f7f8fa',
-      raised: '#e6e9ef',
-      inset: '#e6e9ef',
-      fg: '#4c4f69',
-      soft: '#5c5f77',
-      muted: '#6c6f85',
-      faint: '#9ca0b0',
-      hues: {
-        green: latte.green!,
-        orange: latte.peach!,
-        red: latte.red!,
-        pink: latte.pink!,
-        yellow: latte.yellow!,
-        blue: latte.blue!,
-        violet: latte.mauve!,
-        teal: latte.teal!,
-      },
-      accents: latte,
+      surfaces: 'eff1f5 f7f8fa e6e9ef e6e9ef',
+      inks: '4c4f69 5c5f77 6c6f85 9ca0b0',
+      accents: 'dc8a78 dd7878 ea76cb 8839ef d20f39 e64553 fe640b df8e1d 40a02b 179299 04a5e5 209fb5 1e66f5 7287fd',
     },
-    accents: CATPPUCCIN_ACCENTS.map(([id, name]) => ({ id, name })),
-    defaultAccent: 'mauve',
-  },
-  {
+  }),
+  buildFamily({
     id: 'kanagawa',
     name: 'Kanagawa',
+    lightName: 'Lotus',
+    defaultAccent: 'blue',
+    accentSpec:
+      'blue:Crystal blue|violet:Oni violet|pink:Sakura pink|red:Wave red|orange:Surimi orange|yellow:Carp yellow|green:Spring green|aqua:Wave aqua',
+    hueMap: {
+      green: 'green',
+      orange: 'orange',
+      red: 'red',
+      pink: 'pink',
+      yellow: 'yellow',
+      blue: 'blue',
+      violet: 'violet',
+      teal: 'aqua',
+    },
     flavours: [
       {
         id: 'kanagawa-wave',
         name: 'Wave',
-        dark: kanagawa(
-          {
-            ground: '#1f1f28',
-            raised: '#2a2a37',
-            inset: '#16161d',
-            fg: '#dcd7ba',
-            soft: '#c8c093',
-            muted: '#9a988c',
-            faint: '#54546d',
-          },
-          '7e9cd8 957fb8 d27e99 e46876 ffa066 e6c384 98bb6c 7aa89f',
-        ),
+        surfaces: '1f1f28 - 2a2a37 16161d',
+        inks: 'dcd7ba c8c093 9a988c 54546d',
+        accents: '7e9cd8 957fb8 d27e99 e46876 ffa066 e6c384 98bb6c 7aa89f',
       },
       {
         id: 'kanagawa-dragon',
         name: 'Dragon',
-        dark: kanagawa(
-          {
-            ground: '#181616',
-            raised: '#282727',
-            inset: '#12120f',
-            fg: '#c5c9c5',
-            soft: '#a6a69c',
-            muted: '#9e9b93',
-            faint: '#625e5a',
-          },
-          '8ba4b0 8992a7 a292a3 c4746e b6927b c4b28a 87a987 8ea4a2',
-        ),
+        surfaces: '181616 - 282727 12120f',
+        inks: 'c5c9c5 a6a69c 9e9b93 625e5a',
+        accents: '8ba4b0 8992a7 a292a3 c4746e b6927b c4b28a 87a987 8ea4a2',
       },
     ],
-    lightName: 'Lotus',
-    light: kanagawa(
-      {
-        ground: '#f2ecbc',
-        panel: '#f6f1cc',
-        raised: '#e5ddb0',
-        inset: '#e7dba0',
-        fg: '#545464',
-        soft: '#43436c',
-        muted: '#716e61',
-        faint: '#8a8980',
-      },
-      '4d699b 624c83 b35b79 c84053 cc6d00 77713f 6f894e 597b75',
-    ),
-    accents: KANAGAWA_ACCENTS.map(([id, name]) => ({ id, name })),
-    defaultAccent: 'blue',
-  },
-  {
+    light: {
+      surfaces: 'f2ecbc f6f1cc e5ddb0 e7dba0',
+      inks: '545464 43436c 716e61 8a8980',
+      accents: '4d699b 624c83 b35b79 c84053 cc6d00 77713f 6f894e 597b75',
+    },
+  }),
+  buildFamily({
     id: 'rose-pine',
     name: 'Rosé Pine',
+    lightName: 'Dawn',
+    defaultAccent: 'iris',
+    accentSpec: 'iris:Iris|foam:Foam|pine:Pine|rose:Rose|love:Love|gold:Gold',
+    hueMap: {
+      green: 'foam',
+      orange: 'gold',
+      red: 'love',
+      pink: 'rose',
+      yellow: 'gold',
+      blue: 'pine',
+      violet: 'iris',
+      teal: 'foam',
+    },
     flavours: [
       {
         id: 'rose-pine',
         name: 'Main',
-        dark: rosePine(
-          { ground: '#191724', panel: '#1f1d2e', raised: '#26233a', fg: '#e0def4', muted: '#908caa', faint: '#6e6a86' },
-          { love: '#eb6f92', gold: '#f6c177', rose: '#ebbcba', pine: '#31748f', foam: '#9ccfd8', iris: '#c4a7e7' },
-        ),
+        surfaces: '191724 1f1d2e 26233a -',
+        inks: 'e0def4 - 908caa 6e6a86',
+        accents: 'c4a7e7 9ccfd8 31748f ebbcba eb6f92 f6c177',
       },
       {
         id: 'rose-pine-moon',
         name: 'Moon',
-        dark: rosePine(
-          { ground: '#232136', panel: '#2a273f', raised: '#393552', fg: '#e0def4', muted: '#908caa', faint: '#6e6a86' },
-          { love: '#eb6f92', gold: '#f6c177', rose: '#ea9a97', pine: '#3e8fb0', foam: '#9ccfd8', iris: '#c4a7e7' },
-        ),
+        surfaces: '232136 2a273f 393552 -',
+        inks: 'e0def4 - 908caa 6e6a86',
+        accents: 'c4a7e7 9ccfd8 3e8fb0 ea9a97 eb6f92 f6c177',
       },
     ],
-    lightName: 'Dawn',
-    light: rosePine(
-      {
-        ground: '#faf4ed',
-        panel: '#fffaf3',
-        raised: '#f2e9e1',
-        inset: '#f2e9e1',
-        fg: '#575279',
-        muted: '#797593',
-        faint: '#9893a5',
-      },
-      { love: '#b4637a', gold: '#ea9d34', rose: '#d7827e', pine: '#286983', foam: '#56949f', iris: '#907aa9' },
-    ),
-    accents: [
-      { id: 'iris', name: 'Iris' },
-      { id: 'foam', name: 'Foam' },
-      { id: 'pine', name: 'Pine' },
-      { id: 'rose', name: 'Rose' },
-      { id: 'love', name: 'Love' },
-      { id: 'gold', name: 'Gold' },
-    ],
-    defaultAccent: 'iris',
-  },
-  {
+    light: {
+      surfaces: 'faf4ed fffaf3 f2e9e1 f2e9e1',
+      inks: '575279 - 797593 9893a5',
+      accents: '907aa9 56949f 286983 d7827e b4637a ea9d34',
+    },
+  }),
+  buildFamily({
     id: 'gruvbox',
     name: 'Gruvbox',
+    lightName: 'Light',
+    defaultAccent: 'yellow',
+    accentSpec: 'yellow:Yellow|orange:Orange|red:Red|purple:Purple|blue:Blue|aqua:Aqua|green:Green',
+    hueMap: {
+      green: 'green',
+      orange: 'orange',
+      red: 'red',
+      pink: 'purple',
+      yellow: 'yellow',
+      blue: 'blue',
+      violet: 'purple',
+      teal: 'aqua',
+    },
     flavours: [
       {
         id: 'gruvbox',
         name: 'Medium',
-        dark: {
-          ground: '#282828',
-          panel: '#32302f',
-          raised: '#3c3836',
-          inset: '#1d2021',
-          fg: '#ebdbb2',
-          soft: '#d5c4a1',
-          muted: '#a89984',
-          faint: '#665c54',
-          hues: {
-            green: '#b8bb26',
-            orange: '#fe8019',
-            red: '#fb4934',
-            pink: '#d3869b',
-            yellow: '#fabd2f',
-            blue: '#83a598',
-            violet: '#d3869b',
-            teal: '#8ec07c',
-          },
-          accents: {
-            yellow: '#fabd2f',
-            orange: '#fe8019',
-            red: '#fb4934',
-            purple: '#d3869b',
-            blue: '#83a598',
-            aqua: '#8ec07c',
-            green: '#b8bb26',
-          },
-        },
+        surfaces: '282828 32302f 3c3836 1d2021',
+        inks: 'ebdbb2 d5c4a1 a89984 665c54',
+        accents: 'fabd2f fe8019 fb4934 d3869b 83a598 8ec07c b8bb26',
       },
     ],
-    lightName: 'Light',
     light: {
-      ground: '#fbf1c7',
-      panel: '#f9f5d7',
-      raised: '#ebdbb2',
-      inset: '#f2e5bc',
-      fg: '#3c3836',
-      soft: '#504945',
-      muted: '#7c6f64',
-      faint: '#bdae93',
-      hues: {
-        green: '#79740e',
-        orange: '#af3a03',
-        red: '#9d0006',
-        pink: '#8f3f71',
-        yellow: '#b57614',
-        blue: '#076678',
-        violet: '#8f3f71',
-        teal: '#427b58',
-      },
-      accents: {
-        yellow: '#b57614',
-        orange: '#af3a03',
-        red: '#9d0006',
-        purple: '#8f3f71',
-        blue: '#076678',
-        aqua: '#427b58',
-        green: '#79740e',
-      },
+      surfaces: 'fbf1c7 f9f5d7 ebdbb2 f2e5bc',
+      inks: '3c3836 504945 7c6f64 bdae93',
+      accents: 'b57614 af3a03 9d0006 8f3f71 076678 427b58 79740e',
     },
-    accents: [
-      { id: 'yellow', name: 'Yellow' },
-      { id: 'orange', name: 'Orange' },
-      { id: 'red', name: 'Red' },
-      { id: 'purple', name: 'Purple' },
-      { id: 'blue', name: 'Blue' },
-      { id: 'aqua', name: 'Aqua' },
-      { id: 'green', name: 'Green' },
-    ],
-    defaultAccent: 'yellow',
-  },
-  {
+  }),
+  buildFamily({
     id: 'tokyo-night',
     name: 'Tokyo Night',
-    flavours: [
-      { id: 'tokyo-night', name: 'Night', dark: tokyoDark('#1a1b26', '#16161e', '#292e42') },
-      { id: 'tokyo-night-storm', name: 'Storm', dark: tokyoDark('#24283b', '#1f2335', '#2f344d') },
-    ],
     lightName: 'Day',
-    light: tokyo(
-      {
-        ground: '#e1e2e7',
-        panel: '#e9e9ed',
-        raised: '#d0d5e3',
-        inset: '#d0d5e3',
-        fg: '#3760bf',
-        soft: '#4a5a9a',
-        muted: '#6172b0',
-        faint: '#a8aecb',
-      },
-      '2e7de9 007197 9854f1 7847bd f52a65 b15c00 8c6c3e 587539 118c74',
-    ),
-    accents: TOKYO_ACCENTS.map(([id, name]) => ({ id, name })),
     defaultAccent: 'blue',
-  },
+    accentSpec:
+      'blue:Blue|cyan:Cyan|magenta:Magenta|purple:Purple|red:Red|orange:Orange|yellow:Yellow|green:Green|teal:Teal',
+    hueMap: {
+      green: 'green',
+      orange: 'orange',
+      red: 'red',
+      pink: 'magenta',
+      yellow: 'yellow',
+      blue: 'blue',
+      violet: 'purple',
+      teal: 'teal',
+    },
+    flavours: [
+      {
+        id: 'tokyo-night',
+        name: 'Night',
+        surfaces: '1a1b26 - 292e42 16161e',
+        inks: TOKYO_NIGHT_INKS,
+        accents: TOKYO_DARK_ACCENTS,
+      },
+      {
+        id: 'tokyo-night-storm',
+        name: 'Storm',
+        surfaces: '24283b - 2f344d 1f2335',
+        inks: TOKYO_NIGHT_INKS,
+        accents: TOKYO_DARK_ACCENTS,
+      },
+    ],
+    light: {
+      surfaces: 'e1e2e7 e9e9ed d0d5e3 d0d5e3',
+      inks: '3760bf 4a5a9a 6172b0 a8aecb',
+      accents: '2e7de9 007197 9854f1 7847bd f52a65 b15c00 8c6c3e 587539 118c74',
+    },
+  }),
 ];
-
-export const DEFAULT_PALETTE = 'memoria';
 
 /** The family and flavour a stored palette id names; Memoria for anything unknown. */
 export function findPalette(id: string | null | undefined): { family: Family; flavour: Flavour } {
@@ -572,7 +394,6 @@ export function surfacesOf(palette: string, theme: Theme): Surfaces {
   };
 }
 
-/** Lifts a colour until it reads at `minimum` on every given surface. */
 function ink(color: string, grounds: string[], minimum = 4.5): string {
   let result = color;
   for (let pass = 0; pass < 3; pass += 1) for (const ground of grounds) result = legible(result, ground, minimum);
@@ -588,34 +409,26 @@ export function accentSwatch(palette: string, theme: Theme, accent: string): str
 function accentVars(palette: string, theme: Theme, accent: string): Record<string, string> {
   const { family } = findPalette(palette);
   const surfaces = surfacesOf(palette, theme);
-  const grounds = [surfaces.ground, surfaces.panel, surfaces.raised];
   const swatch = accentSwatch(palette, theme, resolveAccent(family, accent));
-  // One strength for marks and text: a primary button is filled with the accent
-  // and carries text, so the fill must leave room for 4.5:1 on top of it.
-  const mark = ink(swatch, grounds, 4.5);
-  const text = mark;
+  const mark = ink(swatch, [surfaces.ground, surfaces.panel, surfaces.raised], 4.5);
   return {
     '--color-accent': mark,
     '--color-accent-2': mark,
-    '--color-accent-fg': text,
+    '--color-accent-fg': mark,
     '--color-on-accent': contrast(mark, '#0a0a0b') >= contrast(mark, '#f4f4f6') ? '#0a0a0b' : '#f4f4f6',
-    '--nav-ink': text,
+    '--nav-ink': mark,
     '--focus-ring-color': mark,
   };
 }
 
-/**
- * The custom properties to set on the root element for a palette, theme and
- * accent. Memoria's surfaces come from index.css, so for it only the accent is set.
- */
+/** Custom properties for `:root` for a palette, theme and accent; Memoria sets only the accent. */
 export function paletteVars(palette: string, theme: Theme, accent: string | null | undefined): Record<string, string> {
   const { family, flavour } = findPalette(palette);
   const resolved = resolveAccent(family, accent);
   if (family.id === 'memoria') return accentVars(flavour.id, theme, resolved);
 
   const variant = variantOf(flavour.id, theme);
-  const surfaces = surfacesOf(flavour.id, theme);
-  const { ground, panel, raised, inset } = surfaces;
+  const { ground, panel, raised, inset } = surfacesOf(flavour.id, theme);
   const grounds = [ground, panel, raised, inset];
   const dark = theme === 'dark';
   const text = (color: string) => ink(color, grounds);
@@ -664,7 +477,7 @@ export function paletteVars(palette: string, theme: Theme, accent: string | null
     '--color-line': line(dark ? 0.1 : 0.12),
     '--color-line-edge': line(dark ? 0.14 : 0.17),
     '--color-line-strong': line(dark ? 0.19 : 0.25),
-    '--glass-bg': `color-mix(in srgb, ${raised} 82%, transparent)`,
+    '--glass-bg': `color-mix(in oklch, ${raised} 82%, transparent)`,
     ...accentVars(flavour.id, theme, resolved),
   };
 }

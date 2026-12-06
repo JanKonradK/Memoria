@@ -16,6 +16,7 @@ import { useGround } from '../theme';
 import { EventTags } from './EventTags';
 import { CalendarBehindNote } from './CalendarBehind';
 import { Btn, Segmented, TextInput, Tooltip } from './ui';
+import { resolveEvents } from '../event-status';
 
 /** Every event of one game, to add, find and edit. It sits on the page, under one toolbar. */
 export function GameEvents({
@@ -32,7 +33,9 @@ export function GameEvents({
   /** Show the Events heading; a game's Events tab already names it. */
   titled?: boolean;
 }) {
-  const state = useApp(useShallow((s) => ({ events: s.state.events, settings: s.state.settings })));
+  const state = useApp(
+    useShallow((s) => ({ events: s.state.events, questMarks: s.state.questMarks, settings: s.state.settings })),
+  );
   const setProgress = useApp((store) => store.setEventProgress);
   const minimal = useUI((store) => store.detail === 'minimal');
   const ground = useGround();
@@ -45,7 +48,7 @@ export function GameEvents({
   };
   const [filter, setFilter] = useState('current');
   const [query, setQuery] = useState('');
-  const events = sortTimelineEvents(state.events.filter((event) => event.gameId === game.id && !event.deleted));
+  const events = sortTimelineEvents(resolveEvents(state).filter((event) => event.gameId === game.id && !event.deleted));
   const finished = events.filter((event) => event.done || event.end <= now).length;
   const match = query.trim().toLocaleLowerCase();
   const shown = events.filter((event) => {

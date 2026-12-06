@@ -57,10 +57,10 @@ const barPositions = (page: Page) =>
     tabs: document.querySelector<HTMLElement>('.game-tabs')!.getBoundingClientRect().left,
   }));
 
-test('only a game page swipes: Today, Calendar, Notes and Settings stay put', async ({ page }) => {
+test('only a game page swipes: Today, Backlog, Calendar and Settings stay put', async ({ page }) => {
   await seed(page);
   const nav = page.getByRole('navigation', { name: 'Primary' });
-  for (const place of ['Today', 'Calendar', 'Notes', 'Settings']) {
+  for (const place of ['Today', 'Backlog', 'Calendar', 'Settings']) {
     const button = nav.getByRole('button', { name: place, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-current', 'page');

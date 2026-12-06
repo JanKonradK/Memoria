@@ -20,7 +20,7 @@ import { useDerived } from '../selectors';
 import { useApp, type AppStore } from '../store';
 import { useUI } from '../ui-store';
 import { haptic, useMediaQuery, useReducedMotion } from '../hooks';
-import { titleStyle } from '../fonts';
+import { titleStyle, useTitleFont } from '../fonts';
 import { GameLogo } from './GameLogo';
 import { PinMark } from './EventPeek';
 import { gameInk, gameSupport, gameTitleInk } from '../game-color';
@@ -44,6 +44,7 @@ import { openGame } from '../workspace-navigation';
 import { passSession, sessionNeed, sessionResource, useSession, type SessionNeed } from '../session-focus';
 import { useConnectors } from '../connectors-state';
 import { CheckInFailureNote, useCheckInClaim } from './CheckInClaim';
+import { resolveEvents } from '../event-status';
 
 const CADENCE_ORDER = ['daily', 'custom', 'weekly', 'monthly'] as const;
 /** A reading older than this shows when it was taken. */
@@ -1139,6 +1140,7 @@ function GameControlsHeader({
     onToggleEvents();
   }
   const ground = useGround();
+  useTitleFont(game.titleFont);
   // A game's own page has room for the logo to carry the whole name.
   const wide = useMediaQuery('(min-width: 900px)');
   const fullLogo = Boolean(onBack) && wide;
@@ -1164,7 +1166,7 @@ function GameControlsHeader({
           </button>
         </Tooltip>
       )}
-      {layout === 'focus' && <GameLogo game={game} size={fullLogo ? 136 : 72} flippable />}
+      {layout === 'focus' && <GameLogo game={game} size={fullLogo ? 136 : 72} />}
       <TitleContainer
         type={layout === 'focus' ? undefined : 'button'}
         onClick={layout === 'focus' ? undefined : onEdit}
@@ -1544,7 +1546,7 @@ export function GameControlsView({
   const events = !game.paused && !hidden.has('events') && (
     <EventStrip
       game={visualGame}
-      events={state.events}
+      events={resolveEvents(state)}
       now={now}
       onOpenEvent={onOpenEvent}
       onSetProgress={focus ? setProgress : undefined}

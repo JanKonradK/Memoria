@@ -1,7 +1,6 @@
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
-
 import { accentChoices, accentSwatch, FAMILIES, findPalette, resolveAccent, surfacesOf } from '../../palettes';
 import { accentFor, useUI } from '../../ui-store';
+import { SwatchGrid } from '../primitives';
 import { Segmented, Tooltip } from '../ui';
 import { tierForPalette } from '../../entitlements';
 import { ProBadge, ProNotice, useProGate } from './MarkPicker';
@@ -23,6 +22,7 @@ export function PaletteSettings() {
     <>
       <SettingRow
         label="Colours"
+        kind="choice"
         hint={
           family.flavours.length > 1
             ? `Dark uses ${flavour.name}, light uses ${family.lightName}. Light or dark follows Theme.`
@@ -31,50 +31,47 @@ export function PaletteSettings() {
         control="below"
       >
         <div className="palette-settings">
-          <ToggleGroupPrimitive.Root
-            type="single"
-            value={family.id}
-            onValueChange={(next) => {
-              const chosen = FAMILIES.find((candidate) => candidate.id === next);
-              if (chosen) gate.choose(tierForPalette(chosen.flavours[0]!.id), () => setPalette(chosen.flavours[0]!.id));
-            }}
-            aria-label="Colour palette"
-            className="palette-grid"
-          >
-            {FAMILIES.map((candidate) => {
-              const shown = candidate.id === family.id ? flavour.id : candidate.flavours[0]!.id;
-              const ground = surfacesOf(shown, theme).ground;
-              const candidateAccent = resolveAccent(candidate, accentFor(accents, shown));
-              const dots = [
-                candidateAccent,
-                ...candidate.accents.map((choice) => choice.id).filter((id) => id !== candidateAccent),
-              ].slice(0, 4);
-              return (
-                <ToggleGroupPrimitive.Item
-                  key={candidate.id}
-                  value={candidate.id}
-                  className="palette-option"
-                  {...gate.itemProps(tierForPalette(shown))}
-                >
-                  <span aria-hidden className="palette-preview" style={{ background: ground }}>
-                    <span className="palette-preview-text" style={{ color: accentSwatch(shown, theme, 'mono') }}>
-                      Aa
+          <div className="w-full">
+            <SwatchGrid
+              label="Colour palette"
+              value={family.id}
+              className="palette-grid"
+              onChange={(next) => {
+                const chosen = FAMILIES.find((candidate) => candidate.id === next);
+                if (chosen)
+                  gate.choose(tierForPalette(chosen.flavours[0]!.id), () => setPalette(chosen.flavours[0]!.id));
+              }}
+              options={FAMILIES.map((candidate) => {
+                const shown = candidate.id === family.id ? flavour.id : candidate.flavours[0]!.id;
+                const ground = surfacesOf(shown, theme).ground;
+                const candidateAccent = resolveAccent(candidate, accentFor(accents, shown));
+                const dots = [
+                  candidateAccent,
+                  ...candidate.accents.map((choice) => choice.id).filter((id) => id !== candidateAccent),
+                ].slice(0, 4);
+                return {
+                  id: candidate.id,
+                  label: candidate.name,
+                  badge: <ProBadge tier={tierForPalette(shown)} />,
+                  itemClassName: 'palette-option',
+                  itemProps: gate.itemProps(tierForPalette(shown)),
+                  preview: (
+                    <span aria-hidden className="palette-preview" style={{ background: ground }}>
+                      <span className="palette-preview-text" style={{ color: accentSwatch(shown, theme, 'mono') }}>
+                        Aa
+                      </span>
+                      <span className="palette-preview-dots">
+                        {dots.map((id) => (
+                          <span key={id} style={{ background: accentSwatch(shown, theme, id) }} />
+                        ))}
+                      </span>
                     </span>
-                    <span className="palette-preview-dots">
-                      {dots.map((id) => (
-                        <span key={id} style={{ background: accentSwatch(shown, theme, id) }} />
-                      ))}
-                    </span>
-                  </span>
-                  <span className="palette-option-name text-meta font-semibold">
-                    {candidate.name}
-                    <ProBadge tier={tierForPalette(shown)} />
-                  </span>
-                </ToggleGroupPrimitive.Item>
-              );
-            })}
-          </ToggleGroupPrimitive.Root>
-          <ProNotice id={gate.noticeId} shown={gate.notice} />
+                  ),
+                };
+              })}
+            />
+            <ProNotice id={gate.noticeId} shown={gate.notice} />
+          </div>
           {family.flavours.length > 1 && (
             <Segmented
               ariaLabel={`${family.name} flavour`}
@@ -85,28 +82,27 @@ export function PaletteSettings() {
           )}
         </div>
       </SettingRow>
-      <SettingRow label="Accent" hint={`${accentName}. Marks the selected tab, focus and links.`} control="below">
-        <ToggleGroupPrimitive.Root
-          type="single"
+      <SettingRow
+        label="Accent"
+        kind="choice"
+        hint={`${accentName}. Marks the selected tab, focus and links.`}
+        control="below"
+      >
+        <SwatchGrid
+          label="Accent colour"
+          variant="dots"
           value={accent}
-          onValueChange={(next) => next && setAccent(next)}
-          aria-label="Accent colour"
-          className="accent-swatches"
-        >
-          {accentChoices(family).map((choice) => (
-            <ToggleGroupPrimitive.Item
-              key={choice.id}
-              value={choice.id}
-              aria-label={choice.name}
-              className="accent-swatch"
-            >
-              {/* On the swatch, not the item: a tip's data-state would replace the item's on/off. */}
+          onChange={setAccent}
+          options={accentChoices(family).map((choice) => ({
+            id: choice.id,
+            ariaLabel: choice.name,
+            preview: (
               <Tooltip content={choice.name}>
                 <span aria-hidden style={{ background: accentSwatch(flavour.id, theme, choice.id) }} />
               </Tooltip>
-            </ToggleGroupPrimitive.Item>
-          ))}
-        </ToggleGroupPrimitive.Root>
+            ),
+          }))}
+        />
       </SettingRow>
     </>
   );

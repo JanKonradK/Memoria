@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    One game in Glance: coin and dailies ring, account, energy, and the time to
+    full. The countdown is a Chronometer, so it ticks on the home screen without
+    waking the app; the text beside it says Now when the bar is already full.
+-->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/cell"
+    android:layout_width="0dp"
+    android:layout_height="match_parent"
+    android:layout_weight="1"
+    android:background="@drawable/widget_row"
+    android:gravity="center_vertical"
+    android:orientation="horizontal"
+    android:paddingStart="4dp"
+    android:paddingEnd="4dp">
+
+    <ImageView
+        android:id="@+id/cell_logo"
+        android:layout_width="54dp"
+        android:layout_height="54dp"
+        android:importantForAccessibility="no" />
+
+    <LinearLayout
+        android:layout_width="0dp"
+        android:layout_height="wrap_content"
+        android:layout_marginStart="8dp"
+        android:layout_weight="1"
+        android:orientation="vertical">
+
+        <TextView
+            android:id="@+id/cell_label"
+            style="@style/WidgetLabel" />
+
+        <TextView
+            android:id="@+id/cell_energy"
+            style="@style/WidgetEnergy" />
+
+        <TextView
+            android:id="@+id/cell_full"
+            style="@style/WidgetFull" />
+
+        <Chronometer
+            android:id="@+id/cell_timer"
+            style="@style/WidgetTimer"
+            android:visibility="gone" />
+    </LinearLayout>
+</LinearLayout>

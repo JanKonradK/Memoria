@@ -47,6 +47,8 @@ enum Job {
         Box<dyn Fn() -> bool + Send>,
         oneshot::Sender<Result<String, CoreError>>,
     ),
+    /// Shared actions (`{ "actions": [...], "via": ... }`) to apply to the saved document.
+    Apply(String, oneshot::Sender<Result<String, CoreError>>),
 }
 
 #[derive(Clone)]
@@ -89,6 +91,14 @@ impl Core {
     ) -> Result<String, CoreError> {
         let (reply, answer) = oneshot::channel();
         self.send(Job::Merge(body, Box::new(authorized), reply))?;
+        answer.await.map_err(|_| stopped())?
+    }
+
+    /// Applies shared actions (shared/src/actions.ts) to the saved document with
+    /// the same handlers the app runs. Returns `{ changed, changedCollections, undoActions }`.
+    pub async fn apply(&self, body: String) -> Result<String, CoreError> {
+        let (reply, answer) = oneshot::channel();
+        self.send(Job::Apply(body, reply))?;
         answer.await.map_err(|_| stopped())?
     }
 
@@ -166,32 +176,55 @@ fn run(state_file: PathBuf, history_file: PathBuf, inbox: mpsc::Receiver<Job>, c
                             "This device is no longer connected. Pair it again.",
                         ));
                     }
-                    let merged = call_merge(&context, raw_state, raw_history, body)?;
-                    if merged.state_json.len() > MAX_STATE_BYTES - 100 {
-                        return Err(CoreError::new(
-                            413,
-                            "Combined data exceeds the 8 MB sync limit. Export a backup and reduce old data.",
-                        ));
-                    }
-                    let save = |file: &PathBuf, json: &str| {
-                        store::write_atomic(file, json.as_bytes())
-                            .map_err(|error| CoreError::new(500, format!("The PC could not save data: {error}")))
-                    };
-                    // History first: when a legacy state.json gives up its history,
-                    // a crash between the two writes must not lose it.
-                    if merged.history_changed {
-                        save(&history_file, &merged.history_json)?;
-                    }
-                    if merged.changed {
-                        save(&state_file, &merged.state_json)?;
-                        let _ = changes.send(());
-                    }
+                    let merged = call_write(&context, "merge", raw_state, raw_history, body)?;
+                    save_written(&state_file, &history_file, &merged, &changes)?;
                     Ok(merged.state_json)
+                })();
+                let _ = reply.send(result);
+            }
+            Job::Apply(body, reply) => {
+                let result = (|| {
+                    let raw_state = store::read_raw_state(&state_file)?;
+                    let raw_history = store::read_raw(&history_file).unwrap_or_else(|error| {
+                        eprintln!("Local history unreadable, starting a new one: {}", error.message);
+                        None
+                    });
+                    let applied = call_write(&context, "apply", raw_state, raw_history, body)?;
+                    save_written(&state_file, &history_file, &applied, &changes)?;
+                    Ok(applied.summary)
                 })();
                 let _ = reply.send(result);
             }
         }
     }
+}
+
+/// Saves what a merge or apply produced: history first, so when a legacy
+/// state.json gives up its history a crash between the two writes cannot lose it.
+fn save_written(
+    state_file: &PathBuf,
+    history_file: &PathBuf,
+    written: &Written,
+    changes: &broadcast::Sender<()>,
+) -> Result<(), CoreError> {
+    if written.state_json.len() > MAX_STATE_BYTES - 100 {
+        return Err(CoreError::new(
+            413,
+            "Combined data exceeds the 8 MB sync limit. Export a backup and reduce old data.",
+        ));
+    }
+    let save = |file: &PathBuf, json: &str| {
+        store::write_atomic(file, json.as_bytes())
+            .map_err(|error| CoreError::new(500, format!("The PC could not save data: {error}")))
+    };
+    if written.history_changed {
+        save(history_file, &written.history_json)?;
+    }
+    if written.changed {
+        save(state_file, &written.state_json)?;
+        let _ = changes.send(());
+    }
+    Ok(())
 }
 
 fn exception(ctx: &rquickjs::Ctx<'_>) -> CoreError {
@@ -212,38 +245,45 @@ fn call_read(context: &Context, raw: Option<String>) -> Result<String, CoreError
     })
 }
 
-/// What one merge produced. `state_json` never carries local history.
-struct Merged {
+/// What one merge or apply produced. `state_json` never carries local history.
+struct Written {
     state_json: String,
     history_json: String,
     changed: bool,
     history_changed: bool,
+    /// apply's `{ changed, changedCollections, undoActions }` as JSON; empty for merge.
+    summary: String,
 }
 
-fn call_merge(
+/// Calls `merge` or `apply` in the shared core; both take (state, history, body).
+fn call_write(
     context: &Context,
+    name: &str,
     raw_state: Option<String>,
     raw_history: Option<String>,
     body: String,
-) -> Result<Merged, CoreError> {
+) -> Result<Written, CoreError> {
     context.with(|ctx| {
         let core: Object = ctx.globals().get("MemoriaCore").map_err(|_| exception(&ctx))?;
-        let merge: Function = core.get("merge").map_err(|_| exception(&ctx))?;
-        let result: Object = merge
+        let write: Function = core.get(name).map_err(|_| exception(&ctx))?;
+        let result: Object = write
             .call((raw_state, raw_history, body))
             .map_err(|_| exception(&ctx))?;
         let status: u16 = result.get("status").map_err(|_| exception(&ctx))?;
         if status != 200 {
             let message: String = result
                 .get("error")
-                .unwrap_or_else(|_| "The data could not be merged.".into());
+                .unwrap_or_else(|_| "The data could not be saved.".into());
             return Err(CoreError::new(status, message));
         }
-        Ok(Merged {
+        // apply() also sends a summary for its caller; merge() returns the state instead.
+        let summary: Option<String> = result.get("summaryJson").unwrap_or(None);
+        Ok(Written {
             state_json: result.get("stateJson").map_err(|_| exception(&ctx))?,
             history_json: result.get("historyJson").map_err(|_| exception(&ctx))?,
             changed: result.get("changed").map_err(|_| exception(&ctx))?,
             history_changed: result.get("historyChanged").map_err(|_| exception(&ctx))?,
+            summary: summary.unwrap_or_default(),
         })
     })
 }
@@ -342,11 +382,222 @@ mod tests {
         assert!(store::read_raw(&file).is_ok());
     }
 
+    /// The PC applies shared actions with the app's own handlers (shared/src/actions.ts):
+    /// the same inputs give the values shared/test/actions.test.ts expects.
+    #[tokio::test]
+    async fn applies_shared_actions_like_the_app() {
+        let file = scratch("apply");
+        let (changes, mut heard) = broadcast::channel(16);
+        let core = Core::start(file.clone(), changes);
+        let now = 1_791_288_000_000i64;
+        let mut state: serde_json::Value = serde_json::from_str(&core.read().await.unwrap()).unwrap();
+        state["games"] = serde_json::json!([{
+            "id": "g1", "name": "Genshin Impact", "short": "GI", "color": "#88bbff", "icon": "",
+            "platform": "both", "tz": "UTC", "dailyResetHour": 4, "weeklyResetDay": 1,
+            "monthlyResetDay": 1, "paused": false, "sort": 0, "updatedAt": 1,
+            "codes": [{ "id": "c1", "code": "HourofRuin", "addedAt": 1 }]
+        }]);
+        state["resources"] = serde_json::json!([{
+            "id": "r1", "gameId": "g1", "name": "Resin", "cap": 200, "regenMinutes": 8,
+            "reserveCap": 0, "sort": 0, "updatedAt": 1
+        }]);
+        state["snapshots"] = serde_json::json!([{ "id": "s1", "resourceId": "r1", "value": 160, "takenAt": now }]);
+        state["tasks"] = serde_json::json!([{
+            "id": "t1", "gameId": "g1", "name": "Dailies", "cadence": "daily",
+            "intervalDays": 1, "anchorAt": 0, "sort": 0, "updatedAt": 1
+        }]);
+        store::write_json(&file, &state).unwrap();
+        let apply = |actions: serde_json::Value| {
+            let core = core.clone();
+            let file = file.clone();
+            async move {
+                let body = serde_json::json!({ "actions": actions, "via": "widget", "now": now }).to_string();
+                let summary: serde_json::Value = serde_json::from_str(&core.apply(body).await?).unwrap();
+                let saved: serde_json::Value = serde_json::from_slice(&std::fs::read(&file).unwrap()).unwrap();
+                Ok::<_, CoreError>((summary, saved))
+            }
+        };
+
+        let (summary, saved) = apply(serde_json::json!([
+            { "kind": "track.mark", "gameId": "g1", "ref": "archon-ch7-act5|1", "state": "done" },
+            { "kind": "track.markMany", "gameId": "g1", "marks": [
+                { "ref": "ev:genshin:21970", "state": "partial" },
+                { "ref": "ach:1", "state": "done" }
+            ] },
+            { "kind": "daily.complete", "taskId": "t1", "periodKey": "2026-10-06", "done": true },
+            { "kind": "code.redeem", "gameId": "g1", "codeId": "c1", "redeemed": true },
+            { "kind": "energy.spend", "resourceId": "r1", "amount": 40, "opId": "press-1" }
+        ]))
+        .await
+        .unwrap();
+        assert_eq!(summary["changed"], true);
+        let marks = saved["questMarks"].as_array().unwrap();
+        assert_eq!(marks.len(), 2, "achievements are not stored as quest marks");
+        assert_eq!(marks[0]["id"], "g1|archon-ch7-act5|1");
+        assert_eq!(marks[0]["partId"], "1");
+        assert_eq!(marks[1]["id"], "g1|ev:genshin:21970");
+        assert_eq!(marks[1]["state"], "partial");
+        // The PC stamps every changed row with its own clock, as the app's store does.
+        assert_eq!(marks[0]["hlc"]["device"], "PC core");
+        assert_eq!(saved["completions"][0]["id"], "t1|2026-10-06");
+        assert_eq!(saved["completions"][0]["done"], true);
+        assert_eq!(saved["completions"][0]["provenance"]["kind"], "manual");
+        assert_eq!(saved["games"][0]["codes"][0]["redeemed"], true);
+        let spent = saved["snapshots"].as_array().unwrap().last().unwrap().clone();
+        assert_eq!(spent["id"], "op:press-1");
+        assert_eq!(spent["value"], 120);
+        assert!(heard.try_recv().is_ok());
+        let undo = summary["undoActions"].as_array().unwrap();
+        assert_eq!(
+            undo[0],
+            serde_json::json!({ "kind": "energy.set", "resourceId": "r1", "value": 160 })
+        );
+        let history: serde_json::Value = serde_json::from_slice(&std::fs::read(history_file(&file)).unwrap()).unwrap();
+        assert!(
+            history["journal"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|entry| entry["label"].as_str().unwrap_or_default().contains("5 actions"))
+        );
+
+        // Replaying the same queue changes nothing: absolute states and one spend per press.
+        let before = std::fs::read(&file).unwrap();
+        let (again, _) = apply(serde_json::json!([
+            { "kind": "track.mark", "gameId": "g1", "ref": "archon-ch7-act5|1", "state": "done" },
+            { "kind": "daily.complete", "taskId": "t1", "periodKey": "2026-10-06", "done": true },
+            { "kind": "code.redeem", "gameId": "g1", "codeId": "c1", "redeemed": true },
+            { "kind": "energy.spend", "resourceId": "r1", "amount": 40, "opId": "press-1" }
+        ]))
+        .await
+        .unwrap();
+        assert_eq!(again["changed"], false);
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+
+        // An absolute energy reading, clamped to the cap.
+        let (_, saved) = apply(serde_json::json!([{ "kind": "energy.set", "resourceId": "r1", "value": 999 }]))
+            .await
+            .unwrap();
+        assert_eq!(saved["snapshots"].as_array().unwrap().last().unwrap()["value"], 200);
+
+        // One invalid action rejects the batch before anything is written.
+        let before = std::fs::read(&file).unwrap();
+        let error = apply(serde_json::json!([
+            { "kind": "track.mark", "gameId": "g1", "ref": "q", "state": "done" },
+            { "kind": "track.mark", "gameId": "g1", "ref": "q", "state": "toggle" }
+        ]))
+        .await
+        .unwrap_err();
+        assert_eq!(error.status, 400);
+        assert_eq!(std::fs::read(&file).unwrap(), before);
+        assert_eq!(core.apply("not json".into()).await.unwrap_err().status, 400);
+    }
+
+    /// Achievement ledgers merge key by key in the PC's QuickJS exactly as in
+    /// the app (shared/test/schema14.test.ts uses the same three documents).
+    #[tokio::test]
+    async fn merges_achievement_ledgers_like_the_app() {
+        use serde_json::{Value, json};
+        let base: Value = serde_json::from_str(
+            &Core::start(scratch("ach-base"), broadcast::channel(4).0)
+                .read()
+                .await
+                .unwrap(),
+        )
+        .unwrap();
+        let ledger = |game: &str, entries: Value, wall: u64, device: &str| {
+            json!({
+                "id": format!("ach:{game}"), "gameId": game, "e": entries, "updatedAt": wall,
+                "hlc": { "wall": wall, "counter": 0, "device": device }, "deviceId": device
+            })
+        };
+        let doc = |ledgers: Value| {
+            let mut state = base.clone();
+            state["achievementLedgers"] = ledgers;
+            state
+        };
+        let skew = 4_102_444_800_000u64; // A phone whose clock reads 2100.
+        let a = doc(json!([ledger(
+            "g1",
+            json!({ "a1": [1, 100, 0, "A"], "a2": [0, 300, 0, "A"], "x": [1, 500, 0, "A"] }),
+            500,
+            "A"
+        )]));
+        let b = doc(json!([ledger(
+            "g1",
+            json!({ "a1": [0, 200, 0, "B"], "a2": [1, 250, 0, "B"], "b1": [2, 100, 0, "B"], "x": [3, 500, 0, "A"] }),
+            600,
+            "B"
+        )]));
+        let c = doc(json!([
+            ledger(
+                "g1",
+                json!({ "a1": [3, skew, 0, "C"], "c1": [1, 50, 7, "C"] }),
+                400,
+                "C"
+            ),
+            ledger("g2", json!({ "z": [1, 10, 0, "C"] }), 10, "C")
+        ]));
+        async fn merged(name: &str, docs: &[&Value]) -> Value {
+            let core = Core::start(scratch(name), broadcast::channel(16).0);
+            for state in docs {
+                core.merge(json!({ "state": state }).to_string(), || true)
+                    .await
+                    .unwrap();
+            }
+            serde_json::from_str(&core.read().await.unwrap()).unwrap()
+        }
+        let abc = merged("ach-abc", &[&a, &b, &c]).await;
+        let cba = merged("ach-cba", &[&c, &b, &a]).await;
+        let bac = merged("ach-bac", &[&b, &a, &c]).await;
+        let bc = merged("ach-bc", &[&b, &c]).await;
+        let a_bc = merged("ach-a-bc", &[&a, &bc]).await;
+        let ab = merged("ach-ab", &[&a, &b]).await;
+        let ab_c = merged("ach-ab-c", &[&ab, &c]).await;
+        let again = merged("ach-again", &[&a, &b, &c, &a, &b, &c, &abc]).await;
+        let ledgers = &abc["achievementLedgers"];
+        for other in [&cba, &bac, &a_bc, &ab_c, &again] {
+            assert_eq!(&other["achievementLedgers"], ledgers);
+        }
+        assert_eq!(
+            ledgers[0]["e"],
+            json!({
+                "a1": [3, skew, 0, "C"], "a2": [0, 300, 0, "A"], "b1": [2, 100, 0, "B"],
+                "c1": [1, 50, 7, "C"], "x": [1, 500, 0, "A"]
+            })
+        );
+        assert_eq!(ledgers[0]["hlc"]["device"], "B");
+        assert_eq!(ledgers[1]["id"], "ach:g2");
+
+        // A Schema 13 file migrates to the same ev: mark as on the phone.
+        let file = scratch("ach-v13");
+        let mut old = base.clone();
+        old["schemaVersion"] = json!(13);
+        old.as_object_mut().unwrap().remove("achievementLedgers");
+        old["events"] = json!([{
+            "id": "e1", "gameId": "g1", "name": "Hour of Ruin", "type": "event", "start": 1, "end": 2,
+            "dailyTouch": false, "notify": false, "notes": "", "done": true, "sourceKey": "genshin:21970",
+            "updatedAt": 77, "hlc": { "wall": 77, "counter": 3, "device": "phone" }, "deviceId": "phone"
+        }]);
+        store::write_json(&file, &old).unwrap();
+        let read: Value =
+            serde_json::from_str(&Core::start(file, broadcast::channel(4).0).read().await.unwrap()).unwrap();
+        assert_eq!(read["schemaVersion"], 14);
+        assert_eq!(read["achievementLedgers"], json!([]));
+        assert_eq!(
+            read["questMarks"],
+            json!([{
+                "id": "g1|ev:genshin:21970", "gameId": "g1", "questId": "ev:genshin:21970", "state": "done",
+                "updatedAt": 77, "hlc": { "wall": 77, "counter": 3, "device": "phone" }, "deviceId": "phone"
+            }])
+        );
+    }
+
     #[tokio::test]
     async fn rejects_invalid_documents_and_revoked_devices() {
         let core = Core::start(scratch("invalid"), broadcast::channel(4).0);
         let error = core
-            .merge(r#"{"state":{"schemaVersion":13,"games":"no"}}"#.into(), || true)
+            .merge(r#"{"state":{"schemaVersion":14,"games":"no"}}"#.into(), || true)
             .await
             .unwrap_err();
         assert_eq!(error.status, 400);

@@ -1,12 +1,13 @@
 import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import { useUI, type TimelineView } from '../ui-store';
 
-/** Four ways to look at what is coming: time bars, an agenda by day, a month grid, and what ends soon. */
+/**
+ * Two ways to look at what is coming: time bars and a month grid. The old
+ * Agenda and Ending soon are the Backlog's By deadline and Ending soon.
+ */
 const VIEWS: { id: TimelineView; label: string; short?: string }[] = [
   { id: 'lanes', label: 'Timeline' },
-  { id: 'agenda', label: 'Agenda' },
   { id: 'month', label: 'Month' },
-  { id: 'soon', label: 'Ending soon', short: 'Soon' },
 ];
 
 /** The Calendar's view switch: one quiet pill row, the chosen view raised. */

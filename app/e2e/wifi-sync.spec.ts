@@ -83,7 +83,7 @@ for (const method of ['scan', 'manual']) {
       await page.goto('/');
       // A fresh phone starts on setup, which offers the PC before any game.
       await page.getByRole('button', { name: 'Connect to PC', exact: true }).click();
-      await expect(page.getByRole('heading', { name: 'Device sync', exact: true })).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'This device & sync', exact: true })).toBeVisible();
       await expect(page.getByLabel('PC address', { exact: true })).not.toBeVisible();
       if (method === 'manual') {
         await page.getByText('Enter a code instead', { exact: true }).click();
@@ -134,7 +134,7 @@ for (const method of ['scan', 'manual']) {
       const energy = page.getByLabel('Original Resin current value');
       await energy.fill('77');
       await energy.press('Enter');
-      await openSettings(page, 'Device sync');
+      await openSettings(page, 'This device & sync');
       await page.getByText('Connection options', { exact: true }).click();
       await page.getByRole('button', { name: 'Check connection', exact: true }).click();
       await expect(page.getByText(/Cannot reach your PC/).first()).toBeVisible();

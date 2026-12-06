@@ -51,6 +51,101 @@
   --place-current-fill: var(--color-fill-3);
   --place-current-edge: var(--color-line-edge);
   --place-current-fg: var(--color-fg);
+  /* Tokens each non-classic look sets on :scope; bound once below. */
+  --look-h1-size: inherit;
+  --look-h1-shadow: none;
+  --look-bar-bg: initial;
+  --look-bar-blur: none;
+  --look-bar-border: initial;
+  --look-bar-border-style: solid;
+  --look-bar-border-w: initial;
+  --look-rule-size: var(--text-meta);
+  --look-rule-weight: 600;
+  --look-rule-style: normal;
+  --look-rule-color: var(--color-muted);
+  --look-rule-rose-color: var(--color-rose);
+  --look-rule-rose-shadow: none;
+  --look-rule-warn-color: var(--color-warn-fg);
+  --look-rule-line-h: initial;
+  --look-rule-line-bg: var(--color-line);
+  --look-rule-line-border: none;
+  --look-rule-line-shadow: none;
+  --look-rule-line-opacity: 1;
+  --look-rule-line-display: block;
+  --look-row-mb: 0px;
+  --look-row-bg: transparent;
+  --look-row-hover-bg: var(--color-fill-2);
+  --look-row-shadow: none;
+  --look-row-border-bottom: none;
+  --look-row-radius: var(--radius-ui-md);
+  --look-row-clip: none;
+  --look-row-urgent-bg: var(--look-row-bg);
+  --look-row-urgent-shadow: var(--look-row-shadow);
+  --look-when-font: inherit;
+  --look-when-size: inherit;
+  --look-when-weight: 700;
+  --look-when-tracking: normal;
+  --look-when-color: inherit;
+  --look-when-urgent-color: inherit;
+  --look-when-urgent-bg: transparent;
+  --look-when-urgent-pad: 0;
+  --look-when-urgent-radius: 0;
+  --look-when-urgent-style: inherit;
+  --look-when-urgent-decoration: none;
+  --look-when-urgent-shadow: none;
+  --look-meter-h: 4px;
+  --look-meter-radius: 999px;
+  --look-meter-track: var(--color-fill-3);
+  --look-meter-shadow: none;
+  --look-meter-mask: none;
+  --look-meter-fill-radius: inherit;
+  --look-meter-fill-bg: var(--meter-ink);
+  --look-meter-fill-image: none;
+  --look-meter-fill-shadow: none;
+  --look-rail-meter-h: 3px;
+  --look-rail-meter-radius: 999px;
+  --look-rail-meter-mask: none;
+  --look-rail-meter-fill: var(--rail-ink, var(--color-accent));
+  --look-switch-bg: transparent;
+  --look-switch-border: var(--color-line);
+  --look-switch-border-style: solid;
+  --look-switch-radius: var(--radius-ui-full);
+  --look-switch-clip: none;
+  --look-switch-btn-font: inherit;
+  --look-switch-btn-size: inherit;
+  --look-switch-btn-weight: inherit;
+  --look-switch-btn-case: none;
+  --look-switch-btn-tracking: normal;
+  --look-switch-btn-radius: inherit;
+  --look-switch-active-bg: var(--color-fill-3);
+  --look-switch-active-fg: var(--color-fg);
+  --look-switch-active-shadow: none;
+  --look-switch-active-style: normal;
+  --look-logo-clip: none;
+  --look-logo-radius: initial;
+  --look-logo-ring-filter: none;
+  --look-logo-ring-opacity: 1;
+  --look-logo-coin-inset: initial;
+  --look-logo-face-bg: var(--color-surface-1);
+  --look-logo-face-fg: var(--color-fg);
+  --look-logo-face-shadow: initial;
+  --look-group-bg: transparent;
+  --look-group-border: initial;
+  --look-group-radius: var(--radius-ui-md);
+  --look-group-pad: 0;
+  --look-group-clip: none;
+  --look-settings-row-border-style: solid;
+  --look-settings-row-border-w: 1px;
+  --look-settings-row-border: var(--color-line-hairline);
+  --look-rail-label-font: var(--font-label);
+  --look-rail-label-size: inherit;
+  --look-rail-label-case: var(--label-case);
+  --look-rail-label-tracking: var(--label-tracking);
+  --look-rail-countdown-font: var(--font-figure);
+  --look-rail-countdown-size: inherit;
+  --look-rail-countdown-weight: inherit;
+  --look-rail-countdown-now-color: var(--color-rose);
+  --look-rail-countdown-now-shadow: none;
 }
 /* Classic's own curves, firmer than the shared base the other looks start
    from. Pills stay where they mean something: chips, segmented controls and
@@ -232,6 +327,201 @@ body {
 }
 [data-look]:not([data-look='classic']) .look-row.quests-row {
   padding: 4px 8px;
+}
+
+/* Token bindings shared by the 7 non-classic looks; excluded from Classic scopes. */
+@scope ([data-look]:not([data-look='classic'])) to ([data-look='classic']) {
+  :is(.page-title h1, .look-preview-h1) {
+    font-size: var(--look-h1-size);
+    text-shadow: var(--look-h1-shadow);
+  }
+  .page-bar {
+    background: var(--look-bar-bg);
+    -webkit-backdrop-filter: var(--look-bar-blur);
+    backdrop-filter: var(--look-bar-blur);
+    border-bottom-color: var(--look-bar-border);
+    border-bottom-style: var(--look-bar-border-style);
+    border-bottom-width: var(--look-bar-border-w);
+  }
+  .rail-shelf,
+  .app-rail {
+    -webkit-backdrop-filter: var(--dock-blur);
+    backdrop-filter: var(--dock-blur);
+  }
+  :is(.today-steps-rule h2, .look-rule-label, .tab-label, .look-preview-h2) {
+    font-size: var(--look-rule-size);
+    font-weight: var(--look-rule-weight);
+    font-style: var(--look-rule-style);
+    color: var(--look-rule-color);
+  }
+  :is(.today-steps-rule h2, .look-preview-h2)[data-tone='rose'] {
+    color: var(--look-rule-rose-color);
+    text-shadow: var(--look-rule-rose-shadow);
+  }
+  :is(.today-steps-rule h2, .look-preview-h2)[data-tone='warn'] {
+    color: var(--look-rule-warn-color);
+  }
+  .today-steps-rule::after,
+  .look-rule-line,
+  .tab-label::after {
+    display: var(--look-rule-line-display);
+    height: var(--look-rule-line-h);
+    background: var(--look-rule-line-bg);
+    border-top: var(--look-rule-line-border);
+    box-shadow: var(--look-rule-line-shadow);
+    opacity: var(--look-rule-line-opacity);
+  }
+  :is(.today-step, .look-row, .view-switch, .settings-group) {
+    clip-path: var(--look-row-clip);
+  }
+  .settings-group {
+    clip-path: var(--look-group-clip);
+  }
+  .view-switch {
+    clip-path: var(--look-switch-clip);
+  }
+  :is(.today-step, .look-row, .ws-row[data-activatable], .ws-row[role='treeitem']) {
+    border-radius: var(--look-row-radius);
+    background: var(--look-row-bg);
+    box-shadow: var(--look-row-shadow);
+    border-bottom: var(--look-row-border-bottom);
+  }
+  :is(.today-step, .look-row) {
+    margin-bottom: var(--look-row-mb);
+  }
+  @media (hover: hover) {
+    :is(.today-step, .look-row, .ws-row[data-activatable], .ws-row[role='treeitem']):hover {
+      background: var(--look-row-hover-bg);
+    }
+  }
+  .today-step:is([data-tone='rose'], [data-tone='danger']) {
+    background: var(--look-row-urgent-bg);
+    box-shadow: var(--look-row-urgent-shadow);
+  }
+  .today-step-when b {
+    font-family: var(--look-when-font);
+    font-size: var(--look-when-size);
+    font-weight: var(--look-when-weight);
+    letter-spacing: var(--look-when-tracking);
+    color: var(--look-when-color);
+  }
+  .today-step-when:is([data-tone='rose'], [data-tone='danger']) b {
+    justify-self: end;
+    padding: var(--look-when-urgent-pad);
+    border-radius: var(--look-when-urgent-radius);
+    background: var(--look-when-urgent-bg);
+    color: var(--look-when-urgent-color);
+    font-style: var(--look-when-urgent-style);
+    text-decoration: var(--look-when-urgent-decoration);
+    text-decoration-thickness: 2px;
+    text-underline-offset: 3px;
+    text-shadow: var(--look-when-urgent-shadow);
+  }
+  .meter {
+    min-height: var(--look-meter-h);
+    border-radius: var(--look-meter-radius);
+    background: var(--look-meter-track);
+    box-shadow: var(--look-meter-shadow);
+    -webkit-mask: var(--look-meter-mask);
+    mask: var(--look-meter-mask);
+  }
+  .meter > .meter-fill,
+  .meter > i {
+    border-radius: var(--look-meter-fill-radius);
+  }
+  .meter > .meter-fill {
+    background-color: var(--look-meter-fill-bg) !important;
+    background-image: var(--look-meter-fill-image) !important;
+    box-shadow: var(--look-meter-fill-shadow);
+  }
+  .rail-meter {
+    height: var(--look-rail-meter-h);
+    border-radius: var(--look-rail-meter-radius);
+    -webkit-mask: var(--look-rail-meter-mask);
+    mask: var(--look-rail-meter-mask);
+  }
+  .rail-meter i {
+    border-radius: var(--look-rail-meter-radius);
+    background: var(--look-rail-meter-fill);
+  }
+  .rail-label {
+    font-family: var(--look-rail-label-font);
+    font-size: var(--look-rail-label-size);
+    text-transform: var(--look-rail-label-case);
+    letter-spacing: var(--look-rail-label-tracking);
+  }
+  .rail-countdown {
+    font-family: var(--look-rail-countdown-font);
+    font-size: var(--look-rail-countdown-size);
+    font-weight: var(--look-rail-countdown-weight);
+  }
+  .rail-countdown[data-tone='now'] {
+    color: var(--look-rail-countdown-now-color);
+    text-shadow: var(--look-rail-countdown-now-shadow);
+  }
+  .view-switch {
+    background: var(--look-switch-bg);
+    border-color: var(--look-switch-border);
+    border-style: var(--look-switch-border-style);
+    border-radius: var(--look-switch-radius);
+  }
+  .view-switch button {
+    font-family: var(--look-switch-btn-font);
+    font-size: var(--look-switch-btn-size);
+    font-weight: var(--look-switch-btn-weight);
+    text-transform: var(--look-switch-btn-case);
+    letter-spacing: var(--look-switch-btn-tracking);
+    border-radius: var(--look-switch-btn-radius);
+  }
+  .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
+    background: var(--look-switch-active-bg);
+    color: var(--look-switch-active-fg);
+    box-shadow: var(--look-switch-active-shadow);
+    font-style: var(--look-switch-active-style);
+  }
+  .game-logo,
+  .game-logo-face {
+    border-radius: var(--look-logo-radius);
+    clip-path: var(--look-logo-clip);
+  }
+  .game-logo-ring {
+    filter: var(--look-logo-ring-filter);
+    opacity: var(--look-logo-ring-opacity);
+  }
+  .game-logo-coin {
+    inset: var(--look-logo-coin-inset);
+  }
+  .game-logo-face {
+    background: var(--look-logo-face-bg);
+    color: var(--look-logo-face-fg);
+    box-shadow: var(--look-logo-face-shadow);
+  }
+  .settings-group {
+    padding: var(--look-group-pad);
+    border-color: var(--look-group-border);
+    border-radius: var(--look-group-radius);
+    background: var(--look-group-bg);
+  }
+  :is(.ws-strip, .backlog-peek, .backlog-prompt, .backlog-start, .today-wrapup) {
+    border-radius: var(--look-group-radius);
+    clip-path: var(--look-group-clip);
+  }
+  .ws-section-title {
+    font-family: var(--font-label, inherit);
+    text-transform: var(--label-case, none);
+    letter-spacing: var(--label-tracking, normal);
+  }
+  .settings-row {
+    border-bottom-color: var(--look-settings-row-border);
+    border-bottom-style: var(--look-settings-row-border-style);
+    border-bottom-width: var(--look-settings-row-border-w);
+  }
+  @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+    :scope {
+      --dock-blur: none;
+      --look-bar-blur: none;
+    }
+  }
 }
 
 /* ── Backdrops: laid over the look's ground, under everything (brand.ts) ──

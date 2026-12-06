@@ -1,5 +1,4 @@
 import * as Popover from '@radix-ui/react-dropdown-menu';
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import type { Game } from '@memoria/shared';
 import { GAME_GLYPHS, GLYPH_IDS, LOGO_STYLES, type GlyphId, type LogoStyle } from '../../game-glyphs';
 import { ICON_SETS, NavIcon, type NavGlyph } from '../../nav-icons';
@@ -7,11 +6,12 @@ import { useApp } from '../../store';
 import { useUI } from '../../ui-store';
 import { GameLogo, logoKey } from '../GameLogo';
 import { useIdentityColors } from '../roster';
+import { SwatchGrid } from '../primitives';
 import { Select } from '../ui';
 import { SettingRow } from './SettingRow';
 import './looks-settings.css';
 
-const PREVIEW: NavGlyph[] = ['today', 'calendar', 'notes', 'games', 'settings'];
+const PREVIEW: NavGlyph[] = ['today', 'backlog', 'calendar', 'games', 'settings'];
 const SAMPLE = { name: 'Sample Game', short: 'SG', color: '#e8c66a', color2: '#3d6bd8' };
 
 /** The places' icon sets, each shown as its five icons; choosing one applies it everywhere. */
@@ -19,18 +19,16 @@ export function IconSetRow() {
   const iconSet = useUI((s) => s.iconSet);
   const setIconSet = useUI((s) => s.setIconSet);
   return (
-    <SettingRow label="Icons" control="below">
-      <ToggleGroupPrimitive.Root
-        type="single"
+    <SettingRow label="Icons" kind="choice" control="below">
+      <SwatchGrid
+        label="Icons"
         value={iconSet}
-        onValueChange={(next) => {
-          if (next) setIconSet(next as typeof iconSet);
-        }}
-        aria-label="Icons"
-        className="icon-set-grid"
-      >
-        {ICON_SETS.map((set) => (
-          <ToggleGroupPrimitive.Item key={set.id} value={set.id} className="icon-set-option">
+        onChange={setIconSet}
+        options={ICON_SETS.map((set) => ({
+          id: set.id,
+          label: set.name,
+          blurb: set.blurb,
+          preview: (
             <span aria-hidden className="icon-set-preview">
               {PREVIEW.map((glyph, index) => (
                 <span key={glyph} data-current={index === 0 || undefined}>
@@ -38,11 +36,9 @@ export function IconSetRow() {
                 </span>
               ))}
             </span>
-            <span className="icon-set-name">{set.name}</span>
-            <span className="icon-set-blurb say">{set.blurb}</span>
-          </ToggleGroupPrimitive.Item>
-        ))}
-      </ToggleGroupPrimitive.Root>
+          ),
+        }))}
+      />
     </SettingRow>
   );
 }
@@ -74,27 +70,23 @@ export function GameIconsRow() {
 
   return (
     <>
-      <SettingRow label="Game icons" control="below">
-        <ToggleGroupPrimitive.Root
-          type="single"
+      <SettingRow label="Game icons" kind="choice" control="below">
+        <SwatchGrid
+          label="Game icons"
           value={logoStyle}
-          onValueChange={(next) => {
-            if (next) setLogoStyle(next as LogoStyle);
-          }}
-          aria-label="Game icons"
-          className="icon-set-grid"
-        >
-          {LOGO_STYLES.map((style) => (
-            <ToggleGroupPrimitive.Item key={style.id} value={style.id} className="icon-set-option">
+          onChange={setLogoStyle}
+          options={LOGO_STYLES.map((style) => ({
+            id: style.id,
+            label: style.name,
+            blurb: style.blurb,
+            preview: (
               <span aria-hidden className="logo-style-preview">
                 <GameLogo game={sample} size={40} variant={style.id} glyph="star" />
                 {distinct[1] && <GameLogo game={distinct[1]} size={40} variant={style.id} glyph="moon" />}
               </span>
-              <span className="icon-set-name">{style.name}</span>
-              <span className="icon-set-blurb say">{style.blurb}</span>
-            </ToggleGroupPrimitive.Item>
-          ))}
-        </ToggleGroupPrimitive.Root>
+            ),
+          }))}
+        />
       </SettingRow>
       {distinct.length > 0 && (
         <SettingRow label="Each game" hint="Give any game a style or symbol of its own." control="below">

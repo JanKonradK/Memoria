@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import type { TodayPlan, TodayStep, TodayStepGroup } from '@memoria/shared';
 import type { Derived } from '../../selectors';
 import { useMediaQuery } from '../../hooks';
+import { useFlip } from '../../flip';
 import { gameInk, gameSupport, legible } from '../../game-color';
 import { useGround, useInset } from '../../theme';
 import { gameAccountTag, useIdentityColors } from '../roster';
@@ -94,9 +95,18 @@ function groupTitle(group: TodayStepGroup, plan: TodayPlan, games: Map<string, S
   };
 }
 
-export function TodaySteps({ derived, empty }: { derived: Derived; empty: ReactNode }) {
+export function TodaySteps({
+  derived,
+  empty,
+  plan: shownPlan,
+}: {
+  derived: Derived;
+  empty: ReactNode;
+  /** The plan narrowed by Today's pace or budget; the whole plan when left out. */
+  plan?: TodayPlan;
+}) {
   const { state, now } = derived;
-  const plan = derived.todaySteps();
+  const plan = shownPlan ?? derived.todaySteps();
   const zone = state.settings.localTz;
   const ground = useGround();
   const inset = useInset();
@@ -131,6 +141,7 @@ export function TodaySteps({ derived, empty }: { derived: Derived; empty: ReactN
   const layout = heldLayout(plan, held);
   // The live order moved on while the list was held: say so, and offer it.
   const orderPending = held !== null && layoutOrder(layout) !== layoutOrder(layoutOf(plan));
+  const stepsRef = useFlip<HTMLDivElement>('[data-step]', (node) => node.dataset.step ?? null, layoutOrder(layout));
   const otherBars = plan.otherBars.filter((step) => games.has(step.gameId));
 
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
@@ -147,6 +158,7 @@ export function TodaySteps({ derived, empty }: { derived: Derived; empty: ReactN
       <DayStrip plan={plan} now={now} settings={state.settings} games={games} />
       <div className="today-steps-body">
         <div
+          ref={stepsRef}
           className="today-steps"
           onFocus={() => {
             inside.current.focus = true;

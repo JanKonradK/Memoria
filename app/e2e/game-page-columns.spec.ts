@@ -1,24 +1,9 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { emptyState, PRESETS } from '@memoria/shared';
 import { makeGame } from '../../shared/test/helpers';
-import { openGame, openSettings } from './support';
+import { openGame, openSettings, readStoredState } from './support';
 
 const zzz = PRESETS.find((preset) => preset.key === 'zzz')!;
-
-async function stored(page: Page) {
-  return page.evaluate(
-    () =>
-      new Promise<import('@memoria/shared').AppState>((resolve, reject) => {
-        const request = indexedDB.open('keyval-store');
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const get = request.result.transaction('keyval').objectStore('keyval').get('memoria-state');
-          get.onsuccess = () => resolve(get.result);
-          get.onerror = () => reject(get.error);
-        };
-      }),
-  );
-}
 
 test('a game page lays out energy and tasks beside events, with codes and notes on their own tabs', async ({
   page,
@@ -85,13 +70,13 @@ test('a game page lays out energy and tasks beside events, with codes and notes 
   await expect(page.getByRole('list', { name: `${zzz.name} notes` })).toContainText('Save pulls for Severian.');
   await expect
     .poll(async () => {
-      const state = await stored(page);
-      const game = state.games.find((item) => item.name === zzz.name);
-      return state.notes?.some((note) => note.gameId === game?.id && note.body === 'Save pulls for Severian.');
+      const state = await readStoredState(page);
+      const game = state?.games.find((item) => item.name === zzz.name);
+      return state?.notes?.some((note) => note.gameId === game?.id && note.body === 'Save pulls for Severian.');
     })
     .toBe(true);
   // The legacy game now carries its preset, so its logo can draw the artwork.
-  expect((await stored(page)).games.find((game) => game.id === 'legacy')?.presetKey).toBe('hsr');
+  expect((await readStoredState(page))?.games.find((game) => game.id === 'legacy')?.presetKey).toBe('hsr');
 
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   await page.screenshot({ path: info.outputPath('game-page.png') });

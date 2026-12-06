@@ -7,126 +7,79 @@
     --ground-fixed:
       radial-gradient(
         60% 45% at 12% 8%,
-        color-mix(in srgb, var(--aurora-a, var(--color-accent)) 26%, transparent),
+        color-mix(in oklch, var(--aurora-a, var(--color-accent)) 26%, transparent),
         transparent 70%
       ),
       radial-gradient(
         55% 45% at 92% 30%,
-        color-mix(in srgb, var(--aurora-b, var(--color-tag-banner)) 22%, transparent),
+        color-mix(in oklch, var(--aurora-b, var(--color-tag-banner)) 22%, transparent),
         transparent 70%
       ),
-      radial-gradient(70% 50% at 50% 105%, color-mix(in srgb, var(--color-accent) 14%, transparent), transparent 70%),
+      radial-gradient(70% 50% at 50% 105%, color-mix(in oklch, var(--color-accent) 14%, transparent), transparent 70%),
       var(--color-surface-0);
     --radius-ui-md: 22px;
     --radius-ui-lg: 28px;
-    --dock-fill: color-mix(in srgb, var(--color-surface-1) 55%, transparent);
+    --dock-fill: color-mix(in oklch, var(--color-surface-1) 55%, transparent);
     --dock-blur: blur(24px) saturate(1.6);
-    --dock-edge: color-mix(in srgb, var(--color-fg) 14%, transparent);
+    --dock-edge: color-mix(in oklch, var(--color-fg) 14%, transparent);
     --dock-radius: 30px;
-    --dock-pill: color-mix(in srgb, var(--color-fg) 14%, transparent);
-    --dock-pill-edge: color-mix(in srgb, var(--color-fg) 20%, transparent);
-    --rail-fill: color-mix(in srgb, var(--color-surface-1) 45%, transparent);
-    --place-current-fill: color-mix(in srgb, var(--color-fg) 12%, transparent);
-    --place-current-edge: color-mix(in srgb, var(--color-fg) 18%, transparent);
+    --dock-pill: color-mix(in oklch, var(--color-fg) 14%, transparent);
+    --dock-pill-edge: color-mix(in oklch, var(--color-fg) 20%, transparent);
+    --rail-fill: color-mix(in oklch, var(--color-surface-1) 45%, transparent);
+    --place-current-fill: color-mix(in oklch, var(--color-fg) 12%, transparent);
+    --place-current-edge: color-mix(in oklch, var(--color-fg) 18%, transparent);
+    --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 50%, transparent);
+    --look-bar-blur: blur(18px) saturate(1.4);
+    --look-rule-line-bg: color-mix(in oklch, var(--color-fg) 12%, transparent);
+    --look-row-mb: 6px;
+    /* Dense enough that body and muted text hold 4.5:1 over the brightest aurora. */
+    --look-row-bg: color-mix(in oklch, var(--color-surface-1) 68%, transparent);
+    --look-row-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-fg) 12%, transparent),
+      inset 0 0 0 1px color-mix(in oklch, var(--color-fg) 6%, transparent);
+    --look-row-urgent-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-fg) 14%, transparent),
+      inset 0 0 0 1px color-mix(in oklch, var(--step-ink) 35%, transparent),
+      0 8px 28px -14px color-mix(in oklch, var(--step-ink) 70%, transparent);
+    --look-meter-track: color-mix(in oklch, var(--color-fg) 10%, transparent);
+    --look-meter-fill-image: linear-gradient(180deg, color-mix(in oklch, #fff 35%, var(--meter-ink)), var(--meter-ink));
+    --look-meter-fill-shadow: 0 0 10px -2px var(--meter-ink);
+    --look-logo-face-bg: color-mix(in oklch, var(--color-surface-0) 55%, transparent);
+    --look-switch-bg: color-mix(in oklch, var(--color-surface-1) 40%, transparent);
+    --look-switch-border: color-mix(in oklch, var(--color-fg) 12%, transparent);
+    --look-switch-active-bg: color-mix(in oklch, var(--color-fg) 14%, transparent);
+    --look-switch-active-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-fg) 18%, transparent);
+    --look-group-bg: color-mix(in oklch, var(--color-surface-1) 68%, transparent);
+    --look-group-border: color-mix(in oklch, var(--color-fg) 10%, transparent);
   }
   :scope:is(html),
   :scope:is(html) body {
     background-color: transparent;
   }
-  .page-bar {
-    background: color-mix(in srgb, var(--color-surface-0) 50%, transparent);
-    -webkit-backdrop-filter: blur(18px) saturate(1.4);
-    backdrop-filter: blur(18px) saturate(1.4);
+  :is(.panel, .ws-strip, .backlog-peek, .backlog-prompt, .backlog-start, .today-wrapup) {
+    background: var(--look-group-bg);
+    border-color: var(--look-group-border);
   }
-  .rail-shelf,
-  .app-rail {
-    -webkit-backdrop-filter: var(--dock-blur);
-    backdrop-filter: var(--dock-blur);
-  }
-  /* Dense enough that body and muted text hold 4.5:1 over the brightest aurora. */
-  :is(.today-step, .look-row) {
-    margin-bottom: 6px;
-    background: color-mix(in srgb, var(--color-surface-1) 68%, transparent);
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-fg) 12%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--color-fg) 6%, transparent);
-  }
-  .today-step:is([data-tone='rose'], [data-tone='danger']) {
-    box-shadow:
-      inset 0 1px 0 color-mix(in srgb, var(--color-fg) 14%, transparent),
-      inset 0 0 0 1px color-mix(in srgb, var(--step-ink) 35%, transparent),
-      0 8px 28px -14px color-mix(in srgb, var(--step-ink) 70%, transparent);
-  }
-  .today-steps-rule::after,
-  .look-rule-line,
-  .tab-label::after {
-    background: color-mix(in srgb, var(--color-fg) 12%, transparent);
-  }
-  .meter {
-    background: color-mix(in srgb, var(--color-fg) 10%, transparent);
-  }
-  .meter > .meter-fill {
-    background-image: linear-gradient(
-      180deg,
-      color-mix(in srgb, #fff 35%, var(--meter-ink)),
-      var(--meter-ink)
-    ) !important;
-    box-shadow: 0 0 10px -2px var(--meter-ink);
-  }
-  .panel,
-  .settings-group {
-    background: color-mix(in srgb, var(--color-surface-1) 68%, transparent);
-    border-color: color-mix(in srgb, var(--color-fg) 10%, transparent);
-  }
-  .game-logo-face {
-    background: color-mix(in srgb, var(--color-surface-0) 55%, transparent);
-  }
-  .view-switch {
-    background: color-mix(in srgb, var(--color-surface-1) 40%, transparent);
-    border-color: color-mix(in srgb, var(--color-fg) 12%, transparent);
-  }
-  .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
-    background: color-mix(in srgb, var(--color-fg) 14%, transparent);
-    box-shadow: inset 0 1px 0 color-mix(in srgb, var(--color-fg) 18%, transparent);
-  }
-  /* Touch screens: no live blur on the scroll path; the frost becomes a denser tint. */
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
     :scope {
-      --dock-blur: none;
-      --dock-fill: color-mix(in srgb, var(--color-surface-1) 84%, transparent);
-      --rail-fill: color-mix(in srgb, var(--color-surface-1) 84%, transparent);
-    }
-    .page-bar {
-      background: color-mix(in srgb, var(--color-surface-0) 84%, transparent);
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
-    }
-    .rail-shelf,
-    .app-rail {
-      -webkit-backdrop-filter: none;
-      backdrop-filter: none;
+      --dock-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
+      --rail-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
+      --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 84%, transparent);
     }
   }
 }
 
 @scope (:root[data-theme='light'][data-look='glass'], :root[data-theme='light'] [data-look='glass']) to ([data-look]:not([data-look='glass'])) {
   :scope {
-    --dock-fill: color-mix(in srgb, #fff 55%, transparent);
+    --dock-fill: color-mix(in oklch, #fff 55%, transparent);
+    --look-row-bg: color-mix(in oklch, #fff 82%, transparent);
+    --look-group-bg: color-mix(in oklch, var(--color-surface-1) 82%, transparent);
   }
-  :is(.today-step, .look-row) {
-    background: color-mix(in srgb, #fff 82%, transparent);
-  }
-  .panel,
-  .settings-group {
-    background: color-mix(in srgb, var(--color-surface-1) 82%, transparent);
-  }
-  @media (pointer: coarse) {
+  @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
     :scope {
-      --dock-fill: color-mix(in srgb, #fff 92%, transparent);
-      --rail-fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
-    }
-    .page-bar {
-      background: color-mix(in srgb, var(--color-surface-0) 92%, transparent);
+      --dock-fill: color-mix(in oklch, #fff 92%, transparent);
+      --rail-fill: color-mix(in oklch, var(--color-surface-1) 92%, transparent);
+      --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 92%, transparent);
     }
   }
 }
