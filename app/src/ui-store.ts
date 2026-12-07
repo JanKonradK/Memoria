@@ -87,6 +87,8 @@ export type TodayView = 'steps' | 'games';
 export const DEFAULT_TODAY_TAB_ORDER: readonly TodayView[] = ['steps', 'games'];
 /** Rearrangeable & toggleable widgets on Today's pinboard. */
 export type TodayWidgetId = 'pulse' | 'energy' | 'checkpoints' | 'active' | 'codes' | 'story' | 'upcoming';
+/** Phone placement for Today's pinboard rail relative to the Steps list. */
+export type TodayPinboardPlacement = 'above' | 'below';
 export const ALL_TODAY_WIDGETS: readonly TodayWidgetId[] = [
   'pulse',
   'energy',
@@ -245,6 +247,9 @@ interface UIStore {
   setTodayWidgets(widgets: readonly TodayWidgetId[]): void;
   toggleTodayWidget(id: TodayWidgetId): void;
   resetTodayWidgets(): void;
+  /** Where the compact pinboard rail sits on phones: above Steps (default) or below Steps. */
+  todayPinboardPlacement: TodayPinboardPlacement;
+  setTodayPinboardPlacement(placement: TodayPinboardPlacement): void;
   /** User-arranged order of Today's Bento Command Deck cards. Remembered on this device. */
   todayDeckOrder: readonly TodayDeckCardId[];
   setTodayDeckOrder(order: readonly TodayDeckCardId[]): void;
@@ -465,6 +470,8 @@ export const useUI = create<UIStore>()(
           return { todayWidgets: [...state.todayWidgets, id] };
         }),
       resetTodayWidgets: () => set({ todayWidgets: DEFAULT_TODAY_WIDGETS }),
+      todayPinboardPlacement: 'above',
+      setTodayPinboardPlacement: (todayPinboardPlacement) => set({ todayPinboardPlacement }),
       todayDeckOrder: DEFAULT_TODAY_DECK_ORDER,
       setTodayDeckOrder: (todayDeckOrder) =>
         set({ todayDeckOrder: readPermutation(todayDeckOrder, DEFAULT_TODAY_DECK_ORDER) }),
@@ -661,6 +668,7 @@ export const useUI = create<UIStore>()(
         todayView: state.todayView,
         todayTabOrder: state.todayTabOrder,
         todayWidgets: state.todayWidgets,
+        todayPinboardPlacement: state.todayPinboardPlacement,
         todayDeckOrder: state.todayDeckOrder,
         todaySideOrder: state.todaySideOrder,
         todayPace: state.todayPace,
@@ -724,6 +732,7 @@ export const useUI = create<UIStore>()(
           todayWidgets: Array.isArray(stored.todayWidgets)
             ? readSubset(stored.todayWidgets, ALL_TODAY_WIDGETS)
             : DEFAULT_TODAY_WIDGETS,
+          todayPinboardPlacement: stored.todayPinboardPlacement === 'below' ? 'below' : 'above',
           todayDeckOrder: readPermutation(stored.todayDeckOrder, DEFAULT_TODAY_DECK_ORDER),
           todaySideOrder: readPermutation(stored.todaySideOrder, DEFAULT_TODAY_SIDE_ORDER),
           todayPace: TODAY_PACES.includes(stored.todayPace as TodayPace) ? stored.todayPace! : 'full',

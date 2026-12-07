@@ -259,6 +259,81 @@
   flex: 1 1 12rem;
 }
 
+/* Compact phone toolbar and collapsed first-run banner so rows start above the fold. */
+.backlog-phone-tools {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+.backlog-phone-search {
+  width: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 44px;
+}
+.backlog-phone-lane {
+  flex: 0 1 auto;
+  min-height: 44px;
+  max-width: 6.5rem;
+}
+.backlog-phone-filter-btn {
+  flex: none;
+  white-space: nowrap;
+}
+.backlog-filter-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+.backlog-filter-toggles {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.backlog-filter-sheet .backlog-toggle {
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid var(--color-line-edge);
+}
+.backlog-filter-sheet .backlog-select {
+  width: 100%;
+  min-height: 44px;
+}
+.backlog-start-compact {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 52px;
+  padding: 4px 6px 4px 12px;
+}
+.backlog-start-compact .backlog-start-title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-meta);
+}
+.backlog-start-compact-end {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.backlog-start-dismiss {
+  display: inline-grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-ui-md);
+  color: var(--color-muted);
+}
+.backlog-start-dismiss:active {
+  background: var(--color-fill-2);
+}
+
 /* Done through its quest: the hollow tick names where from, and opens the ways to say otherwise. */
 .backlog-via {
   gap: 6px;

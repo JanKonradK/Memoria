@@ -257,3 +257,32 @@ export async function closeGuide(page: Page): Promise<void> {
   await page.keyboard.press('Escape');
   await expect(page.getByRole('dialog')).toHaveCount(0);
 }
+
+/**
+ * Verifies a touch control has a real >= min x min box AND that the center plus
+ * four inset corners actually hit the element (catching clipping or overlap).
+ */
+export async function expectTouchTarget(locator: Locator, min = 44): Promise<void> {
+  const box = await locator.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(min - 0.5);
+  expect(box!.height).toBeGreaterThanOrEqual(min - 0.5);
+  const ok = await locator.evaluate((el) => {
+    const rect = el.getBoundingClientRect();
+    const inset = 4;
+    const cx = rect.left + rect.width / 2;
+    const cy = rect.top + rect.height / 2;
+    const points: Array<[number, number]> = [
+      [cx, cy],
+      [cx, rect.top + inset],
+      [cx, rect.bottom - inset],
+      [rect.left + inset, cy],
+      [rect.right - inset, cy],
+    ];
+    return points.every(([x, y]) => {
+      const hit = document.elementFromPoint(x, y);
+      return Boolean(hit && (hit === el || el.contains(hit)));
+    });
+  });
+  expect(ok).toBe(true);
+}

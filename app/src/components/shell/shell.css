@@ -681,9 +681,9 @@
    pages pad their end so nothing hides behind either. */
 @media (orientation: portrait) {
   :root {
-    --dock-gap: 10px;
-    --dock-tabs-h: 62px;
-    --dock-shelf-h: 70px;
+    --dock-gap: 8px;
+    --dock-tabs-h: 56px;
+    --dock-shelf-h: 68px;
     --dock-h: calc(var(--dock-tabs-h) + var(--dock-gap) + env(safe-area-inset-bottom));
     /* The frame already clears the dock and the home indicator. */
     --dock-clear: 0px;
@@ -846,9 +846,9 @@
     min-width: 0;
     height: 100%;
     min-height: 0;
-    justify-content: flex-start;
-    gap: 5px;
-    padding-top: 9px;
+    justify-content: center;
+    gap: 3px;
+    padding-top: 0;
     border-radius: 0;
     font-size: 0.75rem;
   }
@@ -859,10 +859,10 @@
   :is(.rail-places, .rail-foot) .rail-view::before {
     content: '';
     position: absolute;
-    top: 4px;
+    top: 5px;
     left: 50%;
-    width: min(58px, calc(100% - 8px));
-    height: 32px;
+    width: min(52px, calc(100% - 8px));
+    height: 28px;
     border-radius: var(--dock-pill-radius);
     background: var(--dock-pill);
     box-shadow:
@@ -909,15 +909,31 @@
   .rail-badge {
     top: 2px;
     right: auto;
-    left: calc(50% + 8px);
+    left: calc(50% + 9px);
+    min-width: 18px;
+    height: 18px;
+    padding: 0 5px;
+    font-size: 0.6875rem;
+    line-height: 18px;
+    box-shadow: 0 0 0 2px var(--dock-fill-solid, var(--color-surface-1));
     z-index: 2;
   }
   .rail-dot {
-    top: 7px;
+    top: 5px;
     right: auto;
-    left: calc(50% + 9px);
+    left: calc(50% + 10px);
     z-index: 2;
   }
+}
+/* Opaque dock backing on touch and Android WebView where blur is disabled, so
+   scrolled page text never ghosts behind the floating dock (0 look-budget lines). */
+@media (orientation: portrait) and (pointer: coarse) {
+  .app-rail {
+    background: linear-gradient(var(--dock-fill), var(--dock-fill)), var(--color-surface-1);
+  }
+}
+:root[data-native='android'] .app-rail {
+  background: linear-gradient(var(--dock-fill), var(--dock-fill)), var(--color-surface-1);
 }
 /* A short phone keeps the dock lower. */
 @media (orientation: portrait) and (max-height: 640px) {
@@ -996,14 +1012,65 @@
   gap: 8px;
   margin-left: auto;
 }
+.page-bar-views {
+  display: contents;
+}
 @media (max-width: 767px) {
   .page-bar {
-    min-height: 60px;
-    gap: 10px 12px;
-    margin-bottom: 14px;
+    min-height: 0;
+    gap: 4px 8px;
+    margin-bottom: 10px;
+    padding: max(6px, env(safe-area-inset-top)) var(--page-gutter) 6px;
+  }
+  .page-bar:has(> .page-bar-views) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'title end'
+      'views views';
+    align-items: center;
+    row-gap: 4px;
+    column-gap: 8px;
+    top: calc(var(--nav-h) + env(safe-area-inset-top, 0px) - var(--bar-title-h, 0px));
+  }
+  .page-bar:has(> .page-bar-views) > .page-title {
+    grid-area: title;
+    flex-wrap: nowrap;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .page-bar:has(> .page-bar-views) > .page-bar-end {
+    grid-area: end;
+    gap: 2px;
+    margin-left: 0;
+  }
+  .page-bar:has(> .page-bar-views) > .page-bar-views {
+    grid-area: views;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+    width: 100%;
   }
   .page-title h1 {
-    font-size: 1.5rem;
+    font-size: 1.375rem;
+    white-space: nowrap;
+  }
+  .page-title-meta {
+    font-size: var(--text-caption);
+    font-weight: 600;
+    color: var(--color-muted);
+    white-space: nowrap;
+  }
+  .page-title-sub {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+@media (max-width: 479px) {
+  .page-title-sub {
+    display: none;
   }
 }
 
@@ -1225,6 +1292,8 @@
   }
   .game-bar .page-bar-end {
     order: 2;
+    align-items: center;
+    gap: 2px;
   }
   .game-tabs {
     order: 3;
@@ -1234,13 +1303,13 @@
   }
   .game-tab {
     min-height: 44px;
-    padding: 0 12px;
+    padding: 0 11px;
     border-radius: 0;
     background: transparent !important;
   }
   .game-tab-underline::after {
-    left: 12px;
-    right: 12px;
+    left: 11px;
+    right: 11px;
     bottom: 0;
   }
 }

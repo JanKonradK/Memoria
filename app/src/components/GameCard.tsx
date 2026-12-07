@@ -377,6 +377,7 @@ function TaskRow({
   color,
   now,
   showDeadline,
+  showTick = true,
   onToggle,
 }: {
   item: ChecklistItem;
@@ -389,6 +390,7 @@ function TaskRow({
    * row is what made a shared reset look like a per-task lockout.
    */
   showDeadline: boolean;
+  showTick?: boolean;
   onToggle: () => void;
 }) {
   const left = item.resetAt - now;
@@ -419,7 +421,7 @@ function TaskRow({
           {fmtDur(left)}
         </span>
       )}
-      <CompletionTick done={item.done} color={color} />
+      {showTick && <CompletionTick done={item.done} color={color} />}
     </button>
   );
 }
@@ -755,16 +757,19 @@ export function QuickSpendControls({
   return (
     <>
       {!game.paused && primaryEnergy && quickChips.length > 0 && (
-        <div className="mt-2 flex flex-wrap gap-1.5" aria-label={`${game.name} quick energy adjustments`}>
+        <div
+          className="mt-2 grid grid-cols-2 gap-1.5 sm:flex sm:flex-wrap"
+          aria-label={`${game.name} quick energy adjustments`}
+        >
           {quickChips.map((chip) => (
             <Tooltip key={chip.id} content={`${chip.delta > 0 ? '+' : ''}${chip.delta} ${primaryEnergy.name}`}>
               <button
                 type="button"
                 onClick={() => actions.adjustEnergy(primaryEnergy.id, chip.delta)}
-                className="min-h-11 rounded-ui-lg bg-fill-2 px-3 py-2 text-meta font-semibold text-fg-soft ring-1 ring-line-hairline transition hover:bg-fill-3 hover:text-fg fine:min-h-8 fine:py-1"
+                className="flex min-h-11 items-center justify-between gap-1 rounded-ui-lg bg-fill-2 px-3 py-2 text-meta font-semibold text-fg-soft ring-1 ring-line-hairline transition hover:bg-fill-3 hover:text-fg sm:inline-flex sm:justify-center fine:min-h-8 fine:py-1"
               >
-                {chip.label}{' '}
-                <span className="tabular-nums text-dim">{chip.delta > 0 ? `+${chip.delta}` : chip.delta}</span>
+                <span className="truncate">{chip.label}</span>{' '}
+                <span className="shrink-0 tabular-nums text-dim">{chip.delta > 0 ? `+${chip.delta}` : chip.delta}</span>
               </button>
             </Tooltip>
           ))}
@@ -945,6 +950,10 @@ function LinkedTaskRow({
     actions.setTaskDone(item.taskId, item.periodKey, true);
     setOpened(false);
   };
+  const toggle = () => {
+    haptic();
+    actions.setTaskDone(item.taskId, item.periodKey, !item.done);
+  };
   return (
     <div className="flex flex-wrap items-center gap-1">
       <div className="min-w-0 flex-1">
@@ -953,6 +962,7 @@ function LinkedTaskRow({
           color={color}
           now={now}
           showDeadline={showDeadline}
+          showTick={false}
           onToggle={() => actions.setTaskDone(item.taskId, item.periodKey, !item.done)}
         />
       </div>
@@ -998,6 +1008,16 @@ function LinkedTaskRow({
             </a>
           </Tooltip>
         ))}
+      {/* Keep the tick flush to the right edge so every row's tick aligns in one column. */}
+      <button
+        type="button"
+        aria-label={item.done ? `Reopen ${item.name}` : `Mark ${item.name} done`}
+        aria-pressed={item.done}
+        onClick={toggle}
+        className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-ui-md px-1.5 transition hover:bg-fill-2 fine:min-h-8"
+      >
+        <CompletionTick done={item.done} color={color} />
+      </button>
       {checkIn.failure && !item.done && <CheckInFailureNote failure={checkIn.failure} className="basis-full pl-1" />}
     </div>
   );

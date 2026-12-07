@@ -13,8 +13,12 @@ function useMeasuredBarHeight() {
   useEffect(() => {
     const node = ref.current;
     if (!node) return;
-    const measure = () =>
+    const measure = () => {
+      const views = node.querySelector<HTMLElement>(':scope > .page-bar-views');
+      const titleH = views && views.offsetTop > 0 ? Math.max(0, views.offsetTop - 4) : 0;
+      node.style.setProperty('--bar-title-h', `${titleH}px`);
       publish(node.getBoundingClientRect().height + (Number.parseFloat(getComputedStyle(node).top) || 0));
+    };
     measure();
     // Turning the screen moves the rail without resizing the bar.
     window.addEventListener('resize', measure);
@@ -59,4 +63,12 @@ export function PageTitle({ children, sub, meta }: { children: ReactNode; sub?: 
 /** Pushes what follows to the bar's end. */
 export function PageBarEnd({ children }: { children: ReactNode }) {
   return <div className="page-bar-end">{children}</div>;
+}
+
+/**
+ * Secondary row on phones (view switcher, primary mode control); transparent
+ * inline container on desktop so existing single-row layouts stay unchanged.
+ */
+export function PageBarViews({ children, className = '' }: { children: ReactNode; className?: string }) {
+  return <div className={`page-bar-views ${className}`.trim()}>{children}</div>;
 }

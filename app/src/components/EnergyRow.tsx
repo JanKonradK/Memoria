@@ -605,14 +605,16 @@ export const EnergyRow = memo(function EnergyRow({
                 >
                   Spent all
                 </button>
-                <button
-                  type="button"
-                  className={QUICK_SET}
-                  aria-label={`${res.name} full`}
-                  onClick={() => commitWithUndo(res.cap, `${res.name} set to full`)}
-                >
-                  Full
-                </button>
+                {!proj.isFull && (
+                  <button
+                    type="button"
+                    className={QUICK_SET}
+                    aria-label={`${res.name} full`}
+                    onClick={() => commitWithUndo(res.cap, `${res.name} set to full`)}
+                  >
+                    Full
+                  </button>
+                )}
               </span>
             )}
             {note && (

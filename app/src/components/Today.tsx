@@ -33,7 +33,7 @@ import { TodayNotices } from './TodayNotices';
 import { TodayCodes } from './TodayCodes';
 import { ProgressBar } from './primitives';
 import { Btn, Page, Segmented, Tooltip } from './ui';
-import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
+import { PageBar, PageBarEnd, PageBarViews, PageTitle } from './shell/PageBar';
 import { TodaySteps } from './today/TodaySteps';
 import { NextInStory, useNextInStory } from './today/NextInStory';
 import { ModeControl } from './today/ModeControl';
@@ -77,7 +77,7 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
   const tone = left == null ? 'idle' : left <= 0 ? 'danger' : actLeft! < URGENT_MS ? 'warn' : 'calm';
   const compact = useMediaQuery('(max-width: 479px)');
   // The dailies ring matches the logo, so both ends of the row carry the same weight.
-  const badge = compact ? 48 : 60;
+  const badge = compact ? 40 : 60;
   const descriptionId = `today-priority-${encodeURIComponent(game.id)}`;
   const summary = [
     game.paused && 'Paused',
@@ -485,31 +485,42 @@ export function TodayPage({ now }: { now: number }) {
         >
           Today
         </PageTitle>
-        <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
+        {!phone && <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />}
         {order.length > 0 && (
-          <Segmented
-            value={view}
-            onChange={(next) => setView(next)}
-            onReorder={setTabOrder}
-            ariaLabel="Today view"
-            className="view-switch"
-            options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
-          />
+          <PageBarViews>
+            <Segmented
+              value={view}
+              onChange={(next) => setView(next)}
+              onReorder={setTabOrder}
+              ariaLabel="Today view"
+              layout={phone ? 'fill' : 'fit'}
+              className="view-switch"
+              options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
+            />
+            <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />
+          </PageBarViews>
         )}
-        {order.length > 0 && <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />}
-        {order.length > 0 && view === 'steps' && <WidgetPicker />}
-        <SweepButton items={checklist} />
-        {plan.total > 0 && !phone && (
+        {!phone && order.length > 0 && view === 'steps' && <WidgetPicker />}
+        {!phone && <SweepButton items={checklist} />}
+        {phone ? (
           <PageBarEnd>
-            <span className="today-progress">
-              <span className="numeral">
-                {doneCount} of {plan.total} done
-              </span>
-              <span className="today-progress-tube" aria-hidden>
-                <span style={{ transform: `scaleX(${doneCount / plan.total})` }} />
-              </span>
-            </span>
+            <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
+            {order.length > 0 && view === 'steps' && <WidgetPicker compact />}
+            <SweepButton items={checklist} />
           </PageBarEnd>
+        ) : (
+          plan.total > 0 && (
+            <PageBarEnd>
+              <span className="today-progress">
+                <span className="numeral">
+                  {doneCount} of {plan.total} done
+                </span>
+                <span className="today-progress-tube" aria-hidden>
+                  <span style={{ transform: `scaleX(${doneCount / plan.total})` }} />
+                </span>
+              </span>
+            </PageBarEnd>
+          )
         )}
       </PageBar>
       <TodayNotices />

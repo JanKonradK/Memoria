@@ -1,4 +1,6 @@
 import { ALL_TODAY_WIDGETS, useUI, type TodayWidgetId } from '../../ui-store';
+import { useMediaQuery } from '../../hooks';
+import { moveItem } from '../../util';
 import { Popover } from '../primitives';
 import { Btn, Toggle } from '../ui';
 
@@ -13,13 +15,27 @@ export const WIDGET_CATALOG: Readonly<Record<TodayWidgetId, { title: string; blu
 };
 
 /**
- * Today pinboard customizer: lets the user toggle any widget on or off and
- * reset the board layout in one click.
+ * Today pinboard customizer: lets the user toggle any widget on or off,
+ * reorder pinned widgets with touch/keyboard buttons, choose mobile rail
+ * placement, and reset the board layout in one click.
  */
-export function WidgetPicker() {
+export function WidgetPicker({ compact = false }: { compact?: boolean }) {
   const pinned = useUI((ui) => ui.todayWidgets);
+  const setWidgets = useUI((ui) => ui.setTodayWidgets);
   const toggle = useUI((ui) => ui.toggleTodayWidget);
   const reset = useUI((ui) => ui.resetTodayWidgets);
+  const placement = useUI((ui) => ui.todayPinboardPlacement);
+  const setPlacement = useUI((ui) => ui.setTodayPinboardPlacement);
+  const phone = useMediaQuery('(max-width: 767px)');
+
+  const orderedIds: TodayWidgetId[] = [...pinned, ...ALL_TODAY_WIDGETS.filter((id) => !pinned.includes(id))];
+  const movePinned = (id: TodayWidgetId, delta: -1 | 1) => {
+    const index = pinned.indexOf(id);
+    const target = pinned[index + delta];
+    if (index < 0 || !target) return;
+    const next = moveItem(pinned, id, target);
+    if (next) setWidgets(next);
+  };
 
   return (
     <Popover
@@ -27,11 +43,11 @@ export function WidgetPicker() {
       align="end"
       className="today-widgets-panel"
       trigger={(props) => (
-        <button type="button" className="today-mode today-widgets-btn" {...props}>
+        <button type="button" className="today-mode today-widgets-btn" data-compact={compact || undefined} {...props}>
           <svg
             viewBox="0 0 16 16"
             aria-hidden
-            className="h-3.5 w-3.5"
+            className="h-3.5 w-3.5 shrink-0"
             fill="none"
             stroke="currentColor"
             strokeWidth="1.5"
@@ -41,7 +57,7 @@ export function WidgetPicker() {
             <rect x="2" y="9" width="5" height="5" rx="1.2" />
             <rect x="9" y="9" width="5" height="5" rx="1.2" />
           </svg>
-          <span>Widgets</span>
+          <span className={compact ? 'sr-only' : undefined}>Widgets</span>
           <span className="today-widgets-count numeral">
             {pinned.length}/{ALL_TODAY_WIDGETS.length}
           </span>
@@ -55,22 +71,62 @@ export function WidgetPicker() {
             Reset
           </Btn>
         </div>
+        {phone && (
+          <div className="today-widgets-item">
+            <div className="min-w-0 flex-1">
+              <div className="text-meta font-semibold text-fg">Pinboard below steps</div>
+              <div className="text-label text-muted">Start directly on your Steps list on phones</div>
+            </div>
+            <Toggle
+              checked={placement === 'below'}
+              onChange={(below) => setPlacement(below ? 'below' : 'above')}
+              ariaLabel="Pinboard below steps"
+            />
+          </div>
+        )}
         <ul className="today-widgets-list">
-          {ALL_TODAY_WIDGETS.map((id) => {
+          {orderedIds.map((id) => {
             const meta = WIDGET_CATALOG[id];
-            const on = pinned.includes(id);
+            const pinIndex = pinned.indexOf(id);
+            const on = pinIndex >= 0;
             return (
               <li key={id} className="today-widgets-item">
                 <div className="min-w-0 flex-1">
                   <div className="text-meta font-semibold text-fg">{meta.title}</div>
                   <div className="text-label text-muted">{meta.blurb}</div>
                 </div>
+                {on && (
+                  <span className="today-widgets-order">
+                    <button
+                      type="button"
+                      className="today-widgets-move"
+                      aria-label={`Move ${meta.title} up`}
+                      disabled={pinIndex === 0}
+                      onClick={() => movePinned(id, -1)}
+                    >
+                      ↑
+                    </button>
+                    <button
+                      type="button"
+                      className="today-widgets-move"
+                      aria-label={`Move ${meta.title} down`}
+                      disabled={pinIndex === pinned.length - 1}
+                      onClick={() => movePinned(id, 1)}
+                    >
+                      ↓
+                    </button>
+                  </span>
+                )}
                 <Toggle checked={on} onChange={() => toggle(id)} ariaLabel={meta.title} />
               </li>
             );
           })}
         </ul>
-        <p className="text-label text-muted">Drag any pinned widget on Today to rearrange.</p>
+        <p className="text-label text-muted">
+          {phone
+            ? 'Use the arrows to reorder widgets, or tap any widget header on Today to expand it.'
+            : 'Drag any pinned widget on Today or use the arrows above to rearrange.'}
+        </p>
       </div>
     </Popover>
   );

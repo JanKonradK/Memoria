@@ -28,7 +28,17 @@ export default defineConfig({
       name: 'android-s23',
       use: {
         ...devices['Pixel 7'],
-        viewport: { width: 412, height: 915 },
+        viewport: { width: 384, height: 824 },
+        screen: { width: 384, height: 824 },
+      },
+    },
+    {
+      name: 'phone-360',
+      testMatch: /mobile-layout-budget\.spec\.ts/,
+      use: {
+        ...devices['Pixel 7'],
+        viewport: { width: 360, height: 800 },
+        screen: { width: 360, height: 800 },
       },
     },
     {

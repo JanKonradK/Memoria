@@ -1,4 +1,14 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
+import { useMediaQuery } from '../../hooks';
 import { Chevron, Pill, Row, ROW_MAX_INDENT, Tick } from '../primitives';
 import { useContextMenu, type ContextMenuEntry } from './ContextMenu';
 
@@ -44,6 +54,7 @@ export interface ActiveNowChip {
 }
 
 export const TREE_ROW_HEIGHT = 44;
+export const TREE_PHONE_ROW_HEIGHT = 64;
 export const TREE_OVERSCAN = 10;
 
 /** The rows to mount for a scroll position: what is on screen and `overscan` either side. */
@@ -84,6 +95,7 @@ function TreeRowItem({
   position,
   rowHeight,
   color,
+  phone,
   getRowMenu,
   onActivateRow,
   onOpen,
@@ -99,6 +111,7 @@ function TreeRowItem({
   position: { pos: number; size: number };
   rowHeight: number;
   color: string;
+  phone: boolean;
   getRowMenu?: (row: TreeListRow) => readonly ContextMenuEntry[] | null;
   onActivateRow: (ref: string) => void;
   onOpen?: (row: TreeListRow) => void;
@@ -121,6 +134,52 @@ function TreeRowItem({
     onActivateRow(row.ref);
     return { label: row.title, items };
   });
+  const phoneMetaItems: ReactNode[] = [];
+  if (phone) {
+    if (row.progress) {
+      phoneMetaItems.push(
+        <span key="prog" className="ws-tree-progress">
+          {row.progress.done}/{row.progress.total}
+        </span>,
+      );
+    }
+    if (row.deadline) {
+      phoneMetaItems.push(
+        <span key="dl" className="ws-tree-meta-dl" data-tone={row.deadline.tone}>
+          ends {row.deadline.label}
+        </span>,
+      );
+    }
+    if (row.lockedBy?.[0]) {
+      phoneMetaItems.push(
+        <span
+          key="lock"
+          data-lock={row.lockedBy[0].ref}
+          onClick={(event) => {
+            event.stopPropagation();
+            onJumpRef?.(row.lockedBy![0]!.ref);
+          }}
+        >
+          Needs {row.lockedBy[0].title}
+        </span>,
+      );
+    }
+    if (missable) {
+      phoneMetaItems.push(
+        <span key="miss" className="ws-tree-meta-warn" data-missable={row.missableCount}>
+          ★ missable
+        </span>,
+      );
+    }
+    if (row.subtitle) phoneMetaItems.push(<span key="sub">{row.subtitle}</span>);
+    if (row.syncHint) {
+      phoneMetaItems.push(
+        <span key="sync" className="ws-tree-sync" data-sync-hint>
+          {row.syncHint}
+        </span>,
+      );
+    }
+  }
   return (
     <Row
       role="treeitem"
@@ -128,6 +187,7 @@ function TreeRowItem({
       data-kind={row.kind}
       data-status={row.status}
       data-selected={selected || undefined}
+      data-phone-row={phone || undefined}
       tabIndex={active ? 0 : -1}
       aria-level={row.indent + 1}
       aria-posinset={position.pos}
@@ -147,17 +207,19 @@ function TreeRowItem({
       {...menu}
       leading={
         <>
-          <span
-            className="ws-tree-twisty"
-            aria-hidden
-            onClick={(event) => {
-              if (!row.hasChildren) return;
-              event.stopPropagation();
-              onToggleExpand(row);
-            }}
-          >
-            {row.hasChildren && <Chevron open={row.expanded} />}
-          </span>
+          {(!phone || row.hasChildren) && (
+            <span
+              className="ws-tree-twisty"
+              aria-hidden
+              onClick={(event) => {
+                if (!row.hasChildren) return;
+                event.stopPropagation();
+                onToggleExpand(row);
+              }}
+            >
+              {row.hasChildren && <Chevron open={row.expanded} />}
+            </span>
+          )}
           <span
             className="ws-tree-tick"
             aria-hidden
@@ -187,7 +249,18 @@ function TreeRowItem({
         </>
       }
       meta={
-        row.subtitle || row.syncHint ? (
+        phone ? (
+          phoneMetaItems.length > 0 ? (
+            <span className="ws-tree-phone-meta">
+              {phoneMetaItems.map((item, itemIndex) => (
+                <span key={itemIndex} className="ws-tree-phone-meta-part">
+                  {itemIndex > 0 && <span aria-hidden> · </span>}
+                  {item}
+                </span>
+              ))}
+            </span>
+          ) : undefined
+        ) : row.subtitle || row.syncHint ? (
           <>
             {row.subtitle}
             {row.syncHint && (
@@ -199,49 +272,8 @@ function TreeRowItem({
         ) : undefined
       }
       trailing={
-        <>
-          {/* Spans, never buttons: a treeitem holds no controls of its own. The peek has the buttons. */}
-          {row.lockedBy?.[0] && (
-            <span
-              className="ws-tree-chip"
-              data-lock={row.lockedBy[0].ref}
-              aria-hidden
-              onClick={(event) => {
-                event.stopPropagation();
-                onJumpRef?.(row.lockedBy![0]!.ref);
-              }}
-            >
-              <Pill variant="warn">Needs {row.lockedBy[0].title}</Pill>
-            </span>
-          )}
-          {row.related?.[0] && (
-            <span
-              className="ws-tree-chip"
-              data-related={row.related[0].ref}
-              aria-hidden
-              onClick={(event) => {
-                event.stopPropagation();
-                onJumpRef?.(row.related![0]!.ref);
-              }}
-            >
-              <Pill variant="muted">↔ {row.related[0].kind === 'event' ? 'Event' : 'Quest'}</Pill>
-            </span>
-          )}
-          {missable && (
-            <span className="ws-tree-missable" data-missable={row.missableCount} aria-hidden>
-              <Pill variant="warn">★ missable</Pill>
-            </span>
-          )}
-          {row.badges?.map((badge) => (
-            <Pill key={badge}>{badge}</Pill>
-          ))}
-          {row.deadline && <Pill variant={row.deadline.tone ?? 'neutral'}>{row.deadline.label}</Pill>}
-          {row.progress && (
-            <span className="ws-tree-progress">
-              {row.progress.done}/{row.progress.total}
-            </span>
-          )}
-          {row.hasChildren && (
+        phone ? (
+          row.hasChildren ? (
             <span
               className="ws-tree-zoom"
               data-zoom={row.ref}
@@ -255,8 +287,67 @@ function TreeRowItem({
                 <path d="M3 8h8m-3-3 3 3-3 3" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
             </span>
-          )}
-        </>
+          ) : undefined
+        ) : (
+          <>
+            {/* Spans, never buttons: a treeitem holds no controls of its own. The peek has the buttons. */}
+            {row.lockedBy?.[0] && (
+              <span
+                className="ws-tree-chip"
+                data-lock={row.lockedBy[0].ref}
+                aria-hidden
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onJumpRef?.(row.lockedBy![0]!.ref);
+                }}
+              >
+                <Pill variant="warn">Needs {row.lockedBy[0].title}</Pill>
+              </span>
+            )}
+            {row.related?.[0] && (
+              <span
+                className="ws-tree-chip"
+                data-related={row.related[0].ref}
+                aria-hidden
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onJumpRef?.(row.related![0]!.ref);
+                }}
+              >
+                <Pill variant="muted">↔ {row.related[0].kind === 'event' ? 'Event' : 'Quest'}</Pill>
+              </span>
+            )}
+            {missable && (
+              <span className="ws-tree-missable" data-missable={row.missableCount} aria-hidden>
+                <Pill variant="warn">★ missable</Pill>
+              </span>
+            )}
+            {row.badges?.map((badge) => (
+              <Pill key={badge}>{badge}</Pill>
+            ))}
+            {row.deadline && <Pill variant={row.deadline.tone ?? 'neutral'}>{row.deadline.label}</Pill>}
+            {row.progress && (
+              <span className="ws-tree-progress">
+                {row.progress.done}/{row.progress.total}
+              </span>
+            )}
+            {row.hasChildren && (
+              <span
+                className="ws-tree-zoom"
+                data-zoom={row.ref}
+                aria-hidden
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onZoom(row.ref);
+                }}
+              >
+                <svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden>
+                  <path d="M3 8h8m-3-3 3 3-3 3" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              </span>
+            )}
+          </>
+        )
       }
     />
   );
@@ -304,28 +395,93 @@ export function TreeList({
   viewportHeight?: number;
   color?: string;
 }) {
+  const phone = useMediaQuery('(max-width: 767px)');
+  const effectiveRowHeight = phone ? Math.max(rowHeight, TREE_PHONE_ROW_HEIGHT) : rowHeight;
   const viewportRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [measured, setMeasured] = useState(0);
+  const [pageRange, setPageRange] = useState<{ start: number; end: number }>(() =>
+    treeWindow(rows.length, 0, viewportHeight, effectiveRowHeight, Math.min(overscan, 6)),
+  );
   const [activeRef, setActiveRef] = useState<string | null>(null);
   const focusPending = useRef(false);
   const positions = useMemo(() => siblingPositions(rows), [rows]);
-  const total = rows.length * rowHeight;
+  const total = rows.length * effectiveRowHeight;
   const height = Math.min(total, viewportHeight);
   const viewport = measured || height;
-  const { start, end } = treeWindow(rows.length, scrollTop, viewport, rowHeight, overscan);
+  const desktopRange = treeWindow(rows.length, scrollTop, viewport, effectiveRowHeight, overscan);
+  const rawRange = phone ? pageRange : desktopRange;
+  const start = Math.min(rawRange.start, rows.length);
+  const end = Math.min(rawRange.end, rows.length);
   const activeIndex = Math.max(
     0,
     rows.findIndex((row) => row.ref === activeRef),
   );
 
-  useLayoutEffect(() => {
+  const computePageRange = useCallback(() => {
     const element = viewportRef.current;
-    if (!element || typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(() => setMeasured(element.clientHeight));
-    observer.observe(element);
-    return () => observer.disconnect();
-  }, []);
+    if (!element) return;
+    if (rows.length === 0) {
+      setPageRange((prev) => (prev.start === 0 && prev.end === 0 ? prev : { start: 0, end: 0 }));
+      return;
+    }
+    const rect = element.getBoundingClientRect();
+    const vh = window.innerHeight || viewportHeight;
+    const phoneOverscan = Math.min(overscan, 6);
+    const pad = phoneOverscan * effectiveRowHeight;
+    const next =
+      rect.bottom < -pad || rect.top > vh + pad
+        ? { start: 0, end: 0 }
+        : treeWindow(
+            rows.length,
+            Math.max(0, -rect.top),
+            Math.max(effectiveRowHeight, Math.min(total, vh - rect.top) - Math.max(0, -rect.top)),
+            effectiveRowHeight,
+            phoneOverscan,
+          );
+    setPageRange((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+  }, [rows.length, viewportHeight, overscan, effectiveRowHeight, total]);
+
+  useLayoutEffect(() => {
+    if (!phone) {
+      const element = viewportRef.current;
+      if (!element || typeof ResizeObserver === 'undefined') return;
+      const observer = new ResizeObserver(() => setMeasured(element.clientHeight));
+      observer.observe(element);
+      return () => observer.disconnect();
+    }
+    computePageRange();
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        computePageRange();
+      });
+    };
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+    };
+  }, [phone, computePageRange]);
+
+  // Deep-link / focus jump on phones: scroll the window so the selected row enters the mounted range.
+  useEffect(() => {
+    if (!phone || !selectedRef) return;
+    const idx = rows.findIndex((row) => row.ref === selectedRef);
+    const element = viewportRef.current;
+    if (idx < 0 || !element) return;
+    const rect = element.getBoundingClientRect();
+    const rowTop = rect.top + idx * effectiveRowHeight;
+    const vh = window.innerHeight || viewportHeight;
+    if (rowTop < 80 || rowTop + effectiveRowHeight > vh - 80) {
+      window.scrollTo({ top: Math.max(0, window.scrollY + rowTop - vh / 2) });
+      computePageRange();
+    }
+  }, [phone, selectedRef, rows, effectiveRowHeight, viewportHeight, computePageRange]);
 
   useEffect(() => {
     if (!focusPending.current) return;
@@ -340,14 +496,23 @@ export function TreeList({
     const row = rows[Math.max(0, Math.min(rows.length - 1, index))];
     const element = viewportRef.current;
     if (!row) return;
-    const at = rows.indexOf(row) * rowHeight;
+    const at = rows.indexOf(row) * effectiveRowHeight;
     if (element) {
-      let next = element.scrollTop;
-      if (at < next) next = at;
-      else if (at + rowHeight > next + viewport) next = at + rowHeight - viewport;
-      if (next !== element.scrollTop) {
-        element.scrollTop = next;
-        setScrollTop(next);
+      if (phone) {
+        const rect = element.getBoundingClientRect();
+        const rowTop = rect.top + at;
+        const vh = window.innerHeight || viewportHeight;
+        if (rowTop < 100) window.scrollBy(0, rowTop - 120);
+        else if (rowTop + effectiveRowHeight > vh - 80) window.scrollBy(0, rowTop + effectiveRowHeight - (vh - 100));
+        computePageRange();
+      } else {
+        let next = element.scrollTop;
+        if (at < next) next = at;
+        else if (at + effectiveRowHeight > next + viewport) next = at + effectiveRowHeight - viewport;
+        if (next !== element.scrollTop) {
+          element.scrollTop = next;
+          setScrollTop(next);
+        }
       }
     }
     focusPending.current = true;
@@ -443,8 +608,9 @@ export function TreeList({
         role="tree"
         aria-label={label}
         className="ws-tree-viewport"
-        style={{ height }}
-        onScroll={(event) => setScrollTop(event.currentTarget.scrollTop)}
+        data-page-scroll={phone || undefined}
+        style={phone ? undefined : { height }}
+        onScroll={phone ? undefined : (event) => setScrollTop(event.currentTarget.scrollTop)}
         onKeyDown={onKeyDown}
       >
         <div className="ws-tree-space" style={{ height: total }}>
@@ -458,8 +624,9 @@ export function TreeList({
                 active={index === activeIndex}
                 selected={row.ref === selectedRef}
                 position={positions[index]!}
-                rowHeight={rowHeight}
+                rowHeight={effectiveRowHeight}
                 color={color}
+                phone={phone}
                 getRowMenu={getRowMenu}
                 onActivateRow={setActiveRef}
                 onOpen={onOpen}

@@ -124,19 +124,38 @@ test('four tree games: virtualized Backlog, accessible Achievements, and a media
   };
   await checkMountedCaps();
 
-  // Scroll every tree top to bottom and back, then switch Backlog views, recording frames.
+  // Scroll through the tree top to bottom and back, then switch Backlog views, recording frames.
   const views = page.getByRole('radiogroup', { name: 'Backlog view' });
+  const phone = (page.viewportSize()?.width ?? 1280) <= 767;
   await startFrames(page);
-  for (let index = 0; index < (await trees.count()); index++) {
-    const tree = trees.nth(index);
-    for (let step = 0; step < 20; step++) {
-      await tree.evaluate((element) => element.scrollBy(0, element.clientHeight / 2));
+  if (phone) {
+    // Phones use page-scroll windowing (no nested 480px tree scroller): scroll the window and confirm real row recycling.
+    const beforeRefs = await items.evaluateAll((list) => list.map((el) => el.getAttribute('data-ref')));
+    for (let step = 0; step < 24; step++) {
+      await page.evaluate(() => window.scrollBy(0, window.innerHeight * 0.6));
       await nextFrame(page);
     }
+    const scrolledY = await page.evaluate(() => window.scrollY);
+    expect(scrolledY).toBeGreaterThan(400);
     await checkMountedCaps();
-    for (let step = 0; step < 20; step++) {
-      await tree.evaluate((element) => element.scrollBy(0, -element.clientHeight / 2));
+    const afterRefs = await items.evaluateAll((list) => list.map((el) => el.getAttribute('data-ref')));
+    expect(afterRefs).not.toEqual(beforeRefs);
+    for (let step = 0; step < 24; step++) {
+      await page.evaluate(() => window.scrollBy(0, -window.innerHeight * 0.6));
       await nextFrame(page);
+    }
+  } else {
+    for (let index = 0; index < (await trees.count()); index++) {
+      const tree = trees.nth(index);
+      for (let step = 0; step < 20; step++) {
+        await tree.evaluate((element) => element.scrollBy(0, element.clientHeight / 2));
+        await nextFrame(page);
+      }
+      await checkMountedCaps();
+      for (let step = 0; step < 20; step++) {
+        await tree.evaluate((element) => element.scrollBy(0, -element.clientHeight / 2));
+        await nextFrame(page);
+      }
     }
   }
   for (const view of ['Ending soon', 'By deadline', 'Tree'] as const) {

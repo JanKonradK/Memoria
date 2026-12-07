@@ -744,13 +744,25 @@
 }
 
 @media (max-width: 639px) {
+  .cal-month-nav {
+    gap: 0.125rem;
+  }
   .cal-month-title {
+    order: -1;
     min-width: 0;
     flex: 1;
+    text-align: start;
+  }
+  .cal-nav-button {
+    border-color: transparent;
+    background: transparent;
+  }
+  .cal-month-nav > :last-child {
+    margin-inline-start: 0;
   }
   .cal-month-summary {
     flex-basis: 100%;
-    margin: 0.25rem 0 0;
+    margin: 0.125rem 0 0;
   }
   .cal-weekdays span {
     padding: 0;
@@ -762,23 +774,25 @@
   .cal-cell {
     align-items: center;
     gap: 4px;
-    padding: 6px 0 4px;
+    padding: 6px 2px 4px;
   }
   .cal-cell-head {
+    width: 100%;
     justify-content: center;
   }
   .cal-cell-marks {
-    top: 2px;
-    right: 1px;
+    top: 1px;
+    right: 2px;
+    gap: 3px;
     transform: none;
   }
   .cal-cell-marks .cal-hatch {
-    width: 7px;
-    height: 7px;
-  }
-  .cal-cell-marks .cal-diamond {
     width: 6px;
     height: 6px;
+  }
+  .cal-cell-marks .cal-diamond {
+    width: 5px;
+    height: 5px;
   }
   .cal-ends,
   .cal-starts {

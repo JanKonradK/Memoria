@@ -376,6 +376,7 @@ export function Segmented<T extends string>({
   value,
   onChange,
   onReorder,
+  layout = 'fit',
   ariaLabel,
   className = '',
 }: {
@@ -389,6 +390,8 @@ export function Segmented<T extends string>({
   onChange: (value: T) => void;
   /** When supplied, tabs can be dragged or reordered with Alt+ArrowLeft/Right. */
   onReorder?: (nextOrder: T[]) => void;
+  /** `fit` sizes to labels, `fill` divides width equally, `scroll` scrolls horizontally without wrapping. */
+  layout?: 'fit' | 'fill' | 'scroll';
   ariaLabel: string;
   className?: string;
 }) {
@@ -396,8 +399,14 @@ export function Segmented<T extends string>({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const [dragging, setDragging] = useState<T | null>(null);
   const [over, setOver] = useState<T | null>(null);
-  const orderKey = `${value}:${options.map((o) => o.value).join(',')}`;
+  const orderKey = `${value}:${layout}:${options.map((o) => o.value).join(',')}`;
   const indicator = useSlidingIndicator(rootRef, '[data-state="on"]', orderKey, reducedMotion);
+
+  useEffect(() => {
+    if (layout !== 'scroll') return;
+    const active = rootRef.current?.querySelector<HTMLElement>('[data-state="on"]');
+    active?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  }, [layout, value]);
 
   const onKeyDownCapture = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (event.ctrlKey || event.metaKey || event.shiftKey) return;
@@ -450,6 +459,7 @@ export function Segmented<T extends string>({
       }}
       onKeyDownCapture={onKeyDownCapture}
       ref={rootRef}
+      data-layout={layout}
       // The track is --control-h tall, level with a Btn, Select or TextInput beside it (index.css).
       className={`ui-segmented relative inline-flex min-h-(--control-h) items-stretch rounded-ui-full bg-inset ${className}`.trim()}
       aria-label={ariaLabel}
@@ -460,6 +470,7 @@ export function Segmented<T extends string>({
           <ToggleGroupPrimitive.Item
             key={option.value}
             value={option.value}
+            aria-label={typeof option.label === 'string' ? option.label : undefined}
             disabled={option.disabled}
             draggable={Boolean(onReorder) && !option.disabled}
             data-drag-over={onReorder && over === option.value && dragging !== option.value ? '' : undefined}
@@ -604,7 +615,7 @@ const BTN_SIZES: Record<BtnSize, string> = {
 
 /** A button's look, for the few controls that must be another element (a file picker's label). */
 export function btnClass(kind: BtnKind = 'ghost', size: BtnSize = 'md'): string {
-  return `btn-compact rounded-ui-md text-caption font-semibold transition active:scale-[0.97] disabled:opacity-40 ${BTN_SIZES[size]} ${BTN_KINDS[kind]}`;
+  return `btn-ui btn-size-${size} btn-kind-${kind} btn-compact rounded-ui-md text-caption font-semibold transition active:scale-[0.97] disabled:opacity-40 ${BTN_SIZES[size]} ${BTN_KINDS[kind]}`;
 }
 
 export function Btn({

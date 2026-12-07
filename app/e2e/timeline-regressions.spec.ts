@@ -110,10 +110,10 @@ test('today is raised in the ruler, the now line runs through it, and Today brin
   await expect(today).toHaveCount(1);
 });
 
-test('a bar is ticked done from the keyboard and fades in place', async ({ page }, info) => {
+test('a bar is ticked done from the keyboard and fades in place', async ({ page }) => {
   test.skip(
-    info.project.name === 'android-s23' || (page.viewportSize()?.width ?? 0) < 1024,
-    'Phones tick from the quick view',
+    (page.viewportSize()?.width ?? 0) >= 768 && (page.viewportSize()?.width ?? 0) < 1024,
+    'Portrait tablets tick from the quick view',
   );
   const now = Date.now();
   await load(page, 'Tick test', [{ id: 'tick-me', name: 'Login gift', start: now - DAY, end: now + 4 * DAY }]);

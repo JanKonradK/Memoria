@@ -41,7 +41,7 @@ import { fmtDur } from '../util';
 import { rosterGames } from './roster';
 import { Btn, Page, Segmented } from './ui';
 import { Pill, Popover, Row, Section, Tick, Toolbar } from './primitives';
-import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
+import { PageBar, PageBarEnd, PageBarViews, PageTitle } from './shell/PageBar';
 import { Sheet } from './Sheet';
 import { confirmDialog } from './ConfirmDialog';
 import { togglePinned } from './EventPeek';
@@ -321,6 +321,9 @@ export function BacklogPage({
   const [drawerOpen, setDrawerOpen] = useState(false);
   const handledFocus = useRef<string | null>(null);
   const wide = useMediaQuery('(min-width: 900px)');
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const activeFilterCount = Number(hideDone) + Number(newOnly) + Number(achMode !== 'missable');
   const hosted = onOpenDrawer !== undefined;
   const openDrawer = () => {
     if (!scopedGame) return;
@@ -594,6 +597,15 @@ export function BacklogPage({
         <PageBarEnd>
           <GameScopeChip value={scopedGame?.id ?? null} onChange={setScope} now={now} />
         </PageBarEnd>
+        <PageBarViews>
+          <Segmented
+            ariaLabel="Backlog view"
+            layout={phone ? 'scroll' : 'fit'}
+            options={BACKLOG_PRESETS}
+            value={preset}
+            onChange={setPreset}
+          />
+        </PageBarViews>
       </PageBar>
       {scopedGame && (
         <>
@@ -603,57 +615,120 @@ export function BacklogPage({
           )}
         </>
       )}
-      <Toolbar
-        label="Backlog view"
-        sticky
-        leading={<Segmented ariaLabel="Backlog view" options={BACKLOG_PRESETS} value={preset} onChange={setPreset} />}
-        filters={
-          preset === 'all' ? (
-            <Segmented ariaLabel="Lanes" options={laneOptions} value={lane} onChange={chooseLane} />
-          ) : undefined
-        }
-        trailing={
-          preset === 'all' ? (
-            <>
-              <input
-                type="search"
-                className="backlog-search"
-                placeholder="Search the backlog"
-                aria-label="Search the backlog"
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-              <button
-                type="button"
-                className="backlog-toggle"
-                aria-pressed={hideDone}
-                onClick={() => setHideDone((value) => !value)}
-              >
-                Hide done
-              </button>
-              <button
-                type="button"
-                className="backlog-toggle"
-                aria-pressed={newOnly}
-                onClick={() => setNewOnly((value) => !value)}
-              >
-                New this patch
-              </button>
-              <select
-                aria-label="Tree achievements"
-                className="backlog-toggle backlog-select"
-                value={achMode}
-                onChange={(event) => setAchMode(event.target.value as TreeAchMode)}
-              >
-                <option value="missable">🏆 Missable</option>
-                <option value="all">🏆 All</option>
-                <option value="only">🏆 Only</option>
-                <option value="off">🏆 Off</option>
-              </select>
-            </>
-          ) : undefined
-        }
-      />
+      {preset === 'all' &&
+        (phone ? (
+          <div className="backlog-phone-tools" role="region" aria-label="Backlog filters">
+            <input
+              type="search"
+              className="backlog-search backlog-phone-search"
+              placeholder="Search backlog"
+              aria-label="Search the backlog"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <select
+              aria-label="Lanes"
+              className="backlog-toggle backlog-select backlog-phone-lane"
+              value={lane}
+              onChange={(event) => chooseLane(event.target.value as LaneFilter)}
+            >
+              {laneOptions.map((opt) => (
+                <option key={opt.value} value={opt.value}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+            <Btn
+              size="sm"
+              className="backlog-phone-filter-btn"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen(true)}
+            >
+              Filters{activeFilterCount > 0 ? ` · ${activeFilterCount}` : ''}
+            </Btn>
+            <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Backlog filters">
+              <div className="backlog-filter-sheet">
+                <div className="backlog-filter-toggles">
+                  <button
+                    type="button"
+                    className="backlog-toggle"
+                    aria-pressed={hideDone}
+                    onClick={() => setHideDone((value) => !value)}
+                  >
+                    Hide done
+                  </button>
+                  <button
+                    type="button"
+                    className="backlog-toggle"
+                    aria-pressed={newOnly}
+                    onClick={() => setNewOnly((value) => !value)}
+                  >
+                    New this patch
+                  </button>
+                </div>
+                <label className="backlog-catchup-step">
+                  <span className="backlog-catchup-label">Achievements</span>
+                  <select
+                    aria-label="Tree achievements"
+                    className="backlog-toggle backlog-select"
+                    value={achMode}
+                    onChange={(event) => setAchMode(event.target.value as TreeAchMode)}
+                  >
+                    <option value="missable">🏆 Missable</option>
+                    <option value="all">🏆 All</option>
+                    <option value="only">🏆 Only</option>
+                    <option value="off">🏆 Off</option>
+                  </select>
+                </label>
+              </div>
+            </Sheet>
+          </div>
+        ) : (
+          <Toolbar
+            label="Backlog filters"
+            sticky
+            filters={<Segmented ariaLabel="Lanes" options={laneOptions} value={lane} onChange={chooseLane} />}
+            trailing={
+              <>
+                <input
+                  type="search"
+                  className="backlog-search"
+                  placeholder="Search the backlog"
+                  aria-label="Search the backlog"
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+                <button
+                  type="button"
+                  className="backlog-toggle"
+                  aria-pressed={hideDone}
+                  onClick={() => setHideDone((value) => !value)}
+                >
+                  Hide done
+                </button>
+                <button
+                  type="button"
+                  className="backlog-toggle"
+                  aria-pressed={newOnly}
+                  onClick={() => setNewOnly((value) => !value)}
+                >
+                  New this patch
+                </button>
+                <select
+                  aria-label="Tree achievements"
+                  className="backlog-toggle backlog-select"
+                  value={achMode}
+                  onChange={(event) => setAchMode(event.target.value as TreeAchMode)}
+                >
+                  <option value="missable">🏆 Missable</option>
+                  <option value="all">🏆 All</option>
+                  <option value="only">🏆 Only</option>
+                  <option value="off">🏆 Off</option>
+                </select>
+              </>
+            }
+          />
+        ))}
       <div className="backlog-panes" data-wide={(wide && preset !== 'achievements') || undefined}>
         <div className="backlog-main">
           {closure && preset === 'all' && (
@@ -1317,14 +1392,111 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
  */
 function StoryStartCard({ game, catalog }: { game: Game; catalog: readonly CatalogQuest[] }) {
   const id = useId();
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [sheetOpen, setSheetOpen] = useState(false);
   const acts = useMemo(() => catalog.filter((quest) => quest.kind === 'main'), [catalog]);
-  const [picked, setPicked] = useState(() => acts[0]?.id ?? '');
+  const [picked, setPicked] = useState(() => (phone ? '' : (acts[0]?.id ?? '')));
+  const questMarks = useApp((store) => store.state.questMarks);
+  const previewCount = useMemo(() => {
+    if (!picked) return 0;
+    return planRequiresClosure(catalog, questMarks, game.id, picked, { includeSelf: true }).missing.length;
+  }, [catalog, questMarks, game.id, picked]);
   const markUpTo = () => {
+    if (!picked) return;
     const plan = planRequiresClosure(catalog, useApp.getState().state.questMarks, game.id, picked, {
       includeSelf: true,
     });
     dispatchBulk(plan.action, `Marked ${plural(plan.missing.length, 'act', 'acts')} done`);
+    setSheetOpen(false);
   };
+  if (phone) {
+    return (
+      <section
+        className="backlog-start backlog-start-compact"
+        aria-labelledby={`${id}-title`}
+        data-story-start={game.id}
+      >
+        <p id={`${id}-title`} className="backlog-start-title">
+          Set story progress
+        </p>
+        <div className="backlog-start-compact-end">
+          <Btn size="sm" onClick={() => setSheetOpen(true)}>
+            Choose act
+          </Btn>
+          <button
+            type="button"
+            className="backlog-start-dismiss"
+            aria-label={`Skip story progress for ${game.name}`}
+            onClick={() => useUI.getState().dismissStoryCatchUp(game.id)}
+          >
+            <svg
+              viewBox="0 0 20 20"
+              width="16"
+              height="16"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              aria-hidden
+            >
+              <path d="M5 5l10 10M15 5 5 15" strokeLinecap="round" />
+            </svg>
+          </button>
+        </div>
+        <Sheet open={sheetOpen} onClose={() => setSheetOpen(false)} title={`Where are you in ${game.name}?`}>
+          <div className="backlog-filter-sheet">
+            {acts.length > 0 && (
+              <div className="backlog-catchup-step">
+                <label htmlFor={`${id}-act`} className="backlog-catchup-label">
+                  Last finished act
+                </label>
+                <select
+                  id={`${id}-act`}
+                  className="backlog-toggle backlog-select"
+                  value={picked}
+                  onChange={(event) => setPicked(event.target.value)}
+                >
+                  <option value="">Choose last finished act…</option>
+                  {acts.map((quest) => (
+                    <option key={quest.id} value={quest.id}>
+                      {quest.series && quest.series !== quest.title ? `${quest.series} · ${quest.title}` : quest.title}
+                    </option>
+                  ))}
+                </select>
+                {picked && (
+                  <p className="backlog-catchup-count numeral" aria-live="polite">
+                    Marks {plural(previewCount, 'act', 'acts')} done
+                  </p>
+                )}
+                <Btn size="sm" kind="primary" disabled={!picked || !previewCount} onClick={markUpTo}>
+                  Mark up to here
+                </Btn>
+              </div>
+            )}
+            <div className="backlog-peek-actions">
+              <Btn
+                size="sm"
+                onClick={() => {
+                  setSheetOpen(false);
+                  useUI.getState().openSettings('data');
+                }}
+              >
+                Import achievements
+              </Btn>
+              <Btn
+                size="sm"
+                onClick={() => {
+                  setSheetOpen(false);
+                  useUI.getState().dismissStoryCatchUp(game.id);
+                }}
+              >
+                Skip
+              </Btn>
+            </div>
+          </div>
+        </Sheet>
+      </section>
+    );
+  }
   return (
     <section className="backlog-start" aria-labelledby={`${id}-title`} data-story-start={game.id}>
       <p id={`${id}-title`} className="backlog-start-title">

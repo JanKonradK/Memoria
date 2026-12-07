@@ -12,7 +12,7 @@
   padding: 0 4px 10px;
 }
 .timeline-active-now {
-  padding: 0 4px 10px;
+  padding: 0 4px 6px;
 }
 /* Sections sit on the page ground like the Today groups: no card, no rule box. */
 .timeline-list-board {
@@ -179,14 +179,7 @@
 
 /* ---------- Page bar ---------- */
 .calendar-bar {
-  gap: 10px 14px;
-}
-.calendar-view[data-state='on'] {
-  background: var(--color-surface-2);
-  color: var(--color-fg);
-}
-.calendar-view-short {
-  display: none;
+  gap: 8px 12px;
 }
 /* The game filter's own look is in game-scope.css, shared with Notes. */
 .calendar-bar > .calendar-games {
@@ -202,6 +195,7 @@
   gap: 2px;
 }
 .calendar-tool {
+  position: relative;
   display: inline-flex;
   min-height: 38px;
   min-width: 38px;
@@ -250,15 +244,43 @@
   scale: 0.96;
 }
 @media (pointer: coarse) {
+  /* Real 44px touch box with a compact centered visual pill so buttons feel airy, not oversized. */
   .calendar-tool {
     min-height: 44px;
     min-width: 44px;
+    padding: 0 12px;
+    border-color: transparent;
+    background: transparent;
+  }
+  .calendar-tool::before {
+    content: '';
+    position: absolute;
+    inset-block: 6px;
+    inset-inline: 2px;
+    z-index: -1;
+    border: 1px solid var(--color-line-edge);
+    border-radius: var(--radius-ui-md);
+    background: var(--color-fill-1);
+  }
+  .calendar-tool[data-icon-only]::before,
+  .calendar-tool[data-current]::before {
+    border-color: transparent;
+    background: transparent;
+  }
+  .calendar-tool[data-current] {
+    color: var(--color-muted);
+  }
+  .calendar-tool:active::before {
+    background: var(--color-fill-2);
   }
 }
 /* The folded bar: phones and upright tablets (Timeline's STACKED query). */
 @media (max-width: 1023px), (orientation: portrait) and (pointer: coarse) {
+  .calendar-bar {
+    margin-bottom: 4px;
+  }
   .calendar-bar .page-bar-end {
-    gap: 4px;
+    gap: 2px;
   }
   .calendar-bar .calendar-tool {
     min-height: 44px;
@@ -269,24 +291,8 @@
     background: none;
     color: var(--color-muted);
   }
-  /* The view switch takes its own full-width line under the title. */
-  .calendar-view-switch {
-    display: grid;
-    order: 3;
-    flex-basis: 100%;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .calendar-view-switch button {
-    min-height: 44px;
-    padding: 0 4px;
-  }
-  .calendar-view-long {
-    display: none;
-  }
-  .calendar-view-short {
-    display: inline;
-  }
   .calendar-games-panel {
+    grid-column: 1 / -1;
     order: 4;
     flex-basis: 100%;
   }
@@ -294,19 +300,31 @@
     width: 44px;
     height: 44px;
   }
+  .timeline-caption {
+    flex-wrap: wrap;
+    gap: 2px 4px;
+    padding: 0 0 4px;
+    font-size: var(--text-caption);
+  }
+  .timeline-caption > span:first-child {
+    white-space: nowrap;
+  }
   .calendar-caption-tools {
     display: inline-flex;
     flex: 1 0 auto;
     align-items: center;
     justify-content: flex-end;
-    gap: 2px;
+    gap: 0;
   }
   .calendar-caption-tools > .numeral {
-    margin-right: 4px;
+    margin-right: 2px;
+    white-space: nowrap;
   }
   .calendar-caption-tools .calendar-tool {
     min-height: 44px;
     min-width: 44px;
+    padding: 0 6px;
+    font-size: var(--text-caption);
   }
   .calendar-caption-tools .calendar-tool[data-icon-only] {
     border-color: transparent;
@@ -581,7 +599,7 @@
   padding: 0 8px;
   /* Tinted onto the page's own ground, never see-through: the now line passes
      under a bar, and must not show through its name. */
-  border: 1px solid color-mix(in srgb, var(--ink) 50%, var(--backdrop-ground, var(--color-surface-0)));
+  border: 1.5px solid color-mix(in srgb, var(--ink) 62%, var(--backdrop-ground, var(--color-surface-0)));
   border-radius: 999px;
   /* A name, so the tick laid over the bar's start wears the same tint. */
   --tl-face-bg: color-mix(in srgb, var(--ink) 16%, var(--backdrop-ground, var(--color-surface-0)));
@@ -596,6 +614,32 @@
     opacity var(--dur-base) var(--ease-out),
     background-color var(--dur-fast) var(--ease-out);
 }
+/* Crisp circular start & end markers on ends that actually fall inside the visible range.
+   Cut ends stay flat and dashed so start/end points and shared-row cycle boundaries stand out. */
+.tl-bar:not([data-cut-start]) .tl-face::before,
+.tl-bar:not([data-cut-end]) .tl-face::after {
+  content: '';
+  width: 7px;
+  height: 7px;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 0 0 1.5px var(--tl-face-bg);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.tl-bar:not([data-cut-start]) .tl-face {
+  padding-left: 7px;
+}
+.tl-bar:not([data-cut-end]) .tl-face {
+  padding-right: 7px;
+}
+.tl-bar:is(:hover, :focus-within, [data-done]):has(.tl-tick) .tl-face::before {
+  opacity: 0;
+}
+.tl-bar[data-done] .tl-face::before,
+.tl-bar[data-done] .tl-face::after {
+  opacity: 0.45;
+}
 @media (hover: hover) {
   .tl-bar:hover .tl-face {
     --tl-face-bg: color-mix(in srgb, var(--ink) 24%, var(--backdrop-ground, var(--color-surface-0)));
@@ -605,12 +649,16 @@
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 .tl-bar[data-cut-start] .tl-face {
+  border-left-width: 1px;
   border-left-style: dashed;
+  border-left-color: color-mix(in srgb, var(--ink) 32%, var(--backdrop-ground, var(--color-surface-0)));
   border-top-left-radius: 0;
   border-bottom-left-radius: 0;
 }
 .tl-bar[data-cut-end] .tl-face {
+  border-right-width: 1px;
   border-right-style: dashed;
+  border-right-color: color-mix(in srgb, var(--ink) 32%, var(--backdrop-ground, var(--color-surface-0)));
   border-top-right-radius: 0;
   border-bottom-right-radius: 0;
 }
@@ -896,6 +944,312 @@
   display: none;
 }
 
+/* ---------- Phone Timeline Rows (<= 767px) ---------- */
+.tl-board[data-phone] {
+  --tl-head: 44px;
+  --tl-row: auto;
+  margin-bottom: 16px;
+}
+.tl-board[data-phone] .tl-ruler {
+  position: sticky;
+  top: var(--app-bar-h, 0px);
+  z-index: 15;
+  background: var(--backdrop-ground, var(--color-surface-0));
+  touch-action: pan-y;
+}
+.tl-board[data-phone] .tl-ruler .tl-track {
+  height: 40px;
+}
+.tl-board[data-phone] .tl-day {
+  padding-top: 2px;
+}
+.tl-board[data-phone] .tl-day b {
+  padding: 2px 6px;
+}
+.tl-now-phone {
+  top: auto;
+  bottom: 0;
+  width: 3px;
+  height: 8px;
+  margin-left: -1.5px;
+  border-radius: 999px;
+}
+.tl-board[data-phone] .tl-game {
+  padding: 4px 0 8px;
+}
+.tl-board[data-phone] .tl-rows [role='group'] {
+  pointer-events: auto;
+}
+.tl-phone-group-label {
+  padding: 6px 2px 2px;
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
+}
+.tl-phone-row {
+  display: block;
+  min-height: 0;
+  padding: 4px 0 6px;
+  border-top: 1px solid var(--color-line-hairline);
+}
+.tl-phone-row:first-child {
+  border-top: 0;
+}
+.tl-phone-row[data-multi] {
+  position: relative;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  column-gap: 8px;
+  align-items: start;
+  padding-bottom: 20px;
+}
+.tl-phone-item {
+  min-width: 0;
+}
+.tl-phone-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  align-items: center;
+  min-height: 44px;
+}
+.tl-phone-card[data-no-tick] {
+  grid-template-columns: minmax(0, 1fr);
+  padding-left: 2px;
+}
+.tl-phone-open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  border-radius: var(--radius-ui-md);
+}
+.tl-phone-card:focus-within {
+  outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
+  outline-offset: -2px;
+  border-radius: var(--radius-ui-md);
+}
+.tl-phone-tick {
+  position: relative;
+  top: auto;
+  left: auto;
+  z-index: 2;
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  border-radius: var(--radius-ui-md);
+  background: transparent;
+  box-shadow: none;
+  opacity: 1;
+  transform: none;
+}
+.tl-phone-tick::before {
+  display: none;
+}
+.tl-phone-tick-ring {
+  display: grid;
+  width: 20px;
+  height: 20px;
+  place-items: center;
+  border-radius: 999px;
+  box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 65%, var(--color-fg-soft));
+  background: color-mix(in srgb, var(--ink) 8%, transparent);
+  color: var(--color-ok-fg);
+}
+.tl-phone-item[data-done] .tl-phone-tick-ring {
+  box-shadow: inset 0 0 0 1.5px var(--color-ok-fg);
+  background: color-mix(in srgb, var(--color-ok-fg) 14%, transparent);
+}
+.tl-phone-tick-ring svg {
+  width: 14px;
+  height: 14px;
+}
+.tl-phone-main {
+  position: relative;
+  grid-column: 2;
+  grid-row: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px 2px 2px 0;
+  pointer-events: none;
+}
+.tl-phone-card[data-no-tick] .tl-phone-main {
+  grid-column: 1;
+}
+.tl-phone-head {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: baseline;
+  column-gap: 8px;
+}
+.tl-phone-name {
+  display: flex;
+  min-width: 0;
+  align-items: baseline;
+  gap: 5px;
+}
+.tl-phone-name [data-event-tag] {
+  flex-shrink: 0;
+  border: 0;
+  padding: 0;
+  color: var(--color-fg-soft);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.tl-phone-name [data-event-tag]::after {
+  content: ' ·';
+}
+.tl-phone-title {
+  min-width: 0;
+  flex: 1;
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  text-overflow: ellipsis;
+  color: var(--color-fg);
+  font-size: var(--text-meta);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.tl-phone-row[data-multi] .tl-phone-title {
+  display: block;
+  white-space: nowrap;
+  -webkit-line-clamp: unset;
+}
+.tl-phone-item[data-done] .tl-phone-title {
+  color: var(--color-muted);
+  text-decoration: line-through;
+}
+.tl-phone-cd {
+  min-width: 5.5ch;
+  text-align: right;
+  font-size: var(--text-caption);
+  white-space: nowrap;
+}
+.tl-phone-row[data-multi] .tl-phone-cd {
+  min-width: auto;
+}
+.tl-phone-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  line-height: 1.25;
+}
+/* Full-width bottom span capsule aligned 1:1 with the sticky week ruler. */
+.tl-phone-bar-track {
+  position: relative;
+  height: 14px;
+  margin-top: 2px;
+  pointer-events: none;
+}
+.tl-phone-row[data-multi] .tl-phone-bar-track {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4px;
+  margin-top: 0;
+}
+.tl-phone-bar-track[data-rail]::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 5px;
+  height: 4px;
+  border-radius: 999px;
+  background: var(--color-fill-1);
+}
+.tl-phone-now {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  border-radius: 999px;
+  background: var(--color-accent);
+  opacity: 0.75;
+}
+.tl-phone-span {
+  position: absolute;
+  top: 3px;
+  z-index: 2;
+  height: 8px;
+  border: 1.5px solid color-mix(in srgb, var(--ink) 80%, var(--backdrop-ground, var(--color-surface-0)));
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--ink) 38%, var(--backdrop-ground, var(--color-surface-0)));
+}
+/* Circular start/end dots make actual in-week starts and ends unmistakable at a glance. */
+.tl-phone-span:not([data-cut-start])::before,
+.tl-phone-span:not([data-cut-end])::after {
+  content: '';
+  position: absolute;
+  top: 50%;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--ink);
+  box-shadow: 0 0 0 2px var(--backdrop-ground, var(--color-surface-0));
+  transform: translateY(-50%);
+}
+.tl-phone-span:not([data-cut-start])::before {
+  left: -3px;
+}
+.tl-phone-span:not([data-cut-end])::after {
+  right: -3px;
+}
+.tl-phone-span[data-cut-start] {
+  border-left-width: 1px;
+  border-left-style: dashed;
+  border-left-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+}
+.tl-phone-span[data-cut-end] {
+  border-right-width: 1px;
+  border-right-style: dashed;
+  border-right-color: color-mix(in srgb, var(--ink) 35%, transparent);
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.tl-phone-span[data-predicted] {
+  border-style: dashed;
+  background: var(--backdrop-ground, var(--color-surface-0));
+}
+.tl-phone-span[data-maint] {
+  border-color: var(--color-danger);
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-danger) 55%, transparent) 0 4px,
+    color-mix(in srgb, var(--color-danger) 14%, transparent) 4px 8px
+  );
+}
+.tl-phone-item[data-done] .tl-phone-span {
+  opacity: 0.45;
+}
+.tl-phone-diamond {
+  position: absolute;
+  top: 0;
+  z-index: 2;
+  translate: -7px 0;
+}
+.tl-show-more {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
+  padding: 0 8px 0 44px;
+  color: var(--color-accent-fg, var(--color-accent));
+  font-size: var(--text-meta);
+  font-weight: 600;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .calendar-tool,
   .tl-chevron,
@@ -905,8 +1259,8 @@
   }
 }
 
-/* Between phone and PC the bar is crowded: Add keeps its plus and loses its word. */
-@media (min-width: 1024px) and (max-width: 1199px) and (pointer: fine) {
+/* Between phone and wide PC the bar is crowded: Add keeps its plus and loses its word. */
+@media (min-width: 1024px) and (max-width: 1340px) and (pointer: fine) {
   .calendar-add-label {
     display: none;
   }

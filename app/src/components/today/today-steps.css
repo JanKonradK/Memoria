@@ -27,15 +27,7 @@
   transition: transform var(--dur-4) var(--ease-move);
 }
 @media (max-width: 767px) {
-  .today-bar .page-title {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
-  }
-  .today-bar .view-switch {
-    margin-left: auto;
-  }
-  .today-bar .page-bar-end {
+  .today-bar .page-bar-end .today-progress {
     display: none;
   }
 }
@@ -78,10 +70,56 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: 8px;
   padding: 7px 9px;
   border-radius: var(--radius-ui-md);
   background: var(--color-fill-1);
+}
+.today-widgets-order {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+}
+.today-widgets-move {
+  display: inline-grid;
+  width: 28px;
+  height: 28px;
+  place-items: center;
+  border-radius: var(--radius-ui-sm);
+  color: var(--color-fg-soft);
+  font-size: var(--text-meta);
+  font-weight: 700;
+}
+.today-widgets-move:hover:not(:disabled) {
+  background: var(--color-fill-2);
+  color: var(--color-fg);
+}
+.today-widgets-move:disabled {
+  opacity: 0.3;
+}
+@media (pointer: coarse) {
+  .today-widgets-move {
+    width: 36px;
+    height: 44px;
+  }
+}
+.today-widgets-btn[data-compact] {
+  gap: 4px;
+  padding: 0 8px;
+}
+.pin-title-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 4px 0 0;
+  border-radius: var(--radius-ui-sm);
+  text-align: left;
+}
+.pin-title-expand {
+  font-size: 0.75rem;
+  color: var(--color-muted);
 }
 
 .today-pinboard {
@@ -91,6 +129,51 @@
   max-width: 1400px;
   margin: 4px auto 16px;
   animation: orrery-arrive var(--dur-2) var(--ease-enter) both;
+}
+/* Phone pinboard: compact horizontal snap-scroll rail of the real widgets so the first step lands above the fold. */
+@media (max-width: 767px) {
+  .today-bar .page-bar-views > .view-switch {
+    flex: 1 1 0;
+  }
+  .today-bar .page-bar-views > .ws-popover {
+    flex: none;
+  }
+  .today-pinboard {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    gap: 10px;
+    margin: 0 calc(-1 * var(--page-gutter)) 6px;
+    padding: 0 var(--page-gutter) 2px;
+  }
+  .today-pinboard::-webkit-scrollbar {
+    display: none;
+  }
+  .today-pinboard > .pin-widget {
+    position: relative;
+    flex: 0 0 min(78vw, 276px);
+    max-height: 124px;
+    overflow: hidden;
+    scroll-snap-align: start;
+    padding: 8px 11px;
+    gap: 5px;
+    cursor: default;
+  }
+  .today-pinboard > .pin-widget .pin-head {
+    min-height: 28px;
+  }
+  .today-pinboard > .pin-widget .pin-pulse-games {
+    display: none;
+  }
+  .pin-widget[data-in-sheet] {
+    cursor: default;
+    max-height: none;
+    overflow: visible;
+    box-shadow: none;
+    background: transparent;
+    padding: 0;
+  }
 }
 .pin-widget {
   display: flex;
@@ -294,7 +377,7 @@
 /* Widget 2: Energy Radar */
 .pin-energy-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 155px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
   gap: 6px;
 }
 .pin-energy-cell {

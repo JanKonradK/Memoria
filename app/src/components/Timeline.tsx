@@ -1,4 +1,13 @@
-import { memo, useCallback, useMemo, useRef, useState, type CSSProperties } from 'react';
+import {
+  memo,
+  useCallback,
+  useMemo,
+  useRef,
+  useState,
+  type CSSProperties,
+  type PointerEvent,
+  type TouchEvent,
+} from 'react';
 import { DateTime } from 'luxon';
 import {
   eventRef,
@@ -27,7 +36,7 @@ import { openGame } from '../workspace-navigation';
 import { GameScopeChip } from './workspace/GameScopeChip';
 import { GameStrip } from './workspace/GameStrip';
 import { useContextMenu, type ContextMenuEntry } from './workspace/ContextMenu';
-import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
+import { PageBar, PageBarEnd, PageBarViews, PageTitle } from './shell/PageBar';
 import { PinnedEvents } from './PinnedEvents';
 import { PinMark, togglePinned } from './EventPeek';
 import { NightMark } from './NightMark';
@@ -56,8 +65,8 @@ const MINUTE = 60_000;
 const MIN_BAR_PX = 28;
 /** A bar narrower than this shows its name and leaves the countdown to screen readers. */
 const COUNTDOWN_ROOM_PX = 96;
-/** Clear space kept between two bars sharing a row. */
-const ROW_GAP_PX = 1;
+/** Clear space kept between two pill-ended bars sharing a row. */
+const ROW_GAP_PX = 6;
 /** Rough caption-size glyph width, for reserving a milestone's label on its row. */
 const LABEL_CHAR_PX = 7.2;
 /** A game name longer than this gives way to its short name in the label column. */
@@ -107,6 +116,8 @@ function PausedTimelineGame({ game, now, onResume }: { game: Game; now: number; 
   );
 }
 
+/** When the Calendar uses the phone row renderer instead of a wide Gantt track. */
+const PHONE = '(max-width: 767px)';
 /** When the Calendar stacks: a narrow window, or a tablet held upright. Matches timeline.css. */
 const STACKED = '(max-width: 1023px), (orientation: portrait) and (pointer: coarse)';
 /** A stacked lane opens by itself only for something unfinished ending this soon. */
@@ -137,8 +148,31 @@ interface BoardProps {
   /** When the player's day begins: a bar ending in the small hours stops at midnight. */
   morning: number;
   compact: boolean;
+  phone: boolean;
+  nowInView: boolean;
+  nowLeft: number;
   onOpenEvent: (event: GameEvent) => void;
   onToggleEvent: (event: GameEvent) => void;
+}
+
+function phoneScheduleLine(
+  ev: GameEvent,
+  now: number,
+  localTz: string,
+  morning: number,
+  cutStart: boolean,
+  cutEnd: boolean,
+): string {
+  const predicted = isPredictedWindow(ev);
+  if (predicted) return 'Predicted window';
+  const start = DateTime.fromMillis(ev.start, { zone: localTz });
+  const end = DateTime.fromMillis(ev.end, { zone: localTz });
+  if (ev.type === 'livestream') return start.toFormat('ccc d LLL · HH:mm');
+  if (ev.start > now) return `Starts ${start.toFormat('ccc d LLL · HH:mm')}`;
+  const overnight = shownEnd(ev.end, now, localTz, morning) < ev.end;
+  if (overnight) return `Ends overnight · ${end.toFormat('ccc d · HH:mm')}`;
+  if (!cutStart && !cutEnd) return `${start.toFormat('ccc d')} – ${end.toFormat('ccc d LLL · HH:mm')}`;
+  return `Ends ${end.toFormat('ccc d LLL · HH:mm')}`;
 }
 
 function scheduleText(ev: GameEvent, localTz: string): string {
@@ -149,33 +183,9 @@ function scheduleText(ev: GameEvent, localTz: string): string {
   return `Starts ${start.toFormat('d LLL yyyy HH:mm')}. Ends ${end.toFormat('d LLL yyyy HH:mm')}. Dates in ${localTz}.`;
 }
 
-/**
- * One event on its row. The whole bar opens the quick view; the tick inside it
- * appears under the pointer or keyboard focus and marks the event done.
- */
-const TimelineBar = memo(function TimelineBar({
-  ev,
-  game,
-  ink,
-  now,
-  ws,
-  we,
-  trackPx,
-  localTz,
-  morning,
-  compact,
-  onOpenEvent,
-  onToggleEvent,
-}: BoardProps & { ev: GameEvent }) {
-  // An end in the small hours stops the bar at the midnight before: that night is the last chance.
-  const end = shownEnd(ev.end, now, localTz, morning);
-  const overnight = end < ev.end;
-  const { left, width } = place(ev.start, end, ws, we);
-  const predicted = isPredictedWindow(ev);
+function useEventContextMenu(ev: GameEvent, onToggleEvent: (event: GameEvent) => void) {
   const stream = ev.type === 'livestream';
-  const countdown = barCountdown(ev, now, we, localTz, morning);
-  const description = scheduleText(ev, localTz);
-  const barMenu = useContextMenu<HTMLDivElement>(() => {
+  return useContextMenu<HTMLDivElement>(() => {
     const ui = useUI.getState();
     const items: ContextMenuEntry[] = [];
     if (!stream && ev.type !== 'maintenance') {
@@ -215,6 +225,35 @@ const TimelineBar = memo(function TimelineBar({
     );
     return { label: ev.name, items };
   });
+}
+
+/**
+ * One event on its row. The whole bar opens the quick view; the tick inside it
+ * appears under the pointer or keyboard focus and marks the event done.
+ */
+const TimelineBar = memo(function TimelineBar({
+  ev,
+  game,
+  ink,
+  now,
+  ws,
+  we,
+  trackPx,
+  localTz,
+  morning,
+  compact,
+  onOpenEvent,
+  onToggleEvent,
+}: BoardProps & { ev: GameEvent }) {
+  // An end in the small hours stops the bar at the midnight before: that night is the last chance.
+  const end = shownEnd(ev.end, now, localTz, morning);
+  const overnight = end < ev.end;
+  const { left, width } = place(ev.start, end, ws, we);
+  const predicted = isPredictedWindow(ev);
+  const stream = ev.type === 'livestream';
+  const countdown = barCountdown(ev, now, we, localTz, morning);
+  const description = scheduleText(ev, localTz);
+  const barMenu = useEventContextMenu(ev, onToggleEvent);
   const open = (
     <Tooltip content={`${ev.name}. ${description}`}>
       <button
@@ -308,6 +347,127 @@ const TimelineBar = memo(function TimelineBar({
           </span>
         )}
       </span>
+    </div>
+  );
+});
+
+/**
+ * One event inside a phone timeline row: full readable title, explicit end time,
+ * right-aligned countdown, in-place 44px tick, and a bottom x-scaled span bar
+ * with circular start/end caps aligned to the sticky week ruler.
+ */
+const TimelinePhoneItem = memo(function TimelinePhoneItem({
+  ev,
+  game,
+  ink,
+  now,
+  ws,
+  we,
+  localTz,
+  morning,
+  nowInView,
+  nowLeft,
+  multi,
+  showRail,
+  onOpenEvent,
+  onToggleEvent,
+}: BoardProps & { ev: GameEvent; multi: boolean; showRail: boolean }) {
+  const end = shownEnd(ev.end, now, localTz, morning);
+  const overnight = end < ev.end;
+  const { left, width } = place(ev.start, end, ws, we);
+  const predicted = isPredictedWindow(ev);
+  const stream = ev.type === 'livestream';
+  const maint = ev.type === 'maintenance';
+  const canTick = !stream && !maint;
+  const countdown = barCountdown(ev, now, we, localTz, morning);
+  const description = scheduleText(ev, localTz);
+  const cutStart = ev.start < ws;
+  const cutEnd = end > we;
+  const subline = phoneScheduleLine(ev, now, localTz, morning, cutStart, cutEnd);
+  const cleanName = ev.name.replace(/\s*—\s*predicted window/i, '');
+  const barMenu = useEventContextMenu(ev, onToggleEvent);
+
+  return (
+    <div
+      data-event-id={ev.id}
+      data-timeline-event-row
+      className="tl-phone-item"
+      data-done={ev.done || undefined}
+      data-predicted={predicted || undefined}
+      data-cut-start={cutStart || undefined}
+      data-cut-end={cutEnd || undefined}
+      data-maint={maint || undefined}
+      data-stream={stream && !predicted ? true : undefined}
+      style={{ '--ink': ink } as CSSProperties}
+      {...barMenu}
+    >
+      <div className="tl-phone-card" data-no-tick={!canTick || undefined}>
+        <button
+          type="button"
+          className="tl-phone-open"
+          onClick={() => onOpenEvent(ev)}
+          aria-label={`Open ${game.name} event: ${ev.name}`}
+          aria-description={description}
+        />
+        {canTick && (
+          <button
+            type="button"
+            className="tl-tick tl-phone-tick"
+            aria-label={ev.done ? `Restore ${ev.name}` : `Mark ${ev.name} done`}
+            onClick={() => onToggleEvent(ev)}
+          >
+            <span className="tl-phone-tick-ring" aria-hidden>
+              {ev.done && (
+                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4">
+                  <path d="m4.5 10.5 3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </span>
+          </button>
+        )}
+        <div className="tl-phone-main">
+          <div className="tl-phone-head">
+            <span className="tl-phone-name">
+              {!multi && <EventTags game={game} event={ev} inherit availableWidth={220} />}
+              {ev.pinned && <PinMark className="h-3.5 w-3.5 shrink-0" />}
+              <span data-event-title className="tl-phone-title">
+                {cleanName}
+              </span>
+            </span>
+            <span
+              data-event-countdown
+              className="tl-left tl-phone-cd numeral"
+              style={{ '--tl-tone': TONE[countdown.tone] } as CSSProperties}
+            >
+              {overnight && !cutEnd && !predicted && !ev.done && <NightMark at={ev.end} tz={localTz} />}
+              {predicted ? 'predicted' : countdown.label}
+            </span>
+          </div>
+          <div className="tl-phone-sub">{subline}</div>
+        </div>
+      </div>
+      <div className="tl-phone-bar-track" data-rail={showRail || undefined} aria-hidden>
+        {showRail && nowInView && <span className="tl-phone-now" style={{ left: pct(nowLeft) }} />}
+        {stream && !predicted ? (
+          <span
+            data-event-bar
+            data-pinned={ev.pinned || undefined}
+            className="tl-diamond tl-phone-diamond"
+            style={{ left: pct(left) }}
+          />
+        ) : (
+          <span
+            data-event-bar
+            data-pinned={ev.pinned || undefined}
+            className="tl-phone-span"
+            data-cut-start={cutStart || undefined}
+            data-cut-end={cutEnd || undefined}
+            data-predicted={predicted || undefined}
+            data-maint={maint || undefined}
+            style={{ left: pct(left), width: `max(${pct(width)}, 12px)` }}
+          />
+        )}
+      </div>
     </div>
   );
 });
@@ -414,7 +574,7 @@ const TimelineLane = memo(function TimelineLane({
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
-  const { now, ws, we, trackPx, localTz, morning, compact } = board;
+  const { now, ws, we, trackPx, localTz, morning, compact, phone } = board;
   const server = gameServerLabel(game, now);
   const account = game.accountLabel?.trim();
   const countText = `${events.length} ${events.length === 1 ? 'event' : 'events'}`;
@@ -433,6 +593,21 @@ const TimelineLane = memo(function TimelineLane({
     else list.push({ key: row.group, label: row.label ?? 'Events', rows: [row] });
     return list;
   }, []);
+  // Folded phone lanes show the 2 soonest-ending rows directly rather than a miniature barcode.
+  const peekRows = useMemo(() => {
+    if (!phone || open) return [];
+    const byUrgency = [...rows].sort((a, b) => {
+      const aOpen = a.events.some((ev) => !ev.done);
+      const bOpen = b.events.some((ev) => !ev.done);
+      if (aOpen !== bOpen) return aOpen ? -1 : 1;
+      const aEnd = Math.min(...a.events.map((ev) => ev.end));
+      const bEnd = Math.min(...b.events.map((ev) => ev.end));
+      return aEnd - bEnd;
+    });
+    return byUrgency.slice(0, 2);
+  }, [phone, open, rows]);
+  const peekCount = peekRows.reduce((sum, row) => sum + row.events.length, 0);
+  const moreCount = Math.max(0, events.length - peekCount);
 
   const laneMenu = useContextMenu<HTMLButtonElement>(() => ({
     label: game.name,
@@ -518,27 +693,95 @@ const TimelineLane = memo(function TimelineLane({
       <div id={contentId} className="tl-content">
         <CalendarBehindNote gameId={game.id} now={now} className="tl-note" />
         {!open ? (
-          <div className="tl-row tl-summary">
-            <p className="tl-label tl-summary-text">{summary}</p>
-            {/* The folded lane in miniature: where its events fall. Stacked, under its summary. */}
-            <div className="tl-track tl-density" aria-hidden>
-              {rows.flatMap((row, index) =>
-                row.events.map((ev) => {
-                  const { left, width } = place(ev.start, ev.end, ws, we);
-                  return (
-                    <i
-                      key={ev.id}
-                      style={{ left: pct(left), width: `max(${pct(width)}, 3px)`, top: (index % 4) * 5 + 6 }}
-                    />
-                  );
-                }),
-              )}
+          phone ? (
+            events.length === 0 ? (
+              <p className="tl-note text-label text-muted">
+                {finishedHidden > 0
+                  ? `Nothing running. ${finishedHidden} finished hidden.`
+                  : 'No events in this window.'}
+              </p>
+            ) : (
+              <div className="tl-rows tl-phone-peek">
+                {peekRows.map((row, index) => (
+                  <div key={index} className="tl-row tl-phone-row" data-multi={row.events.length > 1 || undefined}>
+                    {row.events.map((ev, evIndex) => (
+                      <TimelinePhoneItem
+                        key={ev.id}
+                        ev={ev}
+                        game={game}
+                        ink={ink}
+                        multi={row.events.length > 1}
+                        showRail={evIndex === 0}
+                        {...board}
+                      />
+                    ))}
+                  </div>
+                ))}
+                {moreCount > 0 && (
+                  <button type="button" className="tl-show-more" onClick={() => onOpenChange(true)}>
+                    Show {moreCount} more
+                  </button>
+                )}
+              </div>
+            )
+          ) : (
+            <div className="tl-row tl-summary">
+              <p className="tl-label tl-summary-text">{summary}</p>
+              {/* The folded lane in miniature: where its events fall. Stacked, under its summary. */}
+              <div className="tl-track tl-density" aria-hidden>
+                {rows.flatMap((row, index) =>
+                  row.events.map((ev) => {
+                    const { left, width } = place(ev.start, ev.end, ws, we);
+                    return (
+                      <i
+                        key={ev.id}
+                        style={{ left: pct(left), width: `max(${pct(width)}, 3px)`, top: (index % 4) * 5 + 6 }}
+                      />
+                    );
+                  }),
+                )}
+              </div>
             </div>
-          </div>
+          )
         ) : events.length === 0 ? (
           <p className="tl-note text-label text-muted">
             {finishedHidden > 0 ? `Nothing running. ${finishedHidden} finished hidden.` : 'No events in this window.'}
           </p>
+        ) : phone ? (
+          <div className="tl-rows">
+            {groups.map((group) => (
+              <div
+                key={group.key}
+                role="group"
+                data-timeline-event-group={group.key}
+                aria-label={`${group.label} timeline for ${game.name}`}
+              >
+                {groups.length > 1 && group.key !== 'events' && (
+                  <div className="tl-phone-group-label">{group.label}</div>
+                )}
+                {group.rows.map((row, index) => (
+                  <div key={index} className="tl-row tl-phone-row" data-multi={row.events.length > 1 || undefined}>
+                    {row.events.map((ev, evIndex) => (
+                      <TimelinePhoneItem
+                        key={ev.id}
+                        ev={ev}
+                        game={game}
+                        ink={ink}
+                        multi={row.events.length > 1}
+                        showRail={evIndex === 0}
+                        {...board}
+                      />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            ))}
+            {maintenance.map((ev) => (
+              <div key={ev.id} className="tl-row tl-phone-row">
+                <TimelinePhoneItem ev={ev} game={game} ink={ink} multi={false} showRail {...board} />
+              </div>
+            ))}
+          </div>
         ) : (
           <div className="tl-rows">
             {groups.map((group) => (
@@ -652,6 +895,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
   const reducedMotion = useReducedMotion();
   // Narrow windows and upright touch screens stack names above their lanes and fold the bar's tools.
   const compact = useMediaQuery(STACKED);
+  const phone = useMediaQuery(PHONE);
   const showFinished = useUI((s) => s.timelineShowFinished);
   const setShowFinished = useUI((s) => s.setTimelineShowFinished);
   const hidden = useUI((s) => s.timelineHiddenGameIds);
@@ -780,6 +1024,52 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
     window.setTimeout(() => delete board.dataset.panRelease, 320);
   };
 
+  const boardRef = useRef<HTMLDivElement>(null);
+  const swipeHandlers = {
+    onPointerDown: (e: PointerEvent<HTMLElement>) => {
+      if (e.pointerType !== 'mouse' && e.isPrimary) claimPointer(e.pointerId);
+    },
+    onPointerUp: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId),
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId),
+    onTouchStart: (e: TouchEvent<HTMLElement>) => {
+      const touch = e.touches[0];
+      swipe.current = touch && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, panning: false } : null;
+    },
+    onTouchMove: (e: TouchEvent<HTMLElement>) => {
+      const start = swipe.current;
+      const touch = e.touches[0];
+      const board = boardRef.current;
+      if (!start || !touch || !board || reducedMotion) return;
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      // Only a clearly sideways drag moves the days; anything else is the page scrolling.
+      if (!start.panning && (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy) * 1.5)) return;
+      start.panning = true;
+      board.dataset.panning = '';
+      delete board.dataset.panRelease;
+      board.style.setProperty('--tl-pan', `${Math.sign(dx) * Math.min(PAN_MAX_PX, Math.abs(dx) * PAN_FOLLOW)}px`);
+    },
+    onTouchEnd: (e: TouchEvent<HTMLElement>) => {
+      const start = swipe.current;
+      const touch = e.changedTouches[0];
+      const board = boardRef.current;
+      swipe.current = null;
+      if (!start || !touch || !board) {
+        if (board) settlePan(board, false);
+        return;
+      }
+      const dx = touch.clientX - start.x;
+      const dy = touch.clientY - start.y;
+      const stepped = Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5;
+      settlePan(board, stepped);
+      if (stepped) step(dx < 0 ? 1 : -1);
+    },
+    onTouchCancel: () => {
+      swipe.current = null;
+      if (boardRef.current) settlePan(boardRef.current, false);
+    },
+  };
+
   const addButton = (
     <Btn
       className="inline-flex items-center gap-1.5"
@@ -806,9 +1096,10 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
     <Page className="timeline-page">
       <PageBar className="calendar-bar">
         <PageTitle>Calendar</PageTitle>
-        <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
+        {!compact && <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />}
         {compact ? (
           <PageBarEnd>
+            <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
             {!scopedGame && (
               <button
                 type="button"
@@ -835,7 +1126,9 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
             {addButton}
           </PageBarEnd>
         ) : null}
-        <CalendarToolbar view={view} />
+        <PageBarViews>
+          <CalendarToolbar view={view} fill={compact} />
+        </PageBarViews>
         {scopedGame ? null : compact ? (
           filtersOpen && <GameScope id="calendar-game-filter" className="calendar-games-panel" />
         ) : (
@@ -892,50 +1185,14 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
         />
       ) : (
         <div
+          ref={boardRef}
           className="timeline-board tl-board"
           data-compact={compact || undefined}
+          data-phone={phone || undefined}
           data-range={range}
-          // A sideways drag here steps the week, so the page swipe lets that finger go.
-          // Upright drags still scroll natively (touch-action: pan-y).
-          onPointerDown={(e) => {
-            if (e.pointerType !== 'mouse' && e.isPrimary) claimPointer(e.pointerId);
-          }}
-          onPointerUp={(e) => releasePointer(e.pointerId)}
-          onPointerCancel={(e) => releasePointer(e.pointerId)}
-          onTouchStart={(e) => {
-            const touch = e.touches[0];
-            swipe.current =
-              touch && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, panning: false } : null;
-          }}
-          onTouchMove={(e) => {
-            const start = swipe.current;
-            const touch = e.touches[0];
-            if (!start || !touch || reducedMotion) return;
-            const dx = touch.clientX - start.x;
-            const dy = touch.clientY - start.y;
-            // Only a clearly sideways drag moves the days; anything else is the page scrolling.
-            if (!start.panning && (Math.abs(dx) < 10 || Math.abs(dx) <= Math.abs(dy) * 1.5)) return;
-            start.panning = true;
-            const board = e.currentTarget;
-            board.dataset.panning = '';
-            delete board.dataset.panRelease;
-            board.style.setProperty('--tl-pan', `${Math.sign(dx) * Math.min(PAN_MAX_PX, Math.abs(dx) * PAN_FOLLOW)}px`);
-          }}
-          onTouchEnd={(e) => {
-            const start = swipe.current;
-            const touch = e.changedTouches[0];
-            swipe.current = null;
-            if (!start || !touch) return settlePan(e.currentTarget, false);
-            const dx = touch.clientX - start.x;
-            const dy = touch.clientY - start.y;
-            const stepped = Math.abs(dx) >= SWIPE_PX && Math.abs(dx) > Math.abs(dy) * 1.5;
-            settlePan(e.currentTarget, stepped);
-            if (stepped) step(dx < 0 ? 1 : -1);
-          }}
-          onTouchCancel={(e) => {
-            swipe.current = null;
-            settlePan(e.currentTarget, false);
-          }}
+          // On wide/tablet screens sideways drag anywhere on the board steps weeks;
+          // on phones it is scoped to the ruler so scrolling rows never pans sideways.
+          {...(!phone ? swipeHandlers : {})}
           onWheel={(e) => {
             if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
             const state = wheel.current;
@@ -947,24 +1204,33 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
             state.dx = 0;
           }}
         >
-          <div className="tl-ruler" data-timeline-ruler>
+          <div className="tl-ruler" data-timeline-ruler {...(phone ? swipeHandlers : {})}>
             {!compact && <div className="tl-label" />}
             <div ref={trackRef} data-timeline-scale className="tl-track">
               <Ruler ws={ws} we={we} now={minuteNow} localTz={localTz} trackPx={trackPx} compact={compact} />
+              {phone && nowInView && (
+                <span data-timeline-now className="tl-now tl-now-phone" style={{ left: pct(nowLeft) }} />
+              )}
             </div>
           </div>
           <div className="tl-body">
-            <div className="tl-overlay" aria-hidden>
-              {timelineDays(ws, we, localTz)
-                .filter((day) => day.weekday >= 6)
-                .map((day) => {
-                  const { left, width } = place(day.toMillis(), day.plus({ days: 1 }).toMillis(), ws, we);
-                  return (
-                    <span key={day.toMillis()} className="tl-weekend" style={{ left: pct(left), width: pct(width) }} />
-                  );
-                })}
-              {nowInView && <span data-timeline-now className="tl-now" style={{ left: pct(nowLeft) }} />}
-            </div>
+            {!phone && (
+              <div className="tl-overlay" aria-hidden>
+                {timelineDays(ws, we, localTz)
+                  .filter((day) => day.weekday >= 6)
+                  .map((day) => {
+                    const { left, width } = place(day.toMillis(), day.plus({ days: 1 }).toMillis(), ws, we);
+                    return (
+                      <span
+                        key={day.toMillis()}
+                        className="tl-weekend"
+                        style={{ left: pct(left), width: pct(width) }}
+                      />
+                    );
+                  })}
+                {nowInView && <span data-timeline-now className="tl-now" style={{ left: pct(nowLeft) }} />}
+              </div>
+            )}
             {shownGames.length === 0 && pausedGames.length === 0 && (
               <p className="py-8 text-center text-body text-dim">No events.</p>
             )}
@@ -995,6 +1261,9 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
                   localTz={localTz}
                   morning={morning}
                   compact={compact}
+                  phone={phone}
+                  nowInView={nowInView}
+                  nowLeft={nowLeft}
                   onOpenEvent={openEvent}
                   onToggleEvent={toggleEvent}
                 />

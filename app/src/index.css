@@ -327,10 +327,64 @@
   :root {
     --control-h: 44px;
     --control-h-sm: 44px;
+    --control-face: 36px;
+    --control-face-sm: 32px;
   }
   .btn-compact {
     min-width: var(--control-h);
     min-height: var(--control-h);
+  }
+  /* Sleek painted face centered inside a real 44px touch box: zero slop clipping,
+     zero neighbor overlap, and real >= 44px hit targets everywhere. */
+  .btn-ui {
+    position: relative;
+    isolation: isolate;
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .btn-ui::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    z-index: -1;
+    border-radius: var(--radius-ui-md);
+    pointer-events: none;
+    transition:
+      background-color var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out);
+  }
+  .btn-ui.btn-size-sm::before {
+    inset: 6px 0;
+  }
+  .btn-ui.btn-size-icon::before {
+    inset: 6px;
+    border-radius: var(--radius-ui-full);
+  }
+  .btn-ui.btn-kind-primary::before {
+    background: var(--color-accent);
+    box-shadow: inset 0 0 0 1px var(--color-line-edge);
+  }
+  .btn-ui.btn-kind-ghost::before {
+    background: var(--color-fill-2);
+    box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+  }
+  .btn-ui.btn-kind-ghost.btn-size-icon::before {
+    background: transparent;
+    box-shadow: none;
+  }
+  .btn-ui.btn-kind-ghost.btn-size-icon:active::before,
+  .btn-ui.btn-kind-ghost.btn-size-icon[aria-pressed='true']::before,
+  .btn-ui.btn-kind-ghost.btn-size-icon[aria-expanded='true']::before {
+    background: var(--color-fill-2);
+    box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+  }
+  .btn-ui.btn-kind-danger::before {
+    background: color-mix(in oklab, var(--color-danger) 15%, transparent);
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-danger) 30%, transparent);
+  }
+  .btn-ui.btn-kind-quiet:active::before {
+    background: var(--color-fill-2);
   }
   /* A switch's track stays 24px tall to the eye; its hit area reaches 44px. */
   .ui-switch::before {
@@ -1412,24 +1466,96 @@ input[type='number'] {
 
 .ui-segmented button {
   min-width: 0;
+  flex-shrink: 0;
   /* The track is --control-h tall: 4px of padding and a 1px edge each side. */
   min-height: calc(var(--control-h) - 10px);
-  white-space: normal;
-  overflow-wrap: anywhere;
+  white-space: nowrap;
+  overflow-wrap: normal;
+}
+.ui-segmented button > span {
+  display: inline-block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ui-segmented[data-layout='fill'] {
+  display: flex;
+  width: 100%;
+}
+.ui-segmented[data-layout='fill'] button {
+  flex: 1 1 0;
+  min-width: 0;
+  padding-inline: 10px;
+}
+.ui-segmented[data-layout='scroll'] {
+  display: inline-flex;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.ui-segmented[data-layout='scroll']::-webkit-scrollbar {
+  display: none;
+}
+.ui-segmented[data-layout='scroll'] button {
+  flex: none;
+  padding-inline: 12px;
 }
 .ui-segmented.view-switch button {
   min-height: var(--control-h);
 }
-/* A finger needs the whole 44px, so the segments fill the track edge to edge
-   and the edge is drawn inside rather than added around it. */
+/* On touch, outer Segmented and its buttons stay a real 44px tall while the
+   painted track (36px) and sliding thumb (30px) sit cleanly centered inside. */
 @media (pointer: coarse) {
   .ui-segmented {
+    position: relative;
+    isolation: isolate;
     padding: 0;
     border-width: 0;
-    box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+    background: transparent !important;
+    box-shadow: none !important;
   }
-  .ui-segmented button {
+  .ui-segmented::before {
+    content: '';
+    position: absolute;
+    inset: 4px 0;
+    z-index: 0;
+    border-radius: var(--radius-ui-full);
+    background: var(--color-inset);
+    box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+    pointer-events: none;
+  }
+  .ui-segmented[data-layout='scroll']::before {
+    display: none;
+  }
+  .ui-segmented[data-layout='scroll'] {
+    padding: 4px 3px;
     min-height: var(--control-h);
+    background: var(--color-inset) !important;
+    box-shadow: inset 0 0 0 1px var(--color-line-hairline) !important;
+  }
+  .ui-segmented[data-layout='scroll'] button {
+    min-height: calc(var(--control-h) - 8px);
+  }
+  .ui-segmented:not([data-layout='scroll']) button {
+    min-height: var(--control-h);
+  }
+  .ui-segmented:not([data-layout='scroll']) .ui-pill-thumb {
+    background: transparent !important;
+    box-shadow: none !important;
+  }
+  .ui-segmented:not([data-layout='scroll']) .ui-pill-thumb::before {
+    content: '';
+    position: absolute;
+    inset: 6px 3px;
+    border-radius: var(--radius-ui-full);
+    background: var(--pill-fill);
+    box-shadow:
+      inset 0 1px 0 var(--rim-hi),
+      inset 0 0 0 1px var(--pill-edge),
+      0 1px 0 0 var(--ledge);
   }
 }
 

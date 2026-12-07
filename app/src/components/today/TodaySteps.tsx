@@ -114,6 +114,7 @@ export function TodaySteps({
   const { state, now } = derived;
   const plan = shownPlan ?? derived.todaySteps();
   const showUpcoming = useUI((ui) => ui.todayWidgets.includes('upcoming'));
+  const pinboardPlacement = useUI((ui) => ui.todayPinboardPlacement);
   const zone = state.settings.localTz;
   const ground = useGround();
   const inset = useInset();
@@ -160,17 +161,22 @@ export function TodaySteps({
     [],
   );
 
+  const pinboard = (
+    <DayStrip
+      derived={derived}
+      plan={plan}
+      now={now}
+      settings={state.settings}
+      games={games}
+      events={events}
+      story={story}
+    />
+  );
+  const pinboardBelow = compact && pinboardPlacement === 'below';
+
   return (
     <>
-      <DayStrip
-        derived={derived}
-        plan={plan}
-        now={now}
-        settings={state.settings}
-        games={games}
-        events={events}
-        story={story}
-      />
+      {!pinboardBelow && pinboard}
       <div className="today-steps-body">
         <div
           ref={stepsRef}
@@ -330,6 +336,7 @@ export function TodaySteps({
             </section>
           )}
         </div>
+        {pinboardBelow && pinboard}
         {showUpcoming && <TodaySide state={state} now={now} games={games} week={week} />}
       </div>
     </>

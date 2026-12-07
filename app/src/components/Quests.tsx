@@ -16,13 +16,14 @@ import {
   type QuestState,
 } from '@memoria/shared';
 import { useApp } from '../store';
-import { useNow } from '../hooks';
+import { useMediaQuery, useNow } from '../hooks';
 import { useGround } from '../theme';
 import { assignGameInks } from '../game-color';
 import { fmtDur } from '../util';
 import { rosterGames } from './roster';
 import { Btn, ConfirmAction, Field, Select, TextArea, TextInput } from './ui';
 import { ProgressBar, Tick } from './primitives';
+import { Sheet } from './Sheet';
 import '../history.css';
 import '../quests.css';
 import { SwipeRow } from '../swipe-row';
@@ -74,6 +75,9 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
+  const [filtersOpen, setFiltersOpen] = useState(false);
+  const phone = useMediaQuery('(max-width: 767px)');
+  const activeFilters = Number(kind !== 'all') + Number(status !== 'all');
   const title = game.accountLabel ? `${game.name} · ${game.accountLabel}` : game.name;
   const kinds = QUEST_KINDS.filter((k) => lines.some((line) => line.kind === k));
   const totals = useMemo(() => questTotals(lines, game.id, index), [lines, game.id, index]);
@@ -218,42 +222,104 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
       <div className="quests-tools">
         <TextInput
           type="search"
-          placeholder="Search quests, places, characters"
+          placeholder={phone ? 'Search quests' : 'Search quests, places, characters'}
           aria-label="Search quests"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
           className="quests-search"
         />
-        <Select
-          aria-label="Kind"
-          value={kind}
-          onChange={(event) => setKind(event.target.value as typeof kind)}
-          className="!w-40"
-        >
-          <option value="all">All kinds</option>
-          {kinds.map((k) => (
-            <option key={k} value={k}>
-              {KIND_LABELS[k]}
-            </option>
-          ))}
-          {customQuests.some((quest) => !quest.deleted && quest.gameId === game.id) && (
-            <option value="mine">Added by you</option>
-          )}
-        </Select>
-        <Select
-          aria-label="Progress"
-          value={status}
-          onChange={(event) => setStatus(event.target.value as StatusFilter)}
-          className="!w-36"
-        >
-          <option value="all">Any progress</option>
-          <option value="open">Not finished</option>
-          <option value="started">In progress</option>
-          <option value="done">Finished</option>
-        </Select>
-        <Btn onClick={() => setAdding((value) => !value)} aria-expanded={adding}>
-          {adding ? 'Close' : 'Add a quest line'}
-        </Btn>
+        {phone ? (
+          <>
+            <Btn size="sm" className="shrink-0" aria-expanded={filtersOpen} onClick={() => setFiltersOpen(true)}>
+              Filters{activeFilters > 0 ? ` · ${activeFilters}` : ''}
+            </Btn>
+            <Btn
+              size="sm"
+              className="shrink-0"
+              aria-label={adding ? 'Close' : 'Add a quest line'}
+              aria-expanded={adding}
+              onClick={() => setAdding((value) => !value)}
+            >
+              <svg
+                viewBox="0 0 20 20"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                className="icon h-4 w-4"
+                aria-hidden
+              >
+                {adding ? <path d="M5 5l10 10M15 5 5 15" /> : <path d="M10 4v12M4 10h12" />}
+              </svg>
+            </Btn>
+            <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Quest filters">
+              <div className="flex flex-col gap-3 pb-2">
+                <Field label="Kind">
+                  <Select
+                    aria-label="Kind"
+                    value={kind}
+                    onChange={(event) => setKind(event.target.value as typeof kind)}
+                  >
+                    <option value="all">All kinds</option>
+                    {kinds.map((k) => (
+                      <option key={k} value={k}>
+                        {KIND_LABELS[k]}
+                      </option>
+                    ))}
+                    {customQuests.some((quest) => !quest.deleted && quest.gameId === game.id) && (
+                      <option value="mine">Added by you</option>
+                    )}
+                  </Select>
+                </Field>
+                <Field label="Progress">
+                  <Select
+                    aria-label="Progress"
+                    value={status}
+                    onChange={(event) => setStatus(event.target.value as StatusFilter)}
+                  >
+                    <option value="all">Any progress</option>
+                    <option value="open">Not finished</option>
+                    <option value="started">In progress</option>
+                    <option value="done">Finished</option>
+                  </Select>
+                </Field>
+              </div>
+            </Sheet>
+          </>
+        ) : (
+          <>
+            <Select
+              aria-label="Kind"
+              value={kind}
+              onChange={(event) => setKind(event.target.value as typeof kind)}
+              className="!w-40"
+            >
+              <option value="all">All kinds</option>
+              {kinds.map((k) => (
+                <option key={k} value={k}>
+                  {KIND_LABELS[k]}
+                </option>
+              ))}
+              {customQuests.some((quest) => !quest.deleted && quest.gameId === game.id) && (
+                <option value="mine">Added by you</option>
+              )}
+            </Select>
+            <Select
+              aria-label="Progress"
+              value={status}
+              onChange={(event) => setStatus(event.target.value as StatusFilter)}
+              className="!w-36"
+            >
+              <option value="all">Any progress</option>
+              <option value="open">Not finished</option>
+              <option value="started">In progress</option>
+              <option value="done">Finished</option>
+            </Select>
+            <Btn onClick={() => setAdding((value) => !value)} aria-expanded={adding}>
+              {adding ? 'Close' : 'Add a quest line'}
+            </Btn>
+          </>
+        )}
       </div>
       {adding && <CustomQuestForm game={game} onDone={() => setAdding(false)} />}
 
