@@ -1531,13 +1531,13 @@ input[type='number'] {
     display: none;
   }
   .ui-segmented[data-layout='scroll'] {
-    padding: 4px 3px;
+    padding: 0 3px;
     min-height: var(--control-h);
     background: var(--color-inset) !important;
     box-shadow: inset 0 0 0 1px var(--color-line-hairline) !important;
   }
   .ui-segmented[data-layout='scroll'] button {
-    min-height: calc(var(--control-h) - 8px);
+    min-height: var(--control-h);
   }
   .ui-segmented:not([data-layout='scroll']) button {
     min-height: var(--control-h);

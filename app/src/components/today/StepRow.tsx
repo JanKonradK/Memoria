@@ -261,7 +261,7 @@ function EnergyControl({
               if (!stillHere(event?.relatedTarget ?? null)) setEditing(false);
             }}
           />
-          {step.bank && <BankMeter bank={step.bank} color={bankInk} owner={step.name} />}
+          {step.bank && !tray && <BankMeter bank={step.bank} color={bankInk} owner={step.name} />}
         </span>
       </span>
       {tray && editing && (
@@ -529,11 +529,18 @@ export function stepWhat(step: TodayStep): string {
 function stepWhy(step: TodayStep, group: TodayStepGroup, compact: boolean): string {
   if (step.kind === 'energy') {
     if (step.unmeasured) return 'not read yet';
-    if (!step.full) return '';
     const bank = step.bank;
+    const bankTag = bank ? (bank.kind === 'reserve' ? 'Reserve' : (bank.label.split(/\s+/)[0] ?? bank.label)) : '';
+    const bankNote =
+      compact && bank
+        ? ` · ${bankTag} ${bank.value == null ? '—' : compactCount(bank.value)}/${compactCount(bank.cap)}`
+        : '';
+    if (!step.full) {
+      const need = Math.max(0, step.cap - step.value);
+      return `${need} to full${bankNote}`;
+    }
     // A reserve still filling keeps what the bar cannot; once it is full too, nothing does.
-    // A phone has no room for the reserve's name: its meter under the value shows it filling.
-    return bank?.kind === 'reserve' && !bank.full && !compact ? `full → ${bank.label}` : 'full';
+    return bank?.kind === 'reserve' && !bank.full && !compact ? `full → ${bank.label}` : `full${bankNote}`;
   }
   if (step.kind === 'event') return step.more >= 5 ? `ends · +${step.more}` : 'ends';
   return group.kind === 'reset' ? '' : cadenceNoun(step.item.cadence, 1);
@@ -690,8 +697,8 @@ export function StepRow({
       {...menu}
     >
       <div className="today-step-head">
-        <span className="today-step-brand" aria-hidden onClick={() => openGame(game.game.id)}>
-          <GameLogo game={game.logo} size={compact ? 34 : 38} />
+        <span className="today-step-brand" aria-hidden>
+          <GameLogo game={game.logo} size={compact ? 28 : 38} />
           <span className="today-step-brand-copy">
             <span className="today-step-brand-name">{compact ? game.game.short : game.game.name}</span>
             {game.account && <span className="today-step-brand-account">{game.account}</span>}
@@ -708,7 +715,7 @@ export function StepRow({
                 {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
                   <NightMark at={step.at} tz={zone} />
                 )}
-                {hhmm(step.at, zone)}
+                {!step.done && left <= 0 ? `since ${hhmm(step.at, zone)}` : hhmm(step.at, zone)}
               </span>
             </>
           )}

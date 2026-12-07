@@ -1314,6 +1314,9 @@
   }
 }
 @media (max-width: 767px) {
+  .game-bar {
+    margin-bottom: 6px;
+  }
   .game-bar-id {
     gap: 10px;
   }
@@ -1326,6 +1329,19 @@
   }
   .game-bar-meta {
     margin-top: 3px;
+  }
+}
+@media (max-width: 479px) {
+  .game-tabs {
+    gap: 0;
+  }
+  .game-tab {
+    gap: 4px;
+    padding: 0 8px;
+  }
+  .game-tab-underline::after {
+    left: 8px;
+    right: 8px;
   }
 }
 

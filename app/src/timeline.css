@@ -9,10 +9,17 @@
   padding-bottom: 20px;
 }
 .timeline-caption {
-  padding: 0 4px 10px;
+  padding: 0 4px 6px;
 }
 .timeline-active-now {
-  padding: 0 4px 6px;
+  padding: 0 4px 4px;
+}
+.timeline-active-now-inline {
+  min-width: 0;
+  padding: 0;
+}
+.timeline-caption-games {
+  margin-left: auto;
 }
 /* Sections sit on the page ground like the Today groups: no card, no rule box. */
 .timeline-list-board {
@@ -179,7 +186,35 @@
 
 /* ---------- Page bar ---------- */
 .calendar-bar {
-  gap: 8px 12px;
+  gap: 8px 10px;
+  margin-bottom: 8px;
+}
+.calendar-order-btn {
+  flex: none;
+  border-radius: var(--radius-ui-full);
+}
+.calendar-order-btn[aria-pressed='true'] {
+  border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line-edge));
+  background: color-mix(in srgb, var(--color-accent) 16%, var(--color-fill-1));
+  color: var(--color-fg);
+}
+@media (pointer: coarse) {
+  .calendar-order-btn::before {
+    border-radius: var(--radius-ui-full);
+  }
+  .calendar-order-btn[aria-pressed='true'] {
+    border-color: transparent;
+    background: transparent;
+  }
+  .calendar-order-btn[aria-pressed='true']::before {
+    border-color: color-mix(in srgb, var(--color-accent) 55%, var(--color-line-edge));
+    background: color-mix(in srgb, var(--color-accent) 18%, var(--color-fill-1));
+  }
+}
+@media (max-width: 767px) {
+  .calendar-bar .page-bar-views > .calendar-view-switch {
+    flex: 1 1 0;
+  }
 }
 /* The game filter's own look is in game-scope.css, shared with Notes. */
 .calendar-bar > .calendar-games {
@@ -335,21 +370,29 @@
 
 /* ---------- Board ---------- */
 .tl-board {
-  --tl-label: 248px;
+  --tl-label: 220px;
   --tl-row: 32px;
   --tl-head: 40px;
   position: relative;
   margin: 0 calc(-1 * var(--page-gutter)) 32px;
   touch-action: pan-y;
 }
+.tl-board[data-grouping='ending']:not([data-compact]) {
+  --tl-label: 168px;
+}
+@media (max-width: 1399px) {
+  .tl-board:not([data-grouping='ending']):not([data-compact]) {
+    --tl-label: 212px;
+  }
+}
 @media (max-width: 1199px) {
-  .tl-board {
-    --tl-label: 196px;
+  .tl-board:not([data-grouping='ending']):not([data-compact]) {
+    --tl-label: 184px;
   }
 }
 @media (max-width: 1023px) {
-  .tl-board {
-    --tl-label: 160px;
+  .tl-board:not([data-compact]) {
+    --tl-label: 156px;
   }
 }
 .tl-board[data-compact] {
@@ -392,7 +435,7 @@
   border-bottom: 1px solid var(--color-line-hairline);
 }
 .tl-ruler .tl-track {
-  height: 58px;
+  height: 55px;
 }
 .tl-days {
   position: absolute;
@@ -406,8 +449,8 @@
   flex-direction: column;
   align-items: center;
   justify-content: flex-end;
-  gap: 2px;
-  padding-bottom: 4px;
+  gap: 1px;
+  padding-bottom: 3px;
   color: var(--color-muted);
   font-size: var(--text-caption);
   line-height: 1;
@@ -429,12 +472,13 @@
 }
 .tl-month {
   position: absolute;
-  top: 3px;
+  top: 2px;
   left: 4px;
   color: var(--color-fg-soft);
-  font-size: var(--text-caption);
+  font-size: 0.6875rem;
   font-weight: 700;
-  letter-spacing: 0.02em;
+  line-height: 1;
+  letter-spacing: 0.03em;
   text-transform: uppercase;
 }
 .tl-body {
@@ -666,6 +710,82 @@
 .tl-bar[data-predicted] .tl-face {
   border: 1.5px dashed var(--ink);
   --tl-face-bg: var(--backdrop-ground, var(--color-surface-0));
+}
+/* Maintenance in flat chronological mode wears its hatched danger fill. */
+.tl-bar[data-maint] .tl-face {
+  border-color: color-mix(in srgb, var(--color-danger) 65%, var(--backdrop-ground, var(--color-surface-0)));
+  background: repeating-linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-danger) 28%, var(--backdrop-ground, var(--color-surface-0))) 0 5px,
+    color-mix(in srgb, var(--color-danger) 10%, var(--backdrop-ground, var(--color-surface-0))) 5px 10px
+  );
+}
+/* Flat chronological mode: all games mixed, ending soonest first. */
+.tl-flat {
+  padding: 4px 0 8px;
+}
+.tl-flat-label {
+  display: flex;
+  align-items: center;
+  padding-left: calc(var(--page-gutter) - 4px);
+  padding-right: 10px;
+}
+.tl-flat-game {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  max-width: 100%;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: var(--radius-ui-sm);
+  font-size: var(--text-caption);
+  font-weight: 650;
+  text-align: left;
+}
+.tl-flat-game > span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+@media (hover: hover) {
+  .tl-flat-game:hover {
+    background: var(--color-fill-1);
+  }
+}
+@media (pointer: coarse) {
+  .tl-flat-game {
+    height: 44px;
+  }
+}
+/* Short Soonest bars spill their title + countdown into the open track beside the bar. */
+.tl-spill {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  z-index: 3;
+  display: inline-flex;
+  max-width: 24rem;
+  align-items: center;
+  gap: 6px;
+  padding: 2px 6px;
+  border-radius: var(--radius-ui-sm);
+  background: color-mix(in srgb, var(--backdrop-ground, var(--color-surface-0)) 92%, transparent);
+  color: var(--color-fg);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  line-height: 1.2;
+  white-space: nowrap;
+  pointer-events: none;
+  transform: translateY(-50%);
+}
+.tl-bar[data-side='before'] > .tl-spill {
+  left: auto;
+  right: calc(100% + 8px);
+}
+.tl-bar[data-done] > .tl-spill {
+  color: var(--color-muted);
+  text-decoration: line-through;
 }
 .tl-name {
   display: flex;
@@ -989,7 +1109,7 @@
 .tl-phone-row {
   display: block;
   min-height: 0;
-  padding: 4px 0 6px;
+  padding: 2px 0 4px;
   border-top: 1px solid var(--color-line-hairline);
 }
 .tl-phone-row:first-child {
@@ -1001,7 +1121,7 @@
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
   column-gap: 8px;
   align-items: start;
-  padding-bottom: 20px;
+  padding-bottom: 16px;
 }
 .tl-phone-item {
   min-width: 0;
@@ -1014,14 +1134,31 @@
   min-height: 44px;
 }
 .tl-phone-card[data-no-tick] {
-  grid-template-columns: minmax(0, 1fr);
-  padding-left: 2px;
+  grid-template-columns: 44px minmax(0, 1fr);
+}
+.tl-phone-glyph {
+  grid-column: 1;
+  grid-row: 1;
+  display: grid;
+  width: 44px;
+  height: 44px;
+  place-items: center;
+  pointer-events: none;
+}
+.tl-phone-glyph-ring {
+  width: 14px;
+  height: 14px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink) 75%, var(--color-muted));
+  border-radius: 999px;
 }
 .tl-phone-open {
   position: absolute;
-  inset: 0;
+  inset: 0 0 0 44px;
   z-index: 1;
   border-radius: var(--radius-ui-md);
+}
+.tl-phone-card[data-no-tick] .tl-phone-open {
+  left: 0;
 }
 .tl-phone-card:focus-within {
   outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
@@ -1078,55 +1215,38 @@
   pointer-events: none;
 }
 .tl-phone-card[data-no-tick] .tl-phone-main {
-  grid-column: 1;
+  grid-column: 2;
 }
 .tl-phone-head {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: baseline;
-  column-gap: 8px;
+  column-gap: 6px;
 }
 .tl-phone-name {
   display: flex;
   min-width: 0;
-  align-items: baseline;
-  gap: 5px;
-}
-.tl-phone-name [data-event-tag] {
-  flex-shrink: 0;
-  border: 0;
-  padding: 0;
-  color: var(--color-fg-soft);
-  font-size: var(--text-caption);
-  font-weight: 500;
-}
-.tl-phone-name [data-event-tag]::after {
-  content: ' ·';
+  align-items: center;
+  gap: 4px;
 }
 .tl-phone-title {
+  display: block;
   min-width: 0;
   flex: 1;
-  display: -webkit-box;
   overflow: hidden;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 2;
   text-overflow: ellipsis;
+  white-space: nowrap;
   color: var(--color-fg);
   font-size: var(--text-meta);
   font-weight: 600;
   line-height: 1.25;
-}
-.tl-phone-row[data-multi] .tl-phone-title {
-  display: block;
-  white-space: nowrap;
-  -webkit-line-clamp: unset;
 }
 .tl-phone-item[data-done] .tl-phone-title {
   color: var(--color-muted);
   text-decoration: line-through;
 }
 .tl-phone-cd {
-  min-width: 5.5ch;
+  min-width: auto;
   text-align: right;
   font-size: var(--text-caption);
   white-space: nowrap;
@@ -1135,25 +1255,65 @@
   min-width: auto;
 }
 .tl-phone-sub {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-width: 0;
   overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--color-muted);
   font-size: var(--text-caption);
   line-height: 1.25;
 }
+.tl-phone-game {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 4px;
+  font-weight: 650;
+}
+.tl-phone-game::after {
+  content: '·';
+  margin-left: 1px;
+  color: var(--color-muted);
+  font-weight: 500;
+}
+.tl-phone-dates {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tl-phone-sub [data-event-tag],
+.tl-phone-extra {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  border: 0;
+  padding: 0;
+  color: var(--color-fg-soft);
+  font-size: var(--text-caption);
+  font-weight: 500;
+}
+.tl-phone-sub [data-event-tag]::before,
+.tl-phone-extra::before {
+  content: '· ';
+  color: var(--color-muted);
+}
 /* Full-width bottom span capsule aligned 1:1 with the sticky week ruler. */
 .tl-phone-bar-track {
   position: relative;
-  height: 14px;
-  margin-top: 2px;
+  height: 11px;
+  margin-top: 1px;
   pointer-events: none;
 }
 .tl-phone-row[data-multi] .tl-phone-bar-track {
   position: absolute;
   left: 0;
   right: 0;
-  bottom: 4px;
+  bottom: 3px;
   margin-top: 0;
 }
 .tl-phone-bar-track[data-rail]::before {
@@ -1161,15 +1321,15 @@
   position: absolute;
   left: 0;
   right: 0;
-  top: 5px;
-  height: 4px;
+  top: 4px;
+  height: 3px;
   border-radius: 999px;
   background: var(--color-fill-1);
 }
 .tl-phone-now {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
+  top: 0;
+  bottom: 0;
   z-index: 3;
   width: 2px;
   margin-left: -1px;
@@ -1179,9 +1339,9 @@
 }
 .tl-phone-span {
   position: absolute;
-  top: 3px;
+  top: 2px;
   z-index: 2;
-  height: 8px;
+  height: 7px;
   border: 1.5px solid color-mix(in srgb, var(--ink) 80%, var(--backdrop-ground, var(--color-surface-0)));
   border-radius: 999px;
   background: color-mix(in srgb, var(--ink) 38%, var(--backdrop-ground, var(--color-surface-0)));
@@ -1192,8 +1352,8 @@
   content: '';
   position: absolute;
   top: 50%;
-  width: 10px;
-  height: 10px;
+  width: 9px;
+  height: 9px;
   border-radius: 999px;
   background: var(--ink);
   box-shadow: 0 0 0 2px var(--backdrop-ground, var(--color-surface-0));
@@ -1244,9 +1404,10 @@
   display: inline-flex;
   min-height: 44px;
   align-items: center;
+  margin-block: -4px;
   padding: 0 8px 0 44px;
   color: var(--color-accent-fg, var(--color-accent));
-  font-size: var(--text-meta);
+  font-size: var(--text-caption);
   font-weight: 600;
 }
 
@@ -1259,8 +1420,8 @@
   }
 }
 
-/* Between phone and wide PC the bar is crowded: Add keeps its plus and loses its word. */
-@media (min-width: 1024px) and (max-width: 1340px) and (pointer: fine) {
+/* Between phone and mid desktop the bar is crowded: Add keeps its plus and loses its word. */
+@media (min-width: 1024px) and (max-width: 1180px) and (pointer: fine) {
   .calendar-add-label {
     display: none;
   }

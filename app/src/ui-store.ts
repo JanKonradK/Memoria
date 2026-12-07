@@ -133,6 +133,8 @@ export const TIMELINE_VIEWS: readonly TimelineView[] = ['lanes', 'month'];
 export type LegacyTimelineView = 'agenda' | 'soon';
 /** How much time the Calendar's timeline spans: a week, four weeks, or a season (nine weeks). */
 export type TimelineRange = 'week' | 'month' | 'season';
+/** Whether the Calendar timeline groups rows by game or mixes all games ending soonest first. */
+export type TimelineGrouping = 'game' | 'ending';
 
 /**
  * The theme is a token re-point on the root element — see index.css. Nothing
@@ -281,6 +283,9 @@ interface UIStore {
   /** Null follows the window: a week on a phone, four weeks wider. Session only. */
   timelineRange: TimelineRange | null;
   setTimelineRange(range: TimelineRange): void;
+  /** Group timeline lanes by game (default) or flatten all games ending soonest first. Remembered on this device. */
+  timelineGrouping: TimelineGrouping;
+  setTimelineGrouping(grouping: TimelineGrouping): void;
   /** An old Agenda or Soon view opens its Backlog preset instead. */
   setTimelineView(view: TimelineView | LegacyTimelineView): void;
   setTimelineShowFinished(show: boolean): void;
@@ -501,6 +506,8 @@ export const useUI = create<UIStore>()(
         })),
       timelineRange: null,
       setTimelineRange: (timelineRange) => set({ timelineRange }),
+      timelineGrouping: 'game',
+      setTimelineGrouping: (timelineGrouping) => set({ timelineGrouping }),
       setTimelineView: (view) => {
         if (view === 'agenda' || view === 'soon')
           get().openBacklog({ preset: view === 'agenda' ? 'deadline' : 'ending-soon' });
@@ -669,6 +676,7 @@ export const useUI = create<UIStore>()(
         todayTabOrder: state.todayTabOrder,
         todayWidgets: state.todayWidgets,
         todayPinboardPlacement: state.todayPinboardPlacement,
+        timelineGrouping: state.timelineGrouping,
         todayDeckOrder: state.todayDeckOrder,
         todaySideOrder: state.todaySideOrder,
         todayPace: state.todayPace,
@@ -733,6 +741,7 @@ export const useUI = create<UIStore>()(
             ? readSubset(stored.todayWidgets, ALL_TODAY_WIDGETS)
             : DEFAULT_TODAY_WIDGETS,
           todayPinboardPlacement: stored.todayPinboardPlacement === 'below' ? 'below' : 'above',
+          timelineGrouping: stored.timelineGrouping === 'ending' ? 'ending' : 'game',
           todayDeckOrder: readPermutation(stored.todayDeckOrder, DEFAULT_TODAY_DECK_ORDER),
           todaySideOrder: readPermutation(stored.todaySideOrder, DEFAULT_TODAY_SIDE_ORDER),
           todayPace: TODAY_PACES.includes(stored.todayPace as TodayPace) ? stored.todayPace! : 'full',

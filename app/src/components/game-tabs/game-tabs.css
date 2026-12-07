@@ -6,7 +6,22 @@
 }
 @media (max-width: 767px) {
   .game-tab-panel {
-    padding-top: 10px;
+    padding-top: 6px;
+  }
+  .game-track-grid {
+    row-gap: 16px;
+  }
+  .game-track-energy > [data-section='resources'] {
+    margin-top: 6px;
+  }
+  .game-track-energy .energy-value-box {
+    padding-inline: 8px;
+  }
+  .game-track-energy .energy-value-cap {
+    min-width: 4.5ch;
+  }
+  .game-track-tasks > :first-child {
+    margin-top: 0;
   }
 }
 

@@ -131,3 +131,81 @@ test('a bar is ticked done from the keyboard and fades in place', async ({ page 
   await page.getByRole('button', { name: 'Restore Login gift', exact: true }).click();
   await expect(bar).not.toHaveAttribute('data-done');
 });
+
+test('Soonest mode mixes all games from next-to-end first to last-to-end last', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('memoria-onboarding', 'complete'));
+  await page.goto('/');
+  const now = Date.now();
+  const alpha = makeGame({ id: 'game-alpha', name: 'Alpha', short: 'ALP', sort: 0, updatedAt: now });
+  const beta = makeGame({ id: 'game-beta', name: 'Beta', short: 'BET', sort: 1, updatedAt: now });
+  const state = {
+    ...emptyState(),
+    games: [alpha, beta],
+    events: [
+      {
+        id: 'alpha-late',
+        gameId: alpha.id,
+        name: 'Alpha Late',
+        type: 'event',
+        start: now - DAY,
+        end: now + 6 * DAY,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: now,
+      },
+      {
+        id: 'beta-first',
+        gameId: beta.id,
+        name: 'Beta First',
+        type: 'event',
+        start: now - DAY,
+        end: now + 1 * DAY,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: now,
+      },
+      {
+        id: 'alpha-mid',
+        gameId: alpha.id,
+        name: 'Alpha Mid',
+        type: 'event',
+        start: now - DAY,
+        end: now + 3 * DAY,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: now,
+      },
+      {
+        id: 'beta-last',
+        gameId: beta.id,
+        name: 'Beta Last',
+        type: 'event',
+        start: now - DAY,
+        end: now + 10 * DAY,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: now,
+      },
+    ],
+  };
+  await openSettings(page, 'Data');
+  await page
+    .locator('input[type="file"]')
+    .setInputFiles({ name: 'soonest.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(state)) });
+  await page.getByRole('button', { name: 'Merge backup', exact: true }).click();
+  await page.getByRole('button', { name: 'Calendar', exact: true }).click();
+  await showTimeline(page);
+
+  const soonest = page.getByRole('button', { name: 'Soonest', exact: true });
+  await soonest.click();
+  await expect(soonest).toHaveAttribute('aria-pressed', 'true');
+  const ids = await page
+    .locator('.tl-flat [data-event-id]')
+    .evaluateAll((nodes) => nodes.map((n) => n.getAttribute('data-event-id')));
+  expect(ids).toEqual(['beta-first', 'alpha-mid', 'alpha-late', 'beta-last']);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});

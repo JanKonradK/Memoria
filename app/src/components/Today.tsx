@@ -77,7 +77,7 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
   const tone = left == null ? 'idle' : left <= 0 ? 'danger' : actLeft! < URGENT_MS ? 'warn' : 'calm';
   const compact = useMediaQuery('(max-width: 479px)');
   // The dailies ring matches the logo, so both ends of the row carry the same weight.
-  const badge = compact ? 40 : 60;
+  const badge = compact ? 36 : 60;
   const descriptionId = `today-priority-${encodeURIComponent(game.id)}`;
   const summary = [
     game.paused && 'Paused',
@@ -131,7 +131,16 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
         </span>
         <span className="today-row-name">
           <span className="sr-only">Open</span>{' '}
-          <span className="today-row-title text-body font-semibold text-fg">{game.name}</span>
+          {compact && game.short && game.short !== game.name ? (
+            <>
+              <span className="sr-only">{game.name}</span>
+              <span className="today-row-title text-body font-semibold text-fg" aria-hidden>
+                {game.short}
+              </span>
+            </>
+          ) : (
+            <span className="today-row-title text-body font-semibold text-fg">{game.name}</span>
+          )}
           {account && (
             <>
               {' '}

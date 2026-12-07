@@ -187,7 +187,9 @@ export function ValueStepper({
             aria-description={ENERGY_KEYS_HINT}
             aria-keyshortcuts="a s d f Enter Escape"
           />
-          <span className="inline-block min-w-[6ch] pl-1 text-left text-label tabular-nums text-dim">/ {cap}</span>
+          <span className="energy-value-cap inline-block min-w-[6ch] pl-1 text-left text-label tabular-nums text-dim">
+            / {cap}
+          </span>
         </span>
       </Tooltip>
       <StepBtn delta={step} onStep={onStep} label={label} />

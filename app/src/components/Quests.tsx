@@ -560,6 +560,8 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
   const toggleEventDone = useApp((s) => s.toggleEventDone);
   const setEventPartsDone = useApp((s) => s.setEventPartsDone);
   const now = useNow(60_000);
+  const phone = useMediaQuery('(max-width: 767px)');
+  const [showAllLive, setShowAllLive] = useState(false);
   const live = events
     .filter(
       (event) =>
@@ -567,13 +569,23 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
     )
     .sort((a, b) => a.end - b.end);
   if (!live.length) return null;
+  const shown = phone && !showAllLive ? live.slice(0, 3) : live;
+  const hiddenCount = live.length - shown.length;
   return (
     <section className="quests-group" aria-label="Events running now">
       <h2 className="quests-subhead">Events running now</h2>
       <ul className="quests-list">
-        {live.map((event) => {
+        {shown.map((event) => {
           const parts = event.parts ?? 0;
           const partsDone = Math.min(parts, event.partsDone ?? 0);
+          const left = event.end - now;
+          const toneClass = event.done
+            ? 'text-muted'
+            : left < 86_400_000
+              ? 'text-danger-fg font-semibold'
+              : left < 3 * 86_400_000
+                ? 'text-warn-fg font-semibold'
+                : 'text-muted';
           return (
             <li
               key={event.id}
@@ -597,12 +609,12 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
                 </button>
                 <div className="quests-row-title">
                   <span
-                    className={`text-body font-medium ${event.done ? 'text-muted line-through decoration-1' : 'text-fg'}`}
+                    className={`text-meta font-semibold ${event.done ? 'text-muted line-through decoration-1' : 'text-fg'}`}
                   >
                     {event.name}
                   </span>
-                  <span className="text-meta tabular-nums text-muted">
-                    ends in {fmtDur(event.end - now)}
+                  <span className={`text-caption tabular-nums ${toneClass}`}>
+                    ends in {fmtDur(left)}
                     {parts > 0 && ` · ${partsDone}/${parts} parts`}
                   </span>
                 </div>
@@ -628,6 +640,11 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
           );
         })}
       </ul>
+      {hiddenCount > 0 && (
+        <button type="button" className="quests-live-more" onClick={() => setShowAllLive(true)}>
+          Show {hiddenCount} more
+        </button>
+      )}
     </section>
   );
 }

@@ -64,6 +64,21 @@ test('mobile layout budgets hold across Today, Calendar, Backlog, and Game pages
   expect(switchBox.x + switchBox.width - (lastRadioBox.x + lastRadioBox.width)).toBeLessThanOrEqual(10);
   const firstTimelineItem = (await page.locator('.tl-board [data-event-id]').first().boundingBox())!;
   expect(firstTimelineItem.y).toBeLessThanOrEqual(295);
+  // Folded phone lanes preview up to 3 upcoming rows per game, each strictly 1 line title + 1 line metadata.
+  const firstPeek = page.locator('.tl-phone-peek').first();
+  if ((await firstPeek.count()) > 0) {
+    expect(await firstPeek.locator('.tl-phone-row').count()).toBe(3);
+  }
+  const titleLines = await countTextLines(page, '.tl-phone-title');
+  expect(titleLines.length).toBeGreaterThan(0);
+  expect(titleLines.every((n) => n === 1)).toBe(true);
+  const soonestBtn = page.getByRole('button', { name: 'Soonest', exact: true });
+  await expectTouchTarget(soonestBtn);
+  await soonestBtn.click();
+  await expect(soonestBtn).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.locator('.tl-flat [data-event-id]').first()).toBeVisible();
+  await soonestBtn.click();
+  await expect(soonestBtn).toHaveAttribute('aria-pressed', 'false');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // 3. Backlog Tree

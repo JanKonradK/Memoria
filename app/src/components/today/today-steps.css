@@ -117,6 +117,12 @@
   border-radius: var(--radius-ui-sm);
   text-align: left;
 }
+@media (pointer: coarse) {
+  .pin-title-btn {
+    min-height: 44px;
+    margin-block: -8px;
+  }
+}
 .pin-title-expand {
   font-size: 0.75rem;
   color: var(--color-muted);
@@ -153,18 +159,25 @@
   .today-pinboard > .pin-widget {
     position: relative;
     flex: 0 0 min(78vw, 276px);
-    max-height: 124px;
+    max-height: 98px;
     overflow: hidden;
     scroll-snap-align: start;
-    padding: 8px 11px;
-    gap: 5px;
+    padding: 7px 11px;
+    gap: 4px;
+    border-radius: var(--radius-ui-lg);
     cursor: default;
   }
   .today-pinboard > .pin-widget .pin-head {
-    min-height: 28px;
+    min-height: 26px;
   }
   .today-pinboard > .pin-widget .pin-pulse-games {
     display: none;
+  }
+  .today-pinboard > .pin-widget .today-deck-pct {
+    font-size: var(--text-caption);
+  }
+  .today-deck-mark {
+    flex-basis: 100%;
   }
   .pin-widget[data-in-sheet] {
     cursor: default;
@@ -265,9 +278,16 @@
 }
 @media (pointer: coarse) {
   .pin-unpin {
+    position: relative;
     width: 34px;
     height: 34px;
+    margin: -5px -6px -5px 0;
     opacity: 0.85;
+  }
+  .pin-unpin::before {
+    content: '';
+    position: absolute;
+    inset: -5px;
   }
 }
 .pin-unpin:focus-visible,
@@ -710,21 +730,6 @@
   min-width: 0;
 }
 
-@media (max-width: 767px) {
-  .today-pinboard {
-    gap: 8px;
-    margin: 0 auto 10px;
-  }
-  .pin-widget {
-    flex-basis: 100%;
-    padding: 11px 12px;
-    border-radius: var(--radius-ui-lg);
-  }
-  .today-deck-mark {
-    flex-basis: 100%;
-  }
-}
-
 /* ==========================================================================
    Main Steps Body + Side Column
    ========================================================================== */
@@ -906,9 +911,8 @@
 .today-step-brand {
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 8px;
   min-width: 0;
-  cursor: pointer;
 }
 .today-step-brand-copy {
   display: grid;
@@ -1332,26 +1336,35 @@
 @media (max-width: 767px) {
   .today-steps-group,
   .today-steps-group:first-child {
-    margin-top: 14px;
+    margin-top: 10px;
   }
   .today-steps-rule {
     gap: 8px;
-    margin: 0 2px 8px;
+    margin: 0 2px 6px;
   }
   .today-steps-rule h2 {
     font-size: 0.9375rem;
   }
   .today-steps-list {
     grid-template-columns: minmax(0, 1fr);
-    gap: 10px;
+    gap: 8px;
   }
   .today-step {
-    padding: 8px;
-    gap: 7px;
+    padding: 6px;
+    gap: 5px;
+  }
+  .today-step-brand-copy {
+    display: flex;
+    align-items: baseline;
+    gap: 5px;
+  }
+  .today-step-brand-account::before {
+    content: '· ';
+    color: var(--color-muted);
   }
   .today-step-tile {
-    padding: 6px 8px 6px 10px;
-    min-height: 56px;
+    padding: 4px 8px 4px 10px;
+    min-height: 50px;
   }
   .today-step-what {
     display: -webkit-box;

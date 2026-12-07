@@ -267,18 +267,17 @@ export function DayStrip({
           >
             <div className="pin-head">
               {renderTitle('pulse', 'Daily Pulse', inSheet)}
-              <div className="pin-head-end">
-                <span className="pin-badge numeral">
-                  {doneCount}/{plan.total}
-                </span>
-                {!inSheet && <UnpinBtn id="pulse" />}
-              </div>
+              {!inSheet && (
+                <div className="pin-head-end">
+                  <UnpinBtn id="pulse" />
+                </div>
+              )}
             </div>
             <div className="pin-pulse-top">
               <ProgressBar
                 variant="ring"
-                size={54}
-                stroke={5}
+                size={phone && !inSheet ? 38 : 54}
+                stroke={phone && !inSheet ? 4 : 5}
                 value={ratio}
                 color={allDone ? 'var(--color-ok)' : 'var(--color-accent)'}
               >

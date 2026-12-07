@@ -467,20 +467,20 @@
   inset: 0 0 auto 0;
 }
 .ws-tree-item[data-phone-row] {
-  gap: 6px;
+  gap: 4px;
   padding-inline: 2px;
-  padding-inline-start: calc(2px + var(--ws-indent, 0) * 8px);
+  padding-inline-start: calc(2px + var(--ws-indent, 0px) * 0.5);
 }
 .ws-tree-item[data-phone-row] .ws-row-leading {
   gap: 0;
 }
 .ws-tree-item[data-phone-row] .ws-tree-twisty {
-  width: 32px;
+  width: 44px;
   height: 44px;
   align-items: center;
 }
 .ws-tree-item[data-phone-row] .ws-tree-tick {
-  width: 40px;
+  width: 44px;
   height: 44px;
 }
 .ws-tree-item[data-phone-row] .ws-row-title {
@@ -488,13 +488,17 @@
   white-space: normal;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
-  line-height: 1.25;
+  font-size: var(--text-meta);
+  font-weight: 500;
+  line-height: 1.2;
 }
 .ws-tree-phone-meta {
   display: block;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-size: var(--text-caption);
+  line-height: 1.25;
   font-variant-numeric: tabular-nums;
 }
 .ws-tree-meta-dl[data-tone='danger'] {

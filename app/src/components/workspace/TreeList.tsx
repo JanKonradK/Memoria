@@ -151,18 +151,7 @@ function TreeRowItem({
       );
     }
     if (row.lockedBy?.[0]) {
-      phoneMetaItems.push(
-        <span
-          key="lock"
-          data-lock={row.lockedBy[0].ref}
-          onClick={(event) => {
-            event.stopPropagation();
-            onJumpRef?.(row.lockedBy![0]!.ref);
-          }}
-        >
-          Needs {row.lockedBy[0].title}
-        </span>,
-      );
+      phoneMetaItems.push(<span key="lock">Needs earlier act</span>);
     }
     if (missable) {
       phoneMetaItems.push(
