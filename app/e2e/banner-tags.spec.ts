@@ -86,5 +86,6 @@ test('banner tags distinguish rewards across games and can be edited', async ({ 
     .getByRole('navigation', { name: 'Primary' })
     .getByRole('button', { name: 'Calendar', exact: true })
     .click();
+  await showTimeline(page);
   if (!compact) await expect(page.locator('[data-event-id="genshin-character"] [data-event-tag]')).toHaveText('Weapon');
 });
