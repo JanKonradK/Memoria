@@ -68,7 +68,7 @@ test('phone roster opens full controls and keeps edits across navigation', async
   await page.emulateMedia({ colorScheme: 'light' });
   // Scan the settled theme rather than an intermediate color transition: a
   // route the dock is not on reads in the light theme's muted ink.
-  await expect(page.getByRole('button', { name: 'Calendar', exact: true })).toHaveCSS('color', 'rgb(91, 94, 105)');
+  await expect(page.getByRole('button', { name: 'Calendar', exact: true })).toHaveCSS('color', 'rgb(67, 68, 76)');
   expect(
     (await new AxeBuilder({ page }).analyze()).violations.filter((v) =>
       ['serious', 'critical'].includes(v.impact ?? ''),

@@ -2,8 +2,8 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { mergePresetCalendar } from './support';
 
-// Wednesday 18 November 2026, 14:00 in Warsaw: CookieRun: Crumble's update day.
-const NOW = Date.parse('2026-11-18T13:00:00Z');
+// Friday 11 December 2026, 14:00 in Warsaw: live events ending today and across the next two weeks.
+const NOW = Date.parse('2026-12-11T13:00:00Z');
 const KEYS = ['crumble', 'nikke', 'zzz', 'wuwa', 'genshin', 'hsr'];
 
 test.use({ timezoneId: 'Europe/Warsaw' });
@@ -33,10 +33,10 @@ async function fitsAndPasses(page: Page, view: string) {
 test('month grid shows the month, today and the chosen day, and opens events', async ({ page }, info) => {
   await openMonth(page);
   const phone = page.viewportSize()!.width < 640;
-  await expect(page.getByRole('heading', { name: 'November 2026', exact: true })).toBeVisible();
-  const today = page.getByRole('button', { name: /^Wednesday 18 November, today/ });
+  await expect(page.getByRole('heading', { name: 'December 2026', exact: true })).toBeVisible();
+  const today = page.getByRole('button', { name: /^Friday 11 December, today/ });
   await expect(today).toHaveAttribute('aria-pressed', 'true');
-  await expect(page.getByRole('heading', { name: 'Today · Wednesday 18 November', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today · Friday 11 December', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Ends \d+$/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: /^Running now \d+/ })).toBeVisible();
   // What ends is named on a wide window, dotted on a phone.
@@ -58,25 +58,27 @@ test('month grid shows the month, today and the chosen day, and opens events', a
   // The keyboard walks the days; leaving the month turns it.
   await today.focus();
   await page.keyboard.press('ArrowDown');
-  await expect(page.getByRole('heading', { name: 'Wednesday 25 November', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Wednesday 25 November/ })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'Friday 18 December', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Friday 18 December/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'Friday 25 December', exact: true })).toBeVisible();
   await page.keyboard.press('ArrowDown');
   // The grid's trailing days belong to the month shown; a day beyond them turns it.
-  await expect(page.getByRole('heading', { name: 'Wednesday 2 December', exact: true })).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'November 2026', exact: true })).toBeVisible();
-  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'Friday 1 January 2027', exact: true })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'December 2026', exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /^Wednesday 9 December/ })).toBeFocused();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('heading', { name: 'January 2027', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Friday 8 January/ })).toBeFocused();
   await page.locator('.cal-month-nav').getByRole('button', { name: 'Today', exact: true }).click();
-  await expect(page.getByRole('heading', { name: 'November 2026', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'December 2026', exact: true })).toBeVisible();
 
   await page.emulateMedia({ colorScheme: 'light' });
   await page.screenshot({ path: info.outputPath('month-light.png'), fullPage: true });
   await fitsAndPasses(page, '.cal-month');
 
   // A day is chosen with a click, and a row in its panel opens its branch in Backlog (or drawer/quick view).
-  await page.getByRole('button', { name: /^Thursday 19 November/ }).click();
-  await expect(page.getByRole('heading', { name: 'Thursday 19 November', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /^Tuesday 15 December/ }).click();
+  await expect(page.getByRole('heading', { name: 'Tuesday 15 December', exact: true })).toBeVisible();
   const row = page.locator('.cal-panel .cal-item-main').first();
   const name = (await row.locator('.cal-name').textContent())!;
   await row.click();

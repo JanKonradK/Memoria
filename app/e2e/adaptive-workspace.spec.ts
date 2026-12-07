@@ -63,12 +63,16 @@ test('Today and game controls adapt while a PC window is resized', async ({ page
         (button) => button.offsetHeight > 0,
       );
       const rows = [...document.querySelectorAll('.today-priority-row')].map((row) => row.getBoundingClientRect());
-      // A wide window has the rail at the left edge and the page takes all the rest; a tall one has it across the top.
+      // A wide window has the rail at the left edge and the page takes all the rest (minus any canvas frame gap);
+      // a tall one has it across the top.
       const rail = document.querySelector('nav[aria-label="Primary"]')!.getBoundingClientRect();
+      const frame = document.querySelector('.app-frame');
+      const frameRight = frame ? parseFloat(getComputedStyle(frame).paddingRight) || 0 : 0;
       return {
         pageWidth: bounds.width,
         pageLeft: bounds.left,
         railRight: innerWidth > innerHeight ? rail.right : 0,
+        frameRight,
         controlsFit: buttons.every((button) => {
           const rect = button.getBoundingClientRect();
           return rect.left >= 0 && rect.right <= innerWidth + 1 && rect.bottom <= innerHeight;
@@ -77,17 +81,14 @@ test('Today and game controls adapt while a PC window is resized', async ({ page
         rowsInside: rows.every((row) => row.left >= 0 && row.right <= innerWidth + 1),
       };
     });
+    const trackWidth = viewport.width - geometry.railRight - geometry.frameRight;
     if (viewport.width >= 1900) {
       // A very wide window keeps a readable page, centred beside the rail.
       expect(geometry.pageWidth).toBeLessThanOrEqual(1760);
-      expect(
-        Math.abs(
-          geometry.pageLeft - geometry.railRight - (viewport.width - geometry.railRight - geometry.pageWidth) / 2,
-        ),
-      ).toBeLessThan(2);
+      expect(Math.abs(geometry.pageLeft - geometry.railRight - (trackWidth - geometry.pageWidth) / 2)).toBeLessThan(2);
     } else {
       expect(geometry.pageLeft).toBe(geometry.railRight);
-      expect(geometry.pageWidth).toBe(viewport.width - geometry.railRight);
+      expect(geometry.pageWidth).toBe(trackWidth);
     }
     expect(geometry.controlsFit).toBe(true);
     // One ranked column until there is room for two cards side by side; then a
