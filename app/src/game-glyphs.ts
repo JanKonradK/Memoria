@@ -68,3 +68,15 @@ export const LOGO_STYLES: readonly { id: LogoStyle; name: string; blurb: string 
 export function isLogoStyle(value: unknown): value is LogoStyle {
   return LOGO_STYLES.some((style) => style.id === value);
 }
+
+/** Silhouette of a game's portrait icon. */
+export type LogoShape = 'squircle' | 'circle' | 'square';
+export const DEFAULT_LOGO_SHAPE: LogoShape = 'squircle';
+export const LOGO_SHAPES: readonly { id: LogoShape; name: string; blurb: string }[] = [
+  { id: 'squircle', name: 'Squircle', blurb: 'Apple-style continuous app icon silhouette' },
+  { id: 'circle', name: 'Circle', blurb: 'Classic circular medallion with orbital ring' },
+  { id: 'square', name: 'Soft square', blurb: 'Crisp square frame with smooth corners' },
+];
+export function isLogoShape(value: unknown): value is LogoShape {
+  return LOGO_SHAPES.some((shape) => shape.id === value);
+}

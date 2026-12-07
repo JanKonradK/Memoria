@@ -102,7 +102,7 @@ export function ConfirmHost() {
   return (
     <DialogPrimitive.Root open={current !== null && !suspended} onOpenChange={(open) => !open && settle(false)}>
       <DialogPrimitive.Portal>
-        <DialogPrimitive.Overlay className="confirm-motion sheet-scrim fixed inset-0 z-[90] bg-scrim-veil backdrop-blur-[2px]" />
+        <DialogPrimitive.Overlay className="confirm-motion sheet-scrim fixed inset-0 z-[90] bg-scrim-veil" />
         <DialogPrimitive.Content
           role="alertdialog"
           {...(shown?.description ? {} : { 'aria-describedby': undefined })}

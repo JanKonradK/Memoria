@@ -5832,5 +5832,16 @@
     "dailyTouch": true,
     "notes": "",
     "sourceKey": "seed:wuwa:3.7-beyond-waves"
+  },
+  {
+    "game": "wuwa",
+    "name": "v3.8 update maintenance",
+    "type": "maintenance",
+    "start": "2026-11-12 04:00",
+    "end": "2026-11-12 11:00",
+    "timezone": "UTC+8",
+    "notify": false,
+    "notes": "300 Astrite and 2 Crystal Solvent compensation.",
+    "sourceKey": "seed:wuwa:3.8-maint"
   }
 ]

@@ -10,11 +10,11 @@
  */
 
 /** The exit's own length, and a little past it in case animationend never comes. */
-const LEAVE_FALLBACK_MS = 1000;
+const LEAVE_FALLBACK_MS = 450;
 /** If the app never says it has drawn (a crash before first render), give the page back anyway. */
-const LONGEST_MS = 9000;
+const LONGEST_MS = 6000;
 /** The theme-color the splash shows in the phone's status bar. */
-const GROUND = '#0c0d0f';
+const GROUND = '#121317';
 
 declare global {
   interface Window {
@@ -59,9 +59,8 @@ async function leave(node: HTMLElement) {
   // The window is hidden (the PC app shows it only once the page has loaded),
   // so nobody is watching: give the page back as it is.
   if (document.visibilityState === 'hidden') return remove(node);
-  // Two frames: the app's first paint under the splash is done, so the fade
-  // uncovers a finished page, not one still laying out.
-  await nextFrame();
+  // One animation frame ensures the app's first paint under the splash is ready,
+  // then lifts immediately so boot feels instantaneous.
   await nextFrame();
   node.classList.add('leave');
   const fallback = setTimeout(() => remove(node), LEAVE_FALLBACK_MS);

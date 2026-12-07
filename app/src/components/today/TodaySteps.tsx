@@ -1,13 +1,15 @@
 import { useMemo, useRef, useState, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
-import type { TodayPlan, TodayStep, TodayStepGroup } from '@memoria/shared';
+import type { GameEvent, TodayPlan, TodayStep, TodayStepGroup } from '@memoria/shared';
 import type { Derived } from '../../selectors';
+import { useUI } from '../../ui-store';
 import { useMediaQuery } from '../../hooks';
 import { useFlip } from '../../flip';
 import { gameInk, gameSupport, legible } from '../../game-color';
 import { useGround, useInset } from '../../theme';
 import { gameAccountTag, useIdentityColors } from '../roster';
 import { DayStrip } from './DayStrip';
+import type { StoryRow } from './NextInStory';
 import { gameWithAccount, StepRow, stepWhat, type StepGame } from './StepRow';
 import { TodaySide } from './TodaySide';
 import { cadenceNoun, groupTone, hhmm, listNames, weekWhen } from './step-format';
@@ -99,14 +101,19 @@ export function TodaySteps({
   derived,
   empty,
   plan: shownPlan,
+  events,
+  story,
 }: {
   derived: Derived;
   empty: ReactNode;
   /** The plan narrowed by Today's pace or budget; the whole plan when left out. */
   plan?: TodayPlan;
+  events?: readonly GameEvent[];
+  story?: readonly StoryRow[];
 }) {
   const { state, now } = derived;
   const plan = shownPlan ?? derived.todaySteps();
+  const showUpcoming = useUI((ui) => ui.todayWidgets.includes('upcoming'));
   const zone = state.settings.localTz;
   const ground = useGround();
   const inset = useInset();
@@ -155,7 +162,15 @@ export function TodaySteps({
 
   return (
     <>
-      <DayStrip plan={plan} now={now} settings={state.settings} games={games} />
+      <DayStrip
+        derived={derived}
+        plan={plan}
+        now={now}
+        settings={state.settings}
+        games={games}
+        events={events}
+        story={story}
+      />
       <div className="today-steps-body">
         <div
           ref={stepsRef}
@@ -315,7 +330,7 @@ export function TodaySteps({
             </section>
           )}
         </div>
-        <TodaySide state={state} now={now} games={games} week={week} />
+        {showUpcoming && <TodaySide state={state} now={now} games={games} week={week} />}
       </div>
     </>
   );

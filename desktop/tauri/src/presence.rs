@@ -195,8 +195,8 @@ const STOP_POLLS: u32 = 2;
 /// restarting it or a crash and quick relaunch stays one session.
 const STOP_GRACE: Duration = Duration::from_secs(20);
 /// Between looks while no watched game runs, and while one runs or may have stopped.
-const IDLE_POLL: Duration = Duration::from_secs(10);
-const ACTIVE_POLL: Duration = Duration::from_secs(4);
+const IDLE_POLL: Duration = Duration::from_secs(4);
+const ACTIVE_POLL: Duration = Duration::from_secs(2);
 /// A game Memoria started (Play) counts as the one running for this long: two
 /// accounts of one game share its program, so the launch says which it is.
 pub const LAUNCH_RECENCY: Duration = Duration::from_secs(12 * 60 * 60);

@@ -1,79 +1,49 @@
 // Generates the vector half of the Memoria mark from the shared geometry:
-//   app/public/favicon.svg          — the layered mark on its black tile
+//   app/public/favicon.svg          — the layered mark on its satin obsidian-iris tile
 //   app/src/components/mark-path.ts — the mark's outlines for the in-app logo
 //   app/index.html                  — the intro's mask and its stage's shape
 // Run: npm run icons (which also regenerates the PNG/ICO app icons).
-//
-// The favicon is the app icon in miniature: black squircle, gold rim, the two
-// ribbons with the shadow where one crosses the other, and the shards. The
-// in-app logo and the intro take the flat silhouette (MARK_PATH) and colour it
-// themselves; the separate layers are exported for anything that wants depth.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { bandBounds, fitMark, markAspect, markLayers, outlinePath } from './mobius.mjs';
 
 const app = join(import.meta.dirname, '..');
 
-// Ivory, champagne, warm gold, deep gold: the same stops as draw-icon.mjs and
-// the intro in index.html, at the same places.
-const GOLD_STOPS = [
-  { offset: '0', color: '#ffffff' },
-  { offset: '.42', color: '#fff6dc' },
-  { offset: '.8', color: '#e8b45a' },
-  { offset: '1', color: '#c99138' },
-];
-// The ramp's run across and down the mark, as in draw-icon.mjs.
-const LIGHT = { x: 0.38, y: 0.62 };
-const UMBER = '#6e4512';
-const EMBER = '#f6cb74';
-/** Opacity and ember warmth per shard tier, matching draw-icon.mjs. */
-const TIER_LIGHT = {
-  1: { warm: 0, alpha: 1 },
-  2: { warm: 0.18, alpha: 0.94 },
-  3: { warm: 0.34, alpha: 0.82 },
-  4: { warm: 0.5, alpha: 0.68 },
-};
+const TITANIUM = ['#ffffff', '#f1f4fb', '#c8d1e4', '#909cb5'];
+const LIGHT = { x: 0.36, y: 0.64 };
+const SHADE = '#151a2b';
+const TONES = { 1: ['#ffffff', 0.12], 2: ['#ffffff', 0.04], 3: [SHADE, 0.14], 4: [SHADE, 0.22] };
 
-// The logo box is derived from the mark's own aspect (body plus every shard)
-// instead of a hand-picked width. A box of any other shape leaves slack on one
-// axis, and slack is what lets a "centred" mark still look off-centre —
-// markLayers can only centre within the box it is given.
+const f2 = (v) => Number(v.toFixed(2));
+
+function rampVector(width, height, padding) {
+  const { scale, point } = fitMark({ width, height, padding });
+  const bounds = bandBounds();
+  const corner = point({ x: bounds.minX, y: bounds.maxY });
+  const w = bounds.width * scale;
+  const h = bounds.height * scale;
+  const dx = LIGHT.x / w;
+  const dy = LIGHT.y / h;
+  const norm = dx * dx + dy * dy;
+  return { x1: f2(corner.x), y1: f2(corner.y), x2: f2(corner.x + dx / norm), y2: f2(corner.y + dy / norm) };
+}
+
 const LOGO_HEIGHT = 24;
-// A sliver of padding, because the Catmull-Rom CONTROL points sit a shade
-// outside the curve they describe on the tightest turns. The fill never reaches
-// them, but a renderer that clips to the viewBox would still be within its
-// rights to trim them. The box grows to keep (W - 2p) / (H - 2p) equal to the
-// mark's true aspect, so the padding costs no centring.
 const LOGO_PADDING = 0.25;
 const LOGO_WIDTH = Number((markAspect() * (LOGO_HEIGHT - LOGO_PADDING * 2) + LOGO_PADDING * 2).toFixed(2));
-
 const logo = markLayers({ width: LOGO_WIDTH, height: LOGO_HEIGHT, padding: LOGO_PADDING, precision: 2 });
-const logoPath = [logo.body, ...logo.shards.map((shard) => shard.d)].join(' ');
+const logoRamp = rampVector(LOGO_WIDTH, LOGO_HEIGHT, LOGO_PADDING);
 
 // --- favicon -----------------------------------------------------------------
 
 const ICON = 64;
-// The same optical fit as the large PNG icons in draw-icon.mjs.
-const FIT = 0.84;
+const FIT = 0.64;
 const padding = (ICON * (1 - FIT)) / 2;
-const favicon = markLayers({ width: ICON, height: ICON, padding, precision: 2 });
-const { scale, place } = fitMark({ width: ICON, height: ICON, padding });
-const bounds = bandBounds();
-const [corner] = place([{ x: bounds.minX, y: bounds.maxY }]);
-const [crossing] = place([{ x: 0, y: 0 }]);
-const box = { left: corner.x, top: corner.y, width: bounds.width * scale, height: bounds.height * scale };
-const f2 = (v) => Number(v.toFixed(2));
+const fav = markLayers({ width: ICON, height: ICON, padding, precision: 2 });
+const favRamp = rampVector(ICON, ICON, padding);
+const { scale } = fitMark({ width: ICON, height: ICON, padding });
 
-// A linear gradient whose value at a point is LIGHT.x across the mark's box
-// plus LIGHT.y down it: the gradient vector is that direction, scaled so it
-// spans exactly 0 → 1.
-const dx = LIGHT.x / box.width;
-const dy = LIGHT.y / box.height;
-const norm = dx * dx + dy * dy;
-const goldVector = { x1: box.left, y1: box.top, x2: box.left + dx / norm, y2: box.top + dy / norm };
-
-/** The tile: a superellipse, the shape every platform's app icon actually is. */
-function squircle(radius, exponent = 4.4, points = 48) {
+function squircle(radius, exponent = 4.6, points = 48) {
   const outline = [];
   for (let i = 0; i < points; i++) {
     const a = (i / points) * Math.PI * 2;
@@ -89,50 +59,47 @@ function squircle(radius, exponent = 4.4, points = 48) {
 }
 const shell = ICON / 2 - ICON * 0.012;
 
-const tierGroups = [1, 2, 3, 4]
-  .map((tier) => {
-    const shards = favicon.shards.filter((shard) => shard.tier === tier);
-    if (!shards.length) return '';
-    const { warm, alpha } = TIER_LIGHT[tier];
-    const d = shards.map((shard) => shard.d).join(' ');
-    const ember = warm ? `\n    <path fill="${EMBER}" fill-opacity="${warm}" d="${d}" />` : '';
-    return `  <g opacity="${alpha}">\n    <path fill="url(#gold)" d="${d}" />${ember}\n  </g>`;
-  })
-  .filter(Boolean)
+const facetPaths = fav.facets
+  .filter((x) => TONES[x.tone][1] > 0)
+  .map((x) => `    <path fill="${TONES[x.tone][0]}" fill-opacity="${TONES[x.tone][1]}" d="${x.d}" />`)
   .join('\n');
 
 const faviconSvg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${ICON} ${ICON}" role="img" aria-label="Memoria">
   <!-- Generated by app/scripts/gen-mark.mjs — edit the geometry in mobius.mjs. -->
-  <!-- A wide infinity sign whose lower half has shattered: its upper arches
-       stand as an M, the two ribbons crossing over and under at the centre,
-       and the lost bowls drift below as shards in four tiers. -->
   <defs>
-    <linearGradient id="gold" gradientUnits="userSpaceOnUse" x1="${f2(goldVector.x1)}" y1="${f2(goldVector.y1)}" x2="${f2(goldVector.x2)}" y2="${f2(goldVector.y2)}">
-${GOLD_STOPS.map((s) => `      <stop offset="${s.offset}" stop-color="${s.color}" />`).join('\n')}
+    <linearGradient id="tile" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#23283b" />
+      <stop offset="1" stop-color="#0f111a" />
+    </linearGradient>
+    <radialGradient id="aura" cx=".38" cy=".16" r=".72">
+      <stop offset="0" stop-color="#5882e8" stop-opacity=".26" />
+      <stop offset="1" stop-color="#5882e8" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="ramp" gradientUnits="userSpaceOnUse" x1="${favRamp.x1}" y1="${favRamp.y1}" x2="${favRamp.x2}" y2="${favRamp.y2}">
+${TITANIUM.map((c, i) => `      <stop offset="${[0, 0.42, 0.78, 1][i]}" stop-color="${c}" />`).join('\n')}
     </linearGradient>
     <linearGradient id="rim" x1="0" y1="0" x2="0" y2="1">
-      <stop offset="0" stop-color="#e8b45a" stop-opacity=".42" />
-      <stop offset="1" stop-color="#e8b45a" stop-opacity=".16" />
+      <stop offset="0" stop-color="#ffffff" stop-opacity=".28" />
+      <stop offset="1" stop-color="#ffffff" stop-opacity=".07" />
     </linearGradient>
-    <radialGradient id="dive" gradientUnits="userSpaceOnUse" cx="${f2(crossing.x)}" cy="${f2(crossing.y)}" r="${f2(scale * 0.44)}">
-      <stop offset="0" stop-color="${UMBER}" stop-opacity=".16" />
-      <stop offset=".5" stop-color="${UMBER}" stop-opacity=".06" />
-      <stop offset="1" stop-color="${UMBER}" stop-opacity="0" />
-    </radialGradient>
-    <clipPath id="under"><path d="${favicon.underStrand}" /></clipPath>
-    <filter id="soft" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${f2(scale * 0.007)}" /></filter>
-    <filter id="sheen" x="-10%" y="-10%" width="120%" height="120%"><feGaussianBlur stdDeviation="${f2(scale * 0.016)}" /></filter>
+    <linearGradient id="fold" gradientUnits="userSpaceOnUse" x1="${f2(fav.notch.x)}" y1="0" x2="${f2(fav.notch.x + (7 * scale) / 50)}" y2="0">
+      <stop offset="0" stop-color="${SHADE}" stop-opacity=".46" />
+      <stop offset="1" stop-color="${SHADE}" stop-opacity="0" />
+    </linearGradient>
+    <clipPath id="body"><path d="${fav.body}" /></clipPath>
+    <clipPath id="under"><path d="${fav.underStrand}" /></clipPath>
+    <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="${f2(scale * 0.014)}" /></filter>
   </defs>
-  <path fill="#000" d="${squircle(shell)}" />
-  <path fill="none" stroke="url(#rim)" stroke-width=".7" d="${squircle(shell - 0.35)}" />
-  <path fill="url(#gold)" d="${favicon.underStrand}" />
-  <g clip-path="url(#under)">
-    <rect x="0" y="0" width="${ICON}" height="${ICON}" fill="url(#dive)" />
-    <path fill="${UMBER}" fill-opacity=".42" filter="url(#soft)" d="${favicon.crossShadow}" />
+  <path fill="url(#tile)" d="${squircle(shell)}" />
+  <path fill="url(#aura)" d="${squircle(shell)}" />
+  <path fill="none" stroke="url(#rim)" stroke-width=".8" d="${squircle(shell - 0.4)}" />
+  <path fill="url(#ramp)" d="${fav.body}" />
+  <g clip-path="url(#body)">
+${facetPaths}
+    <path fill="url(#fold)" clip-path="url(#under)" d="${fav.crossShadow}" />
+    <path fill="none" stroke="#ffffff" stroke-opacity=".3" stroke-width=".34" stroke-linecap="round" d="${fav.creases}" />
+    <path fill="#ffffff" fill-opacity=".46" filter="url(#soft)" d="${fav.sheens.join(' ')}" />
   </g>
-  <path fill="url(#gold)" d="${favicon.overStrand}" />
-  <path fill="#fff" fill-opacity=".6" filter="url(#sheen)" d="${favicon.sheens.join(' ')}" />
-${tierGroups}
 </svg>
 `;
 
@@ -140,43 +107,54 @@ ${tierGroups}
 
 const quote = (d) => `'${d}'`;
 const module = `// GENERATED by app/scripts/gen-mark.mjs — do not edit by hand.
-// The Memoria mark: a wide infinity sign whose lower half has shattered — its upper arches
-// stand as an M, its two ribbons cross over and under at the centre, and the lost bowls
-// drift below as shards (see app/scripts/mobius.mjs for the geometry and why).
+// The Memoria mark: a continuous sculpted silk ribbon arching into an M —
+// four softly lit facets, three subtle structural folds, valley resting flush
+// on the baseline (see app/scripts/mobius.mjs).
 // Every path is fitted to the same ${LOGO_WIDTH} × ${LOGO_HEIGHT} box, so the layers stack exactly.
 // Regenerate with \`npm run icons\`.
 
-/** One shard: its outline, how far it has drifted (1 = primary … 4 = finest), and its side. */
-export interface MarkShard {
+/** One flat plane of the sculpted ribbon: 1 catches the most light, 4 grounds the back. */
+export interface MarkFacet {
   readonly d: string;
-  readonly tier: 1 | 2 | 3 | 4;
+  readonly tone: 1 | 2 | 3 | 4;
   readonly side: -1 | 1;
 }
 
-/** The whole silhouette for a flat fill: the body, then one closed subpath per shard. */
+/** The whole silhouette for a flat fill (one closed subpath). */
 export const MARK_PATH =
-  ${quote(logoPath)};
-
-/** Both ribbons as one outline, without the seams where they cross. */
-export const MARK_BODY_PATH =
   ${quote(logo.body)};
 
-/** The left ribbon, which passes OVER at the crossing. */
+/** The sculpted silhouette; facets and glints clip cleanly to it. */
+export const MARK_BODY_PATH = MARK_PATH;
+
+/** The left half of the ribbon (pillar + diagonal), sweeping OVER at the valley. */
 export const MARK_OVER_PATH =
   ${quote(logo.overStrand)};
 
-/** The right ribbon, which passes UNDER at the crossing. */
+/** The right half (diagonal + pillar), tucking UNDER at the valley. */
 export const MARK_UNDER_PATH =
   ${quote(logo.underStrand)};
 
-/** The shadow the over ribbon casts on the under ribbon; draw it between them, clipped to the under ribbon. */
+/** The soft fold shadow at the valley; draw it clipped to the under half. */
 export const MARK_CROSS_SHADOW_PATH =
   ${quote(logo.crossShadow)};
 
-/** The shards, largest tier first within each side. */
-export const MARK_SHARDS: readonly MarkShard[] = [
-${logo.shards.map((shard) => `  { d: ${quote(shard.d)}, tier: ${shard.tier}, side: ${shard.side} },`).join('\n')}
+/** The four facets, left to right: pillar, diagonal, diagonal, pillar. */
+export const MARK_FACETS: readonly MarkFacet[] = [
+${logo.facets.map((x) => `  { d: ${quote(x.d)}, tone: ${x.tone}, side: ${x.side} },`).join('\n')}
 ];
+
+/** The three subtle structural creases as open hairlines (stroke, never fill). */
+export const MARK_CREASE_PATH = ${quote(logo.creases)};
+
+/** Specular catchlights along the left pillar flank and right diagonal crest. */
+export const MARK_SHEEN_PATH = ${quote(logo.sheens.join(' '))};
+
+/** The light vector across the mark box, for userSpaceOnUse gradients. */
+export const MARK_RAMP = { x1: ${logoRamp.x1}, y1: ${logoRamp.y1}, x2: ${logoRamp.x2}, y2: ${logoRamp.y2} } as const;
+
+/** The valley notch and resting tip coordinates. */
+export const MARK_VALLEY = { x: ${f2(logo.notch.x)}, notch: ${f2(logo.notch.y)}, tip: ${f2(logo.valley.y)} } as const;
 
 export const MARK_WIDTH = ${LOGO_WIDTH};
 export const MARK_HEIGHT = ${LOGO_HEIGHT};
@@ -186,12 +164,8 @@ writeFileSync(join(app, 'public', 'favicon.svg'), faviconSvg);
 writeFileSync(join(app, 'src', 'components', 'mark-path.ts'), module);
 
 // --- index.html --------------------------------------------------------------
-//
-// The intro masks its mark with the same silhouette. It has to be inline there:
-// the splash paints before any stylesheet or script arrives. Only the mask and
-// the stage's size and shape are touched.
 const indexPath = join(app, 'index.html');
-const splashMask = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}'%3E%3Cpath d='${logoPath}'/%3E%3C/svg%3E")`;
+const splashMask = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 ${LOGO_WIDTH} ${LOGO_HEIGHT}'%3E%3Cpath d='${logo.body}'/%3E%3C/svg%3E")`;
 const index = readFileSync(indexPath, 'utf8');
 const masked = index.replace(/--splash-mark: url\("[^"]*"\);/, () => `--splash-mark: ${splashMask};`);
 if (masked === index && !index.includes(splashMask)) throw new Error('index.html has no --splash-mark to update');
@@ -199,11 +173,11 @@ const stage = /(\n\s*\.splash-stage \{)([^}]*)(\})/;
 if (!stage.test(masked)) throw new Error('index.html has no .splash-stage rule to update');
 const staged = masked.replace(stage, (_, open, body, close) => {
   const next = body
-    .replace(/width: [^;]+;/, 'width: clamp(132px, 36vmin, 216px);')
+    .replace(/width: [^;]+;/, 'width: clamp(92px, 24vmin, 136px);')
     .replace(/aspect-ratio: [^;]+;/, `aspect-ratio: ${LOGO_WIDTH} / ${LOGO_HEIGHT};`);
   return `${open}${next}${close}`;
 });
 writeFileSync(indexPath, staged);
 console.log(
-  `favicon.svg (${faviconSvg.length} chars) and mark-path.ts (${logoPath.length} chars, ${logo.shards.length} shards) written; mark ${LOGO_WIDTH} × ${LOGO_HEIGHT}`,
+  `favicon.svg (${faviconSvg.length} chars) and mark-path.ts (${logo.body.length} chars, ${logo.facets.length} facets) written; mark ${LOGO_WIDTH} × ${LOGO_HEIGHT}`,
 );

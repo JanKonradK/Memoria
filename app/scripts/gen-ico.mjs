@@ -33,8 +33,12 @@ function packIco(imgs) {
   return Buffer.concat([header, entries, ...imgs.map((i) => i.png)]);
 }
 
-// The name desktop/Install-Shortcut.ps1 points every shortcut at, and the one
-// scripts/package-release.mjs copies into the download.
+// The name desktop/Install-Shortcut.ps1 points every shortcut at, the one
+// scripts/package-release.mjs copies into the download, and Tauri's app icon.
+const ico = packIco(images);
 const out = join(outDir, 'memoria.ico');
-writeFileSync(out, packIco(images));
-console.log('Icon written to', out);
+writeFileSync(out, ico);
+const tauriOut = join(outDir, 'tauri', 'icons', 'icon.ico');
+mkdirSync(join(outDir, 'tauri', 'icons'), { recursive: true });
+writeFileSync(tauriOut, ico);
+console.log('Icons written to', out, 'and', tauriOut);

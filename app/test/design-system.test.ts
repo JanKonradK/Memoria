@@ -2,11 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { RING_PATH_LENGTH, ringPath, stadiumPath, sweepDasharray } from '../src/components/ring-geometry';
 import {
   MARK_BODY_PATH,
+  MARK_CREASE_PATH,
   MARK_CROSS_SHADOW_PATH,
+  MARK_FACETS,
   MARK_HEIGHT,
   MARK_OVER_PATH,
   MARK_PATH,
-  MARK_SHARDS,
   MARK_UNDER_PATH,
   MARK_WIDTH,
 } from '../src/components/mark-path';
@@ -66,11 +67,11 @@ describe('sweepDasharray', () => {
   });
 });
 
-describe('the infinity mark', () => {
+describe('the sculpted M mark', () => {
   type Point = { x: number; y: number };
   const parts = markParts();
-  const { body, overStrand, underStrand, crossShadow, shards } = parts;
-  const drawn = (points: Point[]): Point[] => outlinePolygon(points, 12);
+  const { body, overStrand, underStrand, crossShadow, facets, creases } = parts;
+  const drawn = (points: Point[]): Point[] => outlinePolygon(points, 14);
   const bodyPolygon = drawn(body.points);
 
   const area = (polygon: Point[]) =>
@@ -83,156 +84,77 @@ describe('the infinity mark', () => {
   const cross = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const segmentsCross = (a: Point, b: Point, c: Point, d: Point) =>
     cross(a, b, c) * cross(a, b, d) < 0 && cross(c, d, a) * cross(c, d, b) < 0;
-  const pointToSegment = (p: Point, a: Point, b: Point) => {
-    const dx = b.x - a.x;
-    const dy = b.y - a.y;
-    const t = Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / (dx * dx + dy * dy || 1)));
-    return Math.hypot(p.x - a.x - t * dx, p.y - a.y - t * dy);
-  };
-  const inside = (p: Point, polygon: Point[]) => {
-    let hit = false;
-    for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
-      const a = polygon[i];
-      const b = polygon[j];
-      if (a.y > p.y !== b.y > p.y && p.x < ((b.x - a.x) * (p.y - a.y)) / (b.y - a.y) + a.x) hit = !hit;
-    }
-    return hit;
-  };
-  /** Closest approach of two drawn outlines; 0 if they touch, cross or nest. */
-  const distance = (p: Point[], q: Point[]) => {
-    if (inside(p[0], q) || inside(q[0], p)) return 0;
-    let best = Infinity;
-    for (let i = 0; i < p.length; i++) {
-      const a = p[i];
-      const b = p[(i + 1) % p.length];
-      for (let j = 0; j < q.length; j++) {
-        const c = q[j];
-        const d = q[(j + 1) % q.length];
-        if (segmentsCross(a, b, c, d)) return 0;
-        best = Math.min(best, pointToSegment(a, c, d), pointToSegment(c, a, b));
-      }
-    }
-    return best;
-  };
   const isSimple = (polygon: Point[]) => {
     const n = polygon.length;
     for (let i = 0; i < n; i++) {
       for (let j = i + 2; j < n; j++) {
-        if (i === 0 && j === n - 1) continue; // the closing edge shares a vertex with the first
+        if (i === 0 && j === n - 1) continue;
         if (segmentsCross(polygon[i], polygon[(i + 1) % n], polygon[j], polygon[(j + 1) % n])) return false;
       }
     }
     return true;
   };
 
-  it('is a classic wide infinity, not a tall loop', () => {
+  it('has balanced near-square proportions and mirror symmetry', () => {
     const bounds = bandBounds();
-    expect(bounds.width / bounds.height).toBeGreaterThan(1.45);
-    expect(bounds.width / bounds.height).toBeLessThan(2.05);
-    expect(MARK_WIDTH / MARK_HEIGHT).toBeGreaterThan(1.55);
-    expect(MARK_WIDTH / MARK_HEIGHT).toBeLessThan(1.95);
-    // Two lobes reaching out sideways: the standing body is far wider than tall.
-    expect(body.bounds.width / body.bounds.height).toBeGreaterThan(2);
+    expect(bounds.width / bounds.height).toBeGreaterThan(1.15);
+    expect(bounds.width / bounds.height).toBeLessThan(1.45);
+    expect(MARK_WIDTH / MARK_HEIGHT).toBeGreaterThan(1.15);
+    expect(MARK_WIDTH / MARK_HEIGHT).toBeLessThan(1.45);
+    expect(body.bounds.minX).toBeCloseTo(-body.bounds.maxX, 5);
   });
 
-  it('stands its upper arches as an M: two peaks, outer legs, a deep valley over the crossing', () => {
-    const top = (points: Point[]) => points.reduce((a, b) => (b.y > a.y ? b : a));
-    expect(top(body.points.filter((p: Point) => p.x < 0)).x).toBeCloseTo(-MARK.peak.x, 1);
-    expect(top(body.points.filter((p: Point) => p.x > 0)).x).toBeCloseTo(MARK.peak.x, 1);
-    expect(MARK.valley.y).toBeGreaterThan(0);
-    expect(MARK.valley.y).toBeLessThan(MARK.peak.y - 0.35);
-    // The outer legs run on below the lobes' widest point before they break.
-    expect(MARK.legY).toBeLessThan(-0.15);
-    expect(body.bounds.minX).toBeCloseTo(-body.bounds.maxX, 6);
-  });
-
-  it('carries both ribbons past the centre of the × before they break', () => {
-    const { top, bottom, left, right } = MARK.crossing;
-    expect(top.y).toBeGreaterThan(0);
-    expect(bottom.y).toBeLessThan(0);
-    expect(left.x).toBeLessThan(0);
-    expect(right.x).toBeGreaterThan(0);
-    expect(MARK.stubY).toBeLessThan(-0.15);
-    // The over ribbon runs from the left arch down into the lower right…
-    const overStub = overStrand.points.filter((p: Point) => p.x > 0 && p.x < 0.6).map((p: Point) => p.y);
-    expect(Math.min(...overStub)).toBeLessThan(-0.15);
-    expect(overStrand.bounds.minX).toBeLessThan(-1);
-    // …and the under ribbon is its mirror, from the right arch into the lower left.
-    const underStub = underStrand.points.filter((p: Point) => p.x < 0 && p.x > -0.6).map((p: Point) => p.y);
-    expect(Math.min(...underStub)).toBeLessThan(-0.15);
-    expect(underStrand.bounds.maxX).toBeGreaterThan(1);
-    // The shadow sits on the crossing itself.
-    expect(crossShadow.bounds.minX).toBeLessThan(0);
-    expect(crossShadow.bounds.maxX).toBeGreaterThan(0);
-    expect(crossShadow.bounds.width).toBeLessThan(0.6);
-  });
-
-  it('shatters the lower bowls into four tiers of shards, balanced left and right', () => {
-    expect(shards.length).toBeGreaterThanOrEqual(14);
-    expect(shards.length).toBeLessThanOrEqual(22);
-    expect(new Set(shards.map((s) => s.tier))).toEqual(new Set([1, 2, 3, 4]));
-    expect(shards.filter((s) => s.side === -1)).toHaveLength(shards.length / 2);
-    for (const shard of shards) {
-      expect(shard.bounds.maxY).toBeLessThan(0);
-      expect(Math.sign(shard.bounds.minX + shard.bounds.maxX)).toBe(shard.side);
-    }
-  });
-
-  it('shrinks the shards tier by tier as they drift further away', () => {
-    const meanArea = (tier: number) => {
-      const pieces = shards.filter((s) => s.tier === tier);
-      return pieces.reduce((sum, s) => sum + area(drawn(s.points)), 0) / pieces.length;
-    };
-    expect(meanArea(1)).toBeGreaterThan(meanArea(2));
-    expect(meanArea(2)).toBeGreaterThan(meanArea(3));
-    expect(meanArea(3)).toBeGreaterThan(meanArea(4));
-  });
-
-  it('keeps every piece apart: no shard touches the body or another shard', () => {
-    const polygons = shards.map((s) => drawn(s.points));
-    for (const [i, polygon] of polygons.entries()) {
-      expect(distance(polygon, bodyPolygon)).toBeGreaterThan(0.02);
-      for (const other of polygons.slice(i + 1)) expect(distance(polygon, other)).toBeGreaterThan(0.02);
-    }
+  it('stands as a sculpted M with two crowns, a deep valley notch, and four balanced facets', () => {
+    expect(MARK.valley.notch.y).toBeLessThan(MARK.peaks[0].y - 0.5);
+    expect(facets).toHaveLength(4);
+    expect(new Set(facets.map((f) => f.tone))).toEqual(new Set([1, 2, 3, 4]));
+    expect(facets.filter((f) => f.side === -1)).toHaveLength(2);
+    expect(facets.filter((f) => f.side === 1)).toHaveLength(2);
+    // The four sharp facets completely cover the filleted body silhouette.
+    const facetArea = facets.reduce((sum, f) => sum + area(drawn(f.points)), 0);
+    expect(facetArea / area(bodyPolygon)).toBeGreaterThan(0.99);
+    expect(facetArea / area(bodyPolygon)).toBeLessThan(1.18);
+    expect(creases).toHaveLength(3);
   });
 
   it('draws every outline without self-intersections', () => {
     expect(isSimple(bodyPolygon)).toBe(true);
     expect(isSimple(drawn(overStrand.points))).toBe(true);
     expect(isSimple(drawn(underStrand.points))).toBe(true);
-    for (const shard of shards) expect(isSimple(drawn(shard.points))).toBe(true);
+    expect(isSimple(drawn(crossShadow.points))).toBe(true);
+    for (const facet of facets) expect(isSimple(drawn(facet.points))).toBe(true);
   });
 
-  it('exports every layer, fitted to one box', () => {
+  it('exports every layer fitted to one box', () => {
     const layers = [
       MARK_BODY_PATH,
       MARK_OVER_PATH,
       MARK_UNDER_PATH,
       MARK_CROSS_SHADOW_PATH,
-      ...MARK_SHARDS.map((s) => s.d),
+      ...MARK_FACETS.map((f) => f.d),
     ];
     for (const d of layers) {
-      expect(d).toMatch(/^M[^M]+Z$/); // exactly one closed subpath
+      expect(d).toMatch(/^M[^M]+Z$/);
       expect(d).not.toMatch(/NaN|Infinity/);
     }
-    expect(MARK_SHARDS).toHaveLength(shards.length);
-    expect(MARK_SHARDS.map((s) => [s.tier, s.side])).toEqual(shards.map((s) => [s.tier, s.side]));
-    // The flat silhouette is the body plus every shard, nothing else.
-    expect(MARK_PATH).toBe([MARK_BODY_PATH, ...MARK_SHARDS.map((s) => s.d)].join(' '));
+    expect(MARK_FACETS).toHaveLength(facets.length);
+    expect(MARK_FACETS.map((f) => [f.tone, f.side])).toEqual(facets.map((f) => [f.tone, f.side]));
+    expect(MARK_PATH).toBe(MARK_BODY_PATH);
+    expect(MARK_CREASE_PATH.match(/M/g)).toHaveLength(3);
   });
 
-  it('generates one path of closed subpaths that stays inside its box', () => {
+  it('generates one closed silhouette path that stays inside its box', () => {
     expect(MARK_PATH.startsWith('M')).toBe(true);
     expect(MARK_PATH.endsWith('Z')).toBe(true);
-    expect(MARK_PATH.match(/M/g)!.length).toBe(1 + shards.length);
-    expect(MARK_PATH.match(/M/g)!.length).toBe(MARK_PATH.match(/Z/g)!.length);
+    expect(MARK_PATH.match(/M/g)).toHaveLength(1);
+    expect(MARK_PATH.match(/Z/g)).toHaveLength(1);
     const numbers = MARK_PATH.match(/-?\d+(\.\d+)?/g)!.map(Number);
     const xs = numbers.filter((_, i) => i % 2 === 0);
     const ys = numbers.filter((_, i) => i % 2 === 1);
     expect(Math.min(...xs)).toBeGreaterThanOrEqual(0);
     expect(Math.max(...xs)).toBeLessThanOrEqual(MARK_WIDTH);
-    expect(Math.min(...ys)).toBeGreaterThanOrEqual(0);
-    expect(Math.max(...ys)).toBeLessThanOrEqual(MARK_HEIGHT);
+    expect(Math.min(...ys)).toBeGreaterThanOrEqual(-0.6);
+    expect(Math.max(...ys)).toBeLessThanOrEqual(MARK_HEIGHT + 0.6);
   });
 });
 

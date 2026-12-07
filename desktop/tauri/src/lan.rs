@@ -8,8 +8,9 @@ use base64::Engine as _;
 use std::collections::HashMap;
 use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use axum::body::Body;
 use axum::extract::{ConnectInfo, Request, State};
@@ -18,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tokio::sync::oneshot;
+use tokio::sync::{broadcast, oneshot};
 
 use crate::core::{Core, CoreError, MAX_STATE_BYTES};
 use crate::lan_crypto as crypto;
@@ -284,6 +285,9 @@ pub struct Lan {
     port: u16,
     /// Wakes the relay loop from an idle pause: settings changed or a device synced.
     relay_wake: Arc<tokio::sync::Notify>,
+    /// Monotonic local state revision + broadcast channel for instant `/watch` push to paired devices.
+    revision: Arc<AtomicU64>,
+    watch_tx: broadcast::Sender<()>,
 }
 
 #[derive(Debug)]
@@ -336,6 +340,7 @@ impl Lan {
                 None => (Config::default(), Some(UNREADABLE)),
             },
         };
+        let (watch_tx, _) = broadcast::channel(32);
         Self {
             inner: Arc::new(Mutex::new(Inner {
                 config,
@@ -355,7 +360,21 @@ impl Lan {
             core,
             port,
             relay_wake: Arc::new(tokio::sync::Notify::new()),
+            revision: Arc::new(AtomicU64::new(1)),
+            watch_tx,
         }
+    }
+
+    /// Current monotonic state revision.
+    pub fn revision(&self) -> u64 {
+        self.revision.load(Ordering::SeqCst)
+    }
+
+    /// Marks local state changed and immediately wakes any paired devices waiting on `/watch`.
+    pub fn bump_revision(&self) -> u64 {
+        let next = self.revision.fetch_add(1, Ordering::SeqCst).saturating_add(1);
+        let _ = self.watch_tx.send(());
+        next
     }
 
     /// Ends the relay loop's idle pause, so it collects right away.
@@ -529,7 +548,7 @@ impl Lan {
             .map(|p| p.as_str().to_string())
             .unwrap_or_default();
         if request.method() != axum::http::Method::POST
-            || !["/hello", "/pair", "/sync", "/disconnect"].contains(&path.as_str())
+            || !["/hello", "/pair", "/sync", "/watch", "/disconnect"].contains(&path.as_str())
         {
             return Err(fail(404, "Route not found."));
         }
@@ -590,7 +609,7 @@ impl Lan {
         }
         match path {
             "/hello" => self.hello(RELAY_PEER),
-            "/sync" | "/disconnect" => self.route_packet(RELAY_PEER, path, envelope).await,
+            "/sync" | "/watch" | "/disconnect" => self.route_packet(RELAY_PEER, path, envelope).await,
             "/pair" => Err(fail(
                 403,
                 "Pair on the same Wi-Fi as the PC first. After that, sync works anywhere.",
@@ -703,6 +722,28 @@ impl Lan {
             self.commit(&mut inner, next)?;
             return Ok(json!({ "ok": true }));
         }
+        if path == "/watch" {
+            let since = body.get("since").and_then(Value::as_u64).unwrap_or(0);
+            let wait_ms = body
+                .get("waitMs")
+                .and_then(Value::as_u64)
+                .unwrap_or(20_000)
+                .clamp(250, 22_000);
+            let mut rx = self.watch_tx.subscribe();
+            let current = self.revision();
+            if current > since {
+                self.inner.locked().seen.insert(device_id, now_ms());
+                return Ok(json!({ "changed": true, "revision": current }));
+            }
+            let woken = tokio::time::timeout(Duration::from_millis(wait_ms), rx.recv()).await;
+            if !self.active(&device_id) {
+                return Err(fail(401, "This device was disconnected."));
+            }
+            self.inner.locked().seen.insert(device_id, now_ms());
+            let revision = self.revision();
+            let changed = matches!(woken, Ok(Ok(())) | Ok(Err(broadcast::error::RecvError::Lagged(_)))) || revision > since;
+            return Ok(json!({ "changed": changed, "revision": revision }));
+        }
         let body = serde_json::to_string(&body).map_err(|e| fail(400, e.to_string()))?;
         if body.len() > MAX_STATE_BYTES {
             return Err(fail(413, "Request exceeds the sync size limit."));
@@ -713,6 +754,7 @@ impl Lan {
         if !self.active(&device_id) {
             return Err(fail(401, "This device was disconnected."));
         }
+        let revision = self.bump_revision();
         self.inner.locked().seen.insert(device_id, now_ms());
         let state: Value = serde_json::from_str(&merged).map_err(|e| fail(500, e.to_string()))?;
         // The phone keeps the address list, so it still finds the PC after its
@@ -721,6 +763,7 @@ impl Lan {
         let status = self.status();
         Ok(json!({
             "state": state,
+            "revision": revision,
             "addresses": status["addresses"],
             "pc": status["name"],
             "devices": status["devices"],
@@ -870,7 +913,12 @@ async fn handle(State(lan): State<Lan>, ConnectInfo(peer): ConnectInfo<SocketAdd
             &json!({ "error": "Use the Memoria Android app on your home Wi-Fi or private network." }),
         );
     }
-    let result = tokio::time::timeout(std::time::Duration::from_secs(15), lan.route(peer.ip(), request)).await;
+    let timeout = if request.uri().path() == "/watch" {
+        Duration::from_secs(26)
+    } else {
+        Duration::from_secs(15)
+    };
+    let result = tokio::time::timeout(timeout, lan.route(peer.ip(), request)).await;
     match result {
         Ok(Ok(body)) => json_response(200, &body),
         Ok(Err(error)) => {

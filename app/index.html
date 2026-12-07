@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#0c0d0f" />
+    <meta name="theme-color" content="#121317" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
@@ -42,7 +42,7 @@
         // The look and the detail level, written by applyLook in looks.ts.
         if (/^[a-z]{1,16}$/.test(saved.look)) document.documentElement.dataset.look = saved.look;
         if (saved.detail === 'minimal') document.documentElement.dataset.detail = 'minimal';
-        let ground = mode === 'light' ? '#f6f7f9' : null;
+        let ground = mode === 'light' ? '#f7f7fa' : null;
         // A chosen colour palette, written by applyTheme in ui-store.ts.
         const paint = JSON.parse(localStorage.getItem('memoria-paint') || '{}')?.[mode];
         if (paint && typeof paint.vars === 'object') {
@@ -79,13 +79,13 @@
          frame. app/src/splash.ts takes it away once the app has drawn.
          The mask is the mark's outline, written by app/scripts/gen-mark.mjs. */
       #splash {
-        --splash-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40.83 24'%3E%3Cpath d='M1.34 13.1C1.26 12.43 1.13 11.76 1.1 11.08C1.07 10.41 1.08 9.73 1.15 9.06C1.22 8.39 1.34 7.71 1.52 7.05C1.69 6.39 1.92 5.72 2.22 5.09C2.52 4.45 2.88 3.8 3.34 3.22C3.81 2.64 4.36 2.05 4.99 1.6C5.63 1.16 6.4 0.75 7.16 0.53C7.93 0.3 8.79 0.23 9.56 0.25C10.33 0.28 11.09 0.47 11.78 0.69C12.47 0.9 13.1 1.22 13.69 1.55C14.28 1.88 14.82 2.26 15.33 2.64C15.85 3.03 16.32 3.45 16.78 3.86C17.23 4.28 17.66 4.72 18.08 5.15C18.5 5.58 18.9 6.03 19.29 6.47C19.69 6.9 20.07 7.34 20.45 7.78C20.84 7.34 21.22 6.9 21.62 6.47C22.01 6.03 22.41 5.58 22.83 5.15C23.25 4.72 23.68 4.28 24.13 3.86C24.59 3.45 25.06 3.03 25.58 2.64C26.09 2.26 26.63 1.88 27.22 1.55C27.81 1.22 28.44 0.9 29.13 0.69C29.82 0.47 30.58 0.28 31.35 0.25C32.12 0.23 32.98 0.3 33.75 0.53C34.51 0.75 35.28 1.16 35.92 1.6C36.55 2.05 37.1 2.64 37.57 3.22C38.03 3.8 38.38 4.45 38.69 5.09C38.99 5.72 39.22 6.39 39.39 7.05C39.57 7.71 39.69 8.39 39.76 9.06C39.83 9.73 39.84 10.41 39.81 11.08C39.78 11.76 39.65 12.43 39.57 13.1L37.48 14.02L34.86 14.09C35.01 13.68 35.19 13.28 35.3 12.86C35.42 12.43 35.5 11.98 35.55 11.53C35.61 11.08 35.62 10.61 35.61 10.15C35.59 9.7 35.55 9.23 35.47 8.79C35.39 8.35 35.27 7.91 35.13 7.5C34.98 7.09 34.8 6.69 34.6 6.34C34.39 5.99 34.15 5.67 33.9 5.41C33.64 5.15 33.37 4.94 33.08 4.78C32.79 4.63 32.5 4.53 32.18 4.48C31.86 4.43 31.51 4.44 31.15 4.49C30.78 4.54 30.39 4.65 29.99 4.81C29.6 4.96 29.18 5.16 28.78 5.39C28.37 5.62 27.96 5.89 27.55 6.18C27.14 6.46 26.74 6.78 26.34 7.11C25.94 7.44 25.54 7.79 25.15 8.15C24.76 8.51 24.37 8.89 23.99 9.27C23.6 9.66 23.23 10.06 22.85 10.46C23.14 10.77 23.43 11.08 23.73 11.39C24.03 11.69 24.33 11.99 24.63 12.28C24.93 12.56 25.23 12.85 25.54 13.12C25.85 13.39 26.16 13.65 26.47 13.91L24.36 15.01L22.35 15.26C22.03 14.91 21.71 14.55 21.39 14.2C21.07 13.84 20.77 13.49 20.45 13.13C20.14 13.49 19.84 13.84 19.52 14.2C19.2 14.55 18.88 14.91 18.56 15.26L16.55 15.01L14.44 13.91C14.75 13.65 15.06 13.39 15.37 13.12C15.68 12.85 15.98 12.56 16.28 12.28C16.58 11.99 16.88 11.69 17.18 11.39C17.48 11.08 17.77 10.77 18.06 10.46C17.68 10.06 17.31 9.66 16.92 9.27C16.54 8.89 16.15 8.51 15.76 8.15C15.37 7.79 14.97 7.44 14.57 7.11C14.17 6.78 13.77 6.46 13.36 6.18C12.95 5.89 12.54 5.62 12.13 5.39C11.73 5.16 11.31 4.96 10.92 4.81C10.52 4.65 10.13 4.54 9.76 4.49C9.4 4.44 9.05 4.43 8.73 4.48C8.41 4.53 8.12 4.63 7.83 4.78C7.54 4.94 7.26 5.15 7.01 5.41C6.76 5.67 6.52 5.99 6.31 6.34C6.11 6.69 5.93 7.09 5.78 7.5C5.64 7.91 5.52 8.35 5.44 8.79C5.36 9.23 5.32 9.7 5.3 10.15C5.29 10.61 5.3 11.08 5.36 11.53C5.41 11.98 5.49 12.43 5.61 12.86C5.72 13.28 5.9 13.68 6.05 14.09L3.43 14.02Z M13.95 15.07L15.99 16.36L18 16.77L16.03 18.07L14.48 17.37L13.84 15.62Z M27.02 15.63L26.45 17.4L24.92 18.16L22.91 16.93L24.91 16.45L26.9 15.08Z M12.17 19.63L13.62 19.66L14.46 18.23L12.88 17.82Z M28.2 17.86L26.59 18.13L27.3 19.62L28.75 19.72Z M10.22 20.63L11.17 21.01L11.75 20.38L10.98 20.22L10.67 20.03Z M30.17 19.91L29.89 20.14L29.15 20.39L29.8 20.95L30.7 20.45Z M8.04 19.41L8.9 18.86L9.59 19.38L8.86 19.67L8.6 19.92Z M32.19 19.93L31.95 19.66L31.25 19.29L31.99 18.85L32.8 19.49Z M5.3 18.24L5.53 19.7L7.11 20.33L7.51 18.72Z M33.37 18.73L33.88 20.31L35.41 19.57L35.54 18.1Z M1.29 15.02L3.49 15.65L6.08 15.29L6.08 15.91L5.36 17.42L3.63 18.47Z M37.21 18.55L35.52 17.44L34.85 15.91L34.87 15.28L37.45 15.74L39.68 15.18Z M10.09 23.07L10.73 23.75L11.81 23.53L11.44 22.55Z M29.45 22.65L29.29 23.68L30.39 23.68L30.88 22.88Z M15.96 22.79L16.63 22.33L16.81 21.8L16.19 22.21Z M24.87 22.26L24.35 21.73L24.42 22.28L24.97 22.87Z M0.25 19.74L0.36 20.5L0.72 20.88L0.64 20.18Z M40.25 20.35L40.29 21.05L40.58 20.61L40.55 19.84Z'/%3E%3C/svg%3E");
+        --splash-mark: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 31.47 24'%3E%3Cpath d='M1.86 23.75C0.97 23.75 0.25 23.03 0.25 22.14L0.25 2.36C0.25 0.4 2.7 -0.5 3.96 1L15.03 14.05C15.4 14.49 16.07 14.49 16.44 14.05L27.51 1C28.77 -0.5 31.22 0.4 31.22 2.36L31.22 22.14C31.22 23.03 30.5 23.75 29.61 23.75L27.1 23.75C26.21 23.75 25.49 23.03 25.49 22.14L25.49 13.89C25.49 13.35 24.81 13.13 24.49 13.55L17.58 22.6C16.65 23.82 14.82 23.82 13.89 22.6L6.98 13.55C6.66 13.13 5.98 13.35 5.98 13.89L5.98 22.14C5.98 23.03 5.26 23.75 4.37 23.75Z'/%3E%3C/svg%3E");
         position: fixed;
         inset: 0;
         z-index: 2147483000;
         display: grid;
         place-items: center;
-        background: #0c0d0f;
+        background: #121317;
         contain: strict;
         /* Its own layer from the first frame, as are the stage and mark: one
            promoted only when the fade starts repaints the page in that frame. */
@@ -112,14 +112,14 @@
       }
       .splash-stage {
         position: relative;
-        width: clamp(132px, 36vmin, 216px);
-        aspect-ratio: 40.83 / 24;
+        width: clamp(92px, 24vmin, 136px);
+        aspect-ratio: 31.47 / 24;
         will-change: transform, opacity;
       }
       .splash-glow {
         position: absolute;
         inset: -120% -60%;
-        background: radial-gradient(closest-side, rgba(232, 180, 90, 0.2), rgba(232, 180, 90, 0.07) 55%, transparent);
+        background: radial-gradient(closest-side, rgba(220, 228, 244, 0.2), rgba(220, 228, 244, 0.06) 55%, transparent);
         opacity: 0;
       }
       /* A hairline bezel around the mark, open on one side like every ring in
@@ -130,16 +130,16 @@
         position: absolute;
         top: 50%;
         left: 50%;
-        width: 132%;
+        width: 150%;
         aspect-ratio: 1;
-        margin: -66% 0 0 -66%;
+        margin: -75% 0 0 -75%;
         border-radius: 50%;
         background: conic-gradient(
           from 200deg,
-          rgba(232, 180, 90, 0),
-          rgba(232, 180, 90, 0.42) 40deg,
-          rgba(232, 180, 90, 0.14) 290deg,
-          rgba(232, 180, 90, 0) 326deg
+          rgba(226, 232, 245, 0),
+          rgba(226, 232, 245, 0.42) 40deg,
+          rgba(226, 232, 245, 0.14) 290deg,
+          rgba(226, 232, 245, 0) 326deg
         );
         -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px), transparent);
         mask: radial-gradient(closest-side, transparent calc(100% - 1.5px), #000 calc(100% - 1px), transparent);
@@ -152,15 +152,18 @@
         overflow: hidden;
         width: 100%;
         height: 100%;
-        /* The favicon's ramp: ivory, champagne, warm gold, deep gold. */
-        background: var(--splash-mark-fill, linear-gradient(to bottom right, #fff, #fff6dc 56%, #e8b45a 90%, #c99138));
+        /* The favicon's brushed titanium ramp. */
+        background: var(
+          --splash-mark-fill,
+          linear-gradient(to bottom right, #ffffff, #f1f4fb 56%, #c8d1e4 90%, #909cb5)
+        );
         -webkit-mask: var(--splash-mark) center / contain no-repeat;
         mask: var(--splash-mark) center / contain no-repeat;
         opacity: 0;
         transform: scale(0.92) translateY(4px);
       }
       /* The curtain dims the mark to a ghost, then draws back left to right
-         on a slant: the loop lights up the way it is read. */
+         on a slant: the ribbon lights up the way it is read. */
       .splash-curtain,
       .splash-sheen {
         position: absolute;
@@ -168,13 +171,13 @@
       }
       .splash-curtain {
         width: 140%;
-        background: linear-gradient(100deg, rgba(12, 13, 15, 0), rgba(12, 13, 15, 0.8) 28.57%, rgba(12, 13, 15, 0.8));
+        background: linear-gradient(100deg, rgba(18, 19, 23, 0), rgba(18, 19, 23, 0.84) 28.57%, rgba(18, 19, 23, 0.84));
         transform: translateX(-28.57%);
       }
-      /* One glint, leaning with the slant of the curtain. */
+      /* One silk glint, leaning with the slant of the curtain. */
       .splash-sheen {
         width: 40%;
-        background: linear-gradient(90deg, rgba(255, 246, 222, 0), rgba(255, 246, 222, 0.8), rgba(255, 246, 222, 0));
+        background: linear-gradient(90deg, rgba(255, 255, 255, 0), rgba(255, 255, 255, 0.85), rgba(255, 255, 255, 0));
         transform: translateX(-100%) skewX(-20deg);
       }
       /* The name, quiet and wide, under the mark. The outer box leaves with the
@@ -225,22 +228,20 @@
          painting what a solid layer hides, and would otherwise paint the whole
          app in the first frame of the fade. Invisible: one level of 255. */
       #splash.warm {
-        background: rgba(12, 13, 15, 0.996);
+        background: rgba(18, 19, 23, 0.996);
       }
-      /* The exit: the mark lifts toward the viewer and the name glides up and
-         out first, then the ground dissolves off the app, so neither ever sits
-         over the page's words. */
+      /* Instant aperture exit: mark lifts softly while the indigo veil parts immediately. */
       #splash.leave {
         pointer-events: none;
-        animation: splash-out 420ms cubic-bezier(0.33, 0, 0.2, 1) 120ms both;
+        animation: splash-out 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       #splash.leave .splash-stage {
         animation:
-          splash-out 260ms cubic-bezier(0.2, 0, 0.4, 1) both,
-          splash-lift 380ms cubic-bezier(0.5, 0, 0.75, 0) both;
+          splash-out 180ms cubic-bezier(0.16, 1, 0.3, 1) both,
+          splash-lift 220ms cubic-bezier(0.16, 1, 0.3, 1) both;
       }
       #splash.leave .splash-word {
-        animation: splash-word-out 220ms cubic-bezier(0.4, 0, 1, 1) both;
+        animation: splash-word-out 160ms cubic-bezier(0.4, 0, 1, 1) both;
       }
       @keyframes splash-in {
         from {

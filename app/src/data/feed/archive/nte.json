@@ -1155,5 +1155,27 @@
     "end": "2026-11-19 04:59",
     "notes": "Special Route: Glinting Circle. Notices tag these times UTC+8 but they sit on the local 05:00 reset, so they are treated as local (see feed-notes).",
     "sourceKey": "seed:nte:1.5-rails-glinting"
+  },
+  {
+    "game": "nte",
+    "name": "v1.5 \"Once Upon a Glitched Call\" update maintenance",
+    "type": "maintenance",
+    "start": "2026-11-11 06:00",
+    "end": "2026-11-11 11:00",
+    "timezone": "UTC+8",
+    "reward": 600,
+    "notify": false,
+    "notes": "Official 1.5 patch notes. Pink Paws Heist closed from 05:30.",
+    "sourceKey": "seed:nte:1.5-maint"
+  },
+  {
+    "game": "nte",
+    "name": "Pixel Surge",
+    "type": "event",
+    "start": "2026-11-16 05:00",
+    "end": "2026-11-23 04:59",
+    "dailyTouch": true,
+    "notes": "Double rewards on up to 120 Character Pixels spent a day; unused allowance carries over, up to 840 for the event.",
+    "sourceKey": "seed:nte:1.5-pixel-surge"
   }
 ]

@@ -735,9 +735,54 @@ function mergePending(
 }
 
 /**
- * Opens the confirmation sheet for a screenshot. Nothing is saved until the
- * player says so. A capture that arrives while the sheet is open for the same
- * game (another snip) merges into it; one that names another game replaces it.
+ * Silently applies high-confidence OCR readings directly into the store with an
+ * Undo toast, skipping the confirmation sheet for effortless instant recording.
+ * Returns true when at least one high-confidence value was applied.
+ */
+function tryAutoApplyOcr(
+  gameId: string,
+  observedAt: number,
+  source: ScreenshotSource,
+  matches: OcrScreenshotMatches,
+): boolean {
+  const highBars = matches.readings.filter((item) => item.confidence === 'high');
+  const highTasks = matches.tasks.filter((item) => item.confidence === 'high');
+  const highEvents = matches.events.filter((item) => item.confidence === 'high');
+  const highSavings = matches.savings.filter((item) => item.confidence === 'high');
+  if (highBars.length + highTasks.length + highEvents.length + highSavings.length === 0) return false;
+  const store = useApp.getState();
+  const game = store.state.games.find((item) => item.id === gameId && !item.deleted);
+  if (!game) return false;
+  const lastEntry = store.history.journal.at(-1)?.id;
+  const savings: { currency?: number; tickets?: number } = {};
+  for (const item of highSavings) savings[item.field] = item.value;
+  store.applyScreenshotReadings({
+    gameId,
+    observedAt,
+    provider: source,
+    readings: highBars.map((item) => ({
+      resourceId: item.resourceId,
+      value: item.value,
+    })),
+    tasks: highTasks.map((item) =>
+      item.action === 'count' && item.countDone != null
+        ? { taskId: item.taskId, action: 'count' as const, countDone: item.countDone }
+        : { taskId: item.taskId, action: 'done' as const },
+    ),
+    events: highEvents.map((item) => ({ eventId: item.eventId, progress: item.progress })),
+    ...(Object.keys(savings).length > 0 ? { savings } : {}),
+  });
+  const entry = useApp.getState().history.journal.at(-1);
+  const entryId = entry && entry.id !== lastEntry ? entry.id : undefined;
+  useUI.getState().showUndo(`Recorded ${game.name} automatically`, () => {
+    if (entryId) useApp.getState().undoActivity(entryId);
+  });
+  return true;
+}
+
+/**
+ * Opens the confirmation sheet for a screenshot, or applies high-confidence
+ * live captures immediately when `autoApply` is enabled and no sheet is open.
  */
 export function openScreenshotOcr(payload: {
   fileName: string;
@@ -753,6 +798,8 @@ export function openScreenshotOcr(payload: {
   /** What the text was read from: a snip, the game window, an image file. */
   capture?: OcrCapture;
   source: ScreenshotSource;
+  /** When true, high-confidence live captures apply straight to state with Undo. */
+  autoApply?: boolean;
 }): PendingScreenshot | null {
   const games = liveGames();
   if (games.length === 0) {
@@ -804,6 +851,9 @@ export function openScreenshotOcr(payload: {
     games.find((game) => !game.paused)?.id ??
     games[0]!.id;
   const matches = screenshotMatches(input, gameId, observedAt);
+  if (payload.autoApply && !existing && named && tryAutoApplyOcr(gameId, observedAt, payload.source, matches)) {
+    return null;
+  }
   captureSeq += 1;
   return showPending({
     captureKey: `${gameId}:${observedAt}:${captureSeq}`,
@@ -985,9 +1035,29 @@ async function consumeShare(native: AndroidConnector): Promise<void> {
 
 let initialized = false;
 
+/** Refreshes every linked HoYoLAB and SKPORT account quietly in the background. */
+async function backgroundRefreshAll(): Promise<void> {
+  if (typeof navigator !== 'undefined' && !navigator.onLine) return;
+  const status = useConnectors.getState().status;
+  if (!status) return;
+  if (status.hoyolab.connected && !inBackoff(status)) {
+    for (const gameId of Object.keys(status.hoyolab.gameLinks)) {
+      await refreshHoyolab(gameId, true);
+    }
+  }
+  if (status.skport?.connected) {
+    for (const gameId of Object.keys(status.skport.gameLinks)) {
+      await refreshSkport(gameId, true);
+    }
+  }
+}
+
+const BACKGROUND_REFRESH_MS = 10 * 60_000;
+
 /**
- * Starts listening to the native host. A plain browser has nothing to listen
- * to, so this is a no-op there. Returns the matching stop.
+ * Starts listening to the native host and runs lightweight automatic background
+ * recording (linked accounts on startup/interval + instant refresh & gacha scan
+ * when a tracked game closes + instant high-confidence OCR capture).
  */
 export function initConnectors(): () => void {
   const host = desktop();
@@ -995,25 +1065,43 @@ export function initConnectors(): () => void {
   if ((!host && !native) || initialized) return () => undefined;
   initialized = true;
   const stops: Array<() => void> = [];
-  void loadConnectorStatus();
+  let startupTimer: ReturnType<typeof setTimeout> | undefined;
+  void loadConnectorStatus().then((status) => {
+    if (!initialized || !status) return;
+    startupTimer = setTimeout(() => void backgroundRefreshAll(), 1500);
+  });
+  const bgInterval = setInterval(() => void backgroundRefreshAll(), BACKGROUND_REFRESH_MS);
+  stops.push(() => {
+    clearTimeout(startupTimer);
+    clearInterval(bgInterval);
+  });
 
   if (host) {
     stops.push(host.onStatusChanged((status) => setStatus(status)));
-    stops.push(host.onScreenshotOcr((payload) => openScreenshotOcr(desktopReading(payload))));
+    stops.push(
+      host.onScreenshotOcr((payload) => {
+        const reading = desktopReading(payload);
+        // Watched-folder captures record automatically in the background; manual snip/window
+        // captures open the review sheet unless the user turns on instant auto-record.
+        const autoApply = payload.source === 'file' && !useConnectors.getState().pendingScreenshot;
+        openScreenshotOcr({ ...reading, autoApply });
+      }),
+    );
     const stopped = window.memoriaDesktop?.presence?.onGameStopped;
     if (stopped) {
       stops.push(
         stopped((gameId) => {
           const status = useConnectors.getState().status;
-          if (
-            status?.hoyolab.connected &&
-            status.hoyolab.autoRefreshOnExit &&
-            status.hoyolab.gameLinks[gameId] &&
-            !inBackoff(status)
-          )
+          if (status?.hoyolab.connected && status.hoyolab.gameLinks[gameId] && !inBackoff(status)) {
             void refreshHoyolab(gameId, true);
-          if (status?.skport?.connected && status.skport.autoRefreshOnExit && status.skport.gameLinks[gameId])
+          }
+          if (status?.skport?.connected && status.skport.gameLinks[gameId]) {
             void refreshSkport(gameId, true);
+          }
+          const game = useApp.getState().state.games.find((item) => item.id === gameId && !item.deleted);
+          if (game && gachaPreset(game)) {
+            void scanPcGacha(game, false).catch(() => undefined);
+          }
         }),
       );
     }

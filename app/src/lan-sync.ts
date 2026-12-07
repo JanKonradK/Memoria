@@ -130,6 +130,10 @@ let pairingInProgress = false;
 let dirty = false;
 let initialized = false;
 let debounce: ReturnType<typeof setTimeout> | undefined;
+let lastRevision = 0;
+let watchSupported = true;
+let watching = false;
+let watchRetry: ReturnType<typeof setTimeout> | undefined;
 let firstSyncCheck: Promise<void> | null = null;
 /** The PC's data as read for the pending choice. Never merged until the owner picks. */
 let pcStateForChoice: AppState | null = null;
@@ -172,7 +176,7 @@ function wifi(host: string, connectTimeout = 8000): Transport {
         headers: { 'Content-Type': 'application/json' },
         responseType: 'json',
         connectTimeout,
-        readTimeout: 15000,
+        readTimeout: path === '/watch' ? 26000 : 15000,
         disableRedirects: true,
       }),
   };
@@ -432,7 +436,10 @@ export async function disconnectLanSync(): Promise<void> {
   ++generation;
   pair = null;
   dirty = false;
+  lastRevision = 0;
+  watchSupported = true;
   clearTimeout(debounce);
+  clearTimeout(watchRetry);
   localStorage.removeItem(PAIR_KEY);
   clearFirstSync();
   useLanSync.setState({
@@ -569,8 +576,10 @@ export async function syncLanNow(): Promise<void> {
       pcName: typeof response.pc === 'string' ? response.pc : '',
       peers: peersFrom(response.devices),
     });
+    if (typeof response.revision === 'number' && response.revision > lastRevision) lastRevision = response.revision;
     setStatus('ok');
     success = true;
+    if (initialized && watchSupported && !watching && !document.hidden) void runWatchLoop();
   } catch (error) {
     if (current !== generation || pair?.secret !== connection.secret) return;
     if (error instanceof LanError && error.status === 401) {
@@ -588,8 +597,47 @@ export async function syncLanNow(): Promise<void> {
     // Also handles a new pairing while an old, uncancellable native request ends.
     if (pair && (current !== generation || (success && dirty))) {
       clearTimeout(debounce);
-      debounce = setTimeout(() => void syncLanNow(), 300);
+      debounce = setTimeout(() => void syncLanNow(), 100);
     }
+  }
+}
+
+/**
+ * Holds one encrypted `/watch` long-poll open against the PC (over Wi-Fi or the
+ * internet relay) while this app is in the foreground. The moment the PC or
+ * another paired device writes a change, `/watch` returns immediately and
+ * triggers `syncLanNow()`. Older PCs without `/watch` return 404, falling back
+ * to the 15 s interval timer below.
+ */
+async function runWatchLoop(): Promise<void> {
+  if (watching || !initialized || !isNativeDevice() || !watchSupported) return;
+  watching = true;
+  let backoffMs = 1500;
+  try {
+    while (initialized && watchSupported && pair && !document.hidden && !firstSyncPending()) {
+      const connection = pair;
+      const current = generation;
+      try {
+        const reply = await requestPc(connection, '/watch', { since: lastRevision, waitMs: 20_000 });
+        if (current !== generation || pair?.secret !== connection.secret) break;
+        backoffMs = 1500;
+        if (typeof reply.revision === 'number' && reply.revision > lastRevision) lastRevision = reply.revision;
+        if (reply.changed) await syncLanNow();
+      } catch (error) {
+        if (current !== generation || pair?.secret !== connection.secret) break;
+        if (error instanceof LanError && error.status === 404) {
+          watchSupported = false;
+          break;
+        }
+        if (error instanceof LanError && error.status === 401) break;
+        await new Promise<void>((resolve) => {
+          watchRetry = setTimeout(resolve, backoffMs);
+        });
+        backoffMs = Math.min(backoffMs * 2, 12_000);
+      }
+    }
+  } finally {
+    watching = false;
   }
 }
 
@@ -639,14 +687,20 @@ export function initLanSync(): void {
   document.addEventListener('tg-mutated', () => {
     dirty = true;
     clearTimeout(debounce);
-    debounce = setTimeout(() => void syncLanNow(), 800);
+    debounce = setTimeout(() => void syncLanNow(), 120);
   });
   document.addEventListener('visibilitychange', () => {
-    if (!document.hidden) void syncLanNow();
+    if (!document.hidden) {
+      void syncLanNow();
+      void runWatchLoop();
+    }
   });
-  window.addEventListener('online', () => void syncLanNow());
+  window.addEventListener('online', () => {
+    void syncLanNow();
+    void runWatchLoop();
+  });
   setInterval(() => {
-    if (!document.hidden) void syncLanNow();
+    if (!document.hidden && (!watchSupported || !watching)) void syncLanNow();
   }, 15_000);
   void syncLanNow();
 }

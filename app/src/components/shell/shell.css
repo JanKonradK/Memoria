@@ -47,7 +47,7 @@
    room either side in the slot); on a tile it is a square. */
 .rail-mark .brand-mark {
   width: auto;
-  height: 22px;
+  height: 24px;
 }
 .rail-mark .brand-mark:not([data-backing='bare']) {
   height: 32px;
@@ -198,12 +198,17 @@
   .rail-view:hover,
   .rail-game:hover {
     background: var(--color-fill-2);
+    box-shadow: inset 0 0 0 1px var(--color-line-hairline);
     color: var(--color-fg);
+  }
+  .rail-game:hover .game-logo {
+    transform: translateY(-1px) scale(1.04);
+    transition: transform var(--dur-fast) var(--ease-enter);
   }
 }
 .rail-view:active:not(:disabled),
 .rail-game:active {
-  transform: scale(0.96);
+  transform: scale(0.95);
 }
 /* Inside the rail, so a scrolling strip never clips the ring. */
 .rail-view:focus-visible,
@@ -216,10 +221,13 @@
   box-shadow: inset 0 0 0 1px var(--place-current-edge);
   color: var(--place-current-fg, var(--color-fg));
 }
-/* A game is chosen with a quiet fill: its logo and countdown keep their own colours. */
+/* A game is chosen with a floating porcelain/smoked pill. */
 .rail-game[aria-current='page'] {
-  background: var(--color-fill-3);
-  box-shadow: inset 0 0 0 1px var(--color-line-edge);
+  background: var(--pill-fill);
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    inset 0 0 0 1px var(--pill-edge),
+    0 1px 0 0 var(--ledge);
   color: var(--color-fg);
 }
 .rail-badge {
@@ -408,12 +416,93 @@
 /* Which edge the rail takes follows the screen's shape, not its width. A wide
    screen is short on height, so the rail runs down the side; a tall one (a
    phone or a tablet held upright) is short on width, so it docks at the bottom. */
-/* Where page bars stick: the top edge, or under the Windows app's title bar. */
+/* Where page bars stick: the top edge, or under the Windows app's title bar + canvas gap. */
 :root {
-  --nav-h: var(--desktop-chrome-h, 0px);
+  --canvas-gap: 0px;
+  --canvas-radius: 0px;
+  --nav-h: calc(var(--desktop-chrome-h, 0px) + var(--canvas-gap));
 }
 .app-frame {
   padding-top: var(--desktop-chrome-h, 0px);
+}
+/* Classic Apple Porcelain/Obsidian shell: frosted pearl-lavender (light) or
+   velvet carbon (dark) outer rail embracing a floating rounded squircle canvas. */
+[data-look='classic'][data-look] {
+  --rail-fill: var(--shell);
+  --rail-edge: transparent;
+  --dock-pill: var(--pill-fill);
+  --dock-pill-edge: var(--pill-edge);
+  --dock-pill-fg: var(--color-accent);
+  --pill-rim: var(--rim-hi);
+  --pill-ledge: var(--ledge);
+  --dock-rim: var(--rim-hi);
+  --dock-fill: color-mix(in oklab, var(--color-surface-1) 78%, transparent);
+  --dock-blur: blur(24px) saturate(1.8);
+  --dock-edge: color-mix(in oklab, var(--color-fg) 9%, transparent);
+  --dock-radius: 28px;
+}
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  [data-look='classic'][data-look] {
+    --dock-blur: none;
+    --dock-fill: color-mix(in oklab, var(--color-surface-1) 94%, transparent);
+  }
+}
+@media (orientation: landscape) and (min-width: 64rem) {
+  :root[data-look='classic'] {
+    --canvas-gap: 10px;
+    --canvas-radius: var(--radius-ui-xl);
+    --shell: color-mix(
+      in oklab,
+      var(--color-surface-0) 90%,
+      color-mix(in oklab, var(--color-fg) 58%, var(--color-accent))
+    );
+  }
+  :root[data-look='classic']:not([data-theme='light']) {
+    --shell: color-mix(in oklab, var(--color-surface-0) 68%, #000000);
+  }
+  :root[data-look='classic'] .app-frame {
+    padding-top: var(--nav-h);
+    padding-right: var(--canvas-gap);
+    padding-bottom: var(--canvas-gap);
+  }
+  :root[data-look='classic'] .app-frame::before,
+  :root[data-look='classic'] .app-frame::after {
+    content: '';
+    position: fixed;
+    pointer-events: none;
+    inset: var(--nav-h) var(--canvas-gap) var(--canvas-gap) var(--rail-edge-w);
+    border-radius: var(--canvas-radius);
+  }
+  :root[data-look='classic'] .app-frame::before {
+    z-index: -1;
+    background:
+      radial-gradient(
+        ellipse 70% 30% at 50% -6%,
+        color-mix(in oklab, var(--color-accent) 5%, transparent),
+        transparent 70%
+      ),
+      var(--color-surface-0);
+  }
+  :root[data-look='classic'] .app-frame::after {
+    z-index: 36;
+    contain: strict;
+    box-shadow:
+      0 0 0 100vmax var(--shell),
+      inset 0 0 0 1px var(--canvas-edge),
+      inset 0 1px 0 var(--rim-hi);
+  }
+  :root[data-look='classic'] .app-rail {
+    background:
+      radial-gradient(150% 42% at 0% 0%, color-mix(in oklab, var(--color-accent) 8%, transparent), transparent 72%),
+      linear-gradient(180deg, var(--sheen), transparent 34%), var(--rail-fill);
+    border-right: 0;
+  }
+}
+@supports (corner-shape: superellipse(1.5)) {
+  :root[data-look='classic'] .app-frame::before,
+  :root[data-look='classic'] .app-frame::after {
+    corner-shape: superellipse(1.5);
+  }
 }
 @media (orientation: landscape) {
   :root {
@@ -477,7 +566,10 @@
     height: 28px;
     border-radius: var(--dock-pill-radius);
     background: var(--dock-pill);
-    box-shadow: inset 0 0 0 1px var(--dock-pill-edge);
+    box-shadow:
+      inset 0 1px 0 var(--pill-rim, transparent),
+      inset 0 0 0 1px var(--dock-pill-edge),
+      0 1px 0 0 var(--pill-ledge, transparent);
     transform: translateX(-50%) scaleX(0.6);
     opacity: 0;
     transition:
@@ -624,9 +716,10 @@
     border: 1px solid var(--dock-edge);
     border-radius: var(--dock-radius);
     background: var(--dock-fill);
-    -webkit-backdrop-filter: var(--dock-blur);
     backdrop-filter: var(--dock-blur);
-    box-shadow: var(--dock-shadow);
+    box-shadow:
+      inset 0 1px 0 var(--dock-rim, transparent),
+      var(--dock-shadow);
     overflow: hidden;
     contain: layout paint;
     /* The shelf over the row of places: five equal columns, Settings the last.
@@ -636,11 +729,6 @@
     grid-template-areas:
       'shelf shelf shelf shelf shelf'
       'places places places places foot';
-  }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .app-rail {
-      background: var(--color-surface-1);
-    }
   }
   .rail-mark {
     display: none;
@@ -777,7 +865,10 @@
     height: 32px;
     border-radius: var(--dock-pill-radius);
     background: var(--dock-pill);
-    box-shadow: inset 0 0 0 1px var(--dock-pill-edge);
+    box-shadow:
+      inset 0 1px 0 var(--pill-rim, transparent),
+      inset 0 0 0 1px var(--dock-pill-edge),
+      0 1px 0 0 var(--pill-ledge, transparent);
     transform: translateX(-50%) scaleX(0.6);
     opacity: 0;
     transition:
@@ -867,29 +958,14 @@
   min-height: 68px;
   margin: 0 calc(-1 * var(--page-gutter)) 20px;
   padding: max(10px, env(safe-area-inset-top)) var(--page-gutter) 10px;
-  /* A backdrop may deepen the ground (looks.css); the bar follows it. */
-  background: var(--backdrop-ground, var(--color-surface-0));
+  /* A frosted glass pane over the canvas under fine pointers; solid on touch & reduced transparency. */
+  background: color-mix(in oklab, var(--backdrop-ground, var(--color-surface-0)) 82%, transparent);
+  backdrop-filter: var(--look-bar-blur, var(--bar-blur));
   border-bottom: 1px solid var(--color-line-hairline);
 }
-/* Under a mouse the bar is a pane of the ground: content scrolling beneath it
-   stays faintly legible, so the player keeps their place. Touch screens keep
-   the solid ground, because a blur behind a sticky bar is recomputed on every
-   scroll frame, and so does anyone who asked for less transparency. A look
-   that styles its own bar (Glass, Soft HUD) still wins: its rules are scoped. */
-@supports ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-  @media (pointer: fine) {
-    .page-bar {
-      background: color-mix(in srgb, var(--backdrop-ground, var(--color-surface-0)) 86%, transparent);
-      -webkit-backdrop-filter: blur(12px);
-      backdrop-filter: blur(12px);
-    }
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
   .page-bar {
     background: var(--backdrop-ground, var(--color-surface-0));
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }
 .page-title {
@@ -931,14 +1007,15 @@
   }
 }
 
-/* A page's own views: one quiet pill row, the chosen one raised. */
+/* A page's own views: Apple pill track with floating porcelain/smoked active pill. */
 .view-switch {
   display: inline-flex;
   gap: 2px;
   padding: 3px;
-  border-radius: var(--radius-ui-md);
+  border-radius: var(--radius-ui-full);
   background: var(--color-inset);
-  border: 1px solid var(--color-line);
+  border: 0;
+  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
@@ -947,13 +1024,14 @@
   flex: none;
   min-height: var(--control-h);
   padding: 0 14px;
-  border-radius: calc(var(--radius-ui-md) - 4px);
+  border-radius: var(--radius-ui-full);
   color: var(--color-muted);
   font-size: var(--text-meta);
   font-weight: 600;
   white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
 }
@@ -965,9 +1043,13 @@
     color: var(--color-fg);
   }
 }
-/* Pressed (a toggle row), selected (tabs) or checked (a radio group): one chosen look. */
+/* Pressed (a toggle row), selected (tabs) or checked (a radio group): one elevated Apple pill. */
 .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
-  background: var(--color-surface-2);
+  background: var(--pill-fill);
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    inset 0 0 0 1px var(--pill-edge),
+    0 1px 0 0 var(--ledge);
   color: var(--color-fg);
 }
 @media (max-width: 767px) {
@@ -1200,16 +1282,5 @@
   }
   .view-switch button:active {
     scale: none;
-  }
-}
-
-/* Last, so it outlasts the dock's own blur above. A blur behind the dock is
-   recomputed on every scroll frame; touch screens get the solid tint, and so
-   does anyone who asked for less transparency. */
-@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
-  .app-rail,
-  .rail-shelf {
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
   }
 }

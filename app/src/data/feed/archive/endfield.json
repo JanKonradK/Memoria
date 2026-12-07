@@ -1373,5 +1373,151 @@
     "dailyTouch": true,
     "notes": "Five Spirit’s Restoration HH Permits over seven sign-ins.",
     "sourceKey": "seed:endfield:1.6-spirits-restoration"
+  },
+  {
+    "game": "endfield",
+    "name": "Carly’s Verdant Anthology",
+    "type": "event",
+    "start": "2026-10-22 12:00",
+    "end": "2026-11-05 04:00",
+    "notes": "",
+    "sourceKey": "seed:endfield:1.6-carly-anthology"
+  },
+  {
+    "game": "endfield",
+    "name": "Monumental Etching: Forest of Maras",
+    "type": "event",
+    "start": "2026-10-22 12:00",
+    "end": "2026-11-05 04:00",
+    "notes": "",
+    "sourceKey": "seed:endfield:1.6-forest-of-maras"
+  },
+  {
+    "game": "endfield",
+    "name": "Contingency Readiness",
+    "type": "event",
+    "start": "2026-10-29 04:00",
+    "end": "2026-11-05 04:00",
+    "dailyTouch": true,
+    "notes": "Daily missions reward Sanity Usage Permits and Emergency Sanity Boosters.",
+    "sourceKey": "seed:endfield:1.6-contingency-readiness"
+  },
+  {
+    "game": "endfield",
+    "name": "Arena of Games",
+    "type": "event",
+    "start": "2026-10-29 12:00",
+    "end": "2026-11-19 04:00",
+    "reward": 1200,
+    "notes": "New content November 11 at 04:00.",
+    "sourceKey": "seed:endfield:1.6-arena-of-games"
+  },
+  {
+    "game": "endfield",
+    "name": "Ancestral Spring Flows Anew — Tangtang rerun",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-10-29 12:00",
+    "end": "2026-11-19 11:59",
+    "notes": "RE-Factor Headhunting #1; guaranteed Tangtang within 120 attempts.",
+    "sourceKey": "seed:endfield:1.6-tangtang"
+  },
+  {
+    "game": "endfield",
+    "name": "Tender Sprig Issue — Brigand’s Calling rerun",
+    "type": "banner",
+    "bannerKind": "weapon",
+    "start": "2026-10-29 12:00",
+    "end": "2026-11-19 11:59",
+    "notes": "RE-Factor Issue #1.",
+    "sourceKey": "seed:endfield:1.6-tender-sprig"
+  },
+  {
+    "game": "endfield",
+    "name": "New Era for the Myriad Souls — web event",
+    "type": "event",
+    "start": "2026-10-31 12:00",
+    "end": "2026-11-14 04:00",
+    "notes": "",
+    "sourceKey": "seed:endfield:1.6-myriad-souls"
+  },
+  {
+    "game": "endfield",
+    "name": "The Hearth Fire Beckons the Starry Flow — Argent Flow",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "notes": "Runs until the version 1.7 maintenance.",
+    "sourceKey": "seed:endfield:1.6-argent-flow"
+  },
+  {
+    "game": "endfield",
+    "name": "Back to the Rustics",
+    "type": "event",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "reward": 600,
+    "notes": "Argent Flow side mission; still playable from Missions after the event page goes.",
+    "sourceKey": "seed:endfield:1.6-back-to-the-rustics"
+  },
+  {
+    "game": "endfield",
+    "name": "Contingency Contract: Indigo Experimental Operation",
+    "type": "event",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "notes": "New content November 12 at 12:00. Vitrified Indigo is spent in Secret Sanctuary.",
+    "sourceKey": "seed:endfield:1.6-contingency-contract"
+  },
+  {
+    "game": "endfield",
+    "name": "Combat Drills: Argent Flow",
+    "type": "event",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "reward": 100,
+    "notes": "Trial stage with the preset team; claim in the Event Center.",
+    "sourceKey": "seed:endfield:1.6-drills-argent-flow"
+  },
+  {
+    "game": "endfield",
+    "name": "The Stars Are With Me — sign-in",
+    "type": "event",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "dailyTouch": true,
+    "notes": "5 HH Permits. Five HH Permits over seven sign-ins.",
+    "sourceKey": "seed:endfield:1.6-stars-with-me"
+  },
+  {
+    "game": "endfield",
+    "name": "Echoes of War",
+    "type": "cycle",
+    "start": "2026-11-05 12:00",
+    "end": "2026-11-24 17:00",
+    "reward": 300,
+    "notes": "Season of Fervor; three cycles, flipping November 12 and 19 at 04:00.",
+    "sourceKey": "seed:endfield:eow-1.6-fervor"
+  },
+  {
+    "game": "endfield",
+    "name": "Sanity Supply",
+    "type": "event",
+    "start": "2026-11-18 04:00",
+    "end": "2026-11-24 17:00",
+    "dailyTouch": true,
+    "notes": "Daily missions pay Sanity Usage Permits and Emergency Sanity Boosters. Asia closes November 25 at 04:00 (UTC+8).",
+    "sourceKey": "seed:endfield:1.6-sanity-supply"
+  },
+  {
+    "game": "endfield",
+    "name": "v1.7 update maintenance",
+    "type": "maintenance",
+    "start": "2026-11-24 17:00",
+    "end": "2026-11-24 23:00",
+    "notes": "Official 1.7 notice. Compensation: two mails of 900 Oroberyl. Asia November 25 06:00–12:00 (UTC+8).",
+    "sourceKey": "seed:endfield:1.7-maint",
+    "reward": 1800
   }
 ]

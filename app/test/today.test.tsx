@@ -424,3 +424,66 @@ describe('Next in story', () => {
     expect(screen.queryByRole('heading', { name: 'Next in story' })).toBeNull();
   });
 });
+
+describe('Today pinboard and companion events', () => {
+  it('shows 1–2 simultaneous ending events directly without +1 truncation and lets each be ticked', () => {
+    const state = fixture();
+    const g = state.games[1]!;
+    state.events = [
+      {
+        id: 'ev-a',
+        gameId: g.id,
+        name: 'Frames of Fierce Splendor',
+        type: 'event',
+        start: NOW - 86_400_000,
+        end: NOW + 3 * 3_600_000,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: NOW,
+      },
+      {
+        id: 'ev-b',
+        gameId: g.id,
+        name: 'Chronicle of Shifting Stars',
+        type: 'event',
+        start: NOW - 86_400_000,
+        end: NOW + 3 * 3_600_000,
+        dailyTouch: false,
+        notify: true,
+        notes: '',
+        updatedAt: NOW,
+      },
+    ];
+    useApp.setState({ state, loaded: true });
+    useUI.setState({ todayView: 'steps' });
+    show(<TodayPage now={NOW} />);
+
+    expect(screen.getByText('Frames of Fierce Splendor')).toBeInTheDocument();
+    expect(screen.getByText('Chronicle of Shifting Stars')).toBeInTheDocument();
+    expect(screen.queryByText(/ends · \+1/)).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Mark Chronicle of Shifting Stars done' }));
+    expect(useApp.getState().state.events.find((ev) => ev.id === 'ev-b')?.done).toBe(true);
+  });
+
+  it('lets the user hide, pin, and reset Today pinboard widgets', () => {
+    useUI.getState().resetTodayWidgets();
+    useUI.setState({ todayView: 'steps' });
+    show(<TodayPage now={NOW} />);
+
+    expect(screen.getByText('Daily Pulse')).toBeInTheDocument();
+    expect(screen.getByText('Energy Radar')).toBeInTheDocument();
+    expect(screen.getByText('Next Checkpoints')).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Energy Radar widget' }));
+    expect(screen.queryByText('Energy Radar')).toBeNull();
+
+    act(() => useUI.getState().toggleTodayWidget('upcoming'));
+    expect(screen.queryByRole('complementary', { name: 'Coming up' })).toBeNull();
+
+    act(() => useUI.getState().resetTodayWidgets());
+    expect(screen.getByText('Energy Radar')).toBeInTheDocument();
+    expect(screen.getByRole('complementary', { name: 'Coming up' })).toBeInTheDocument();
+  });
+});

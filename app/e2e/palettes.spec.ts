@@ -42,6 +42,6 @@ test('a colour palette and accent apply at once, survive a reload and pass axe',
     .getByRole('radiogroup', { name: 'Colour palette' })
     .getByRole('radio', { name: /Memoria/ })
     .click();
-  await expect.poll(() => rootVar('--color-surface-0')(page)).toBe('#f6f7f9');
+  await expect.poll(() => rootVar('--color-surface-0')(page)).toBe('#f7f7fa');
   await page.emulateMedia({ colorScheme: 'dark' });
 });

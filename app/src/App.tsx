@@ -97,7 +97,11 @@ function useConnectorToast(tab: Tab) {
 }
 
 const Onboarding = lazy(() => import('./components/Onboarding').then((module) => ({ default: module.Onboarding })));
-const TodayRoute = lazy(() => import('./components/Today').then((module) => ({ default: module.TodayRoute })));
+const todayChunk = () => import('./components/Today');
+const TodayRoute = lazy(() => todayChunk().then((module) => ({ default: module.TodayRoute })));
+// Kick off Today's chunk immediately in parallel with initial mount so boot feels instant
+// while keeping Today code-split within the PWA startup-path budget.
+if (typeof window !== 'undefined') void todayChunk();
 // The places past Today, fetched once the app is idle (prefetchPlaces) so a
 // first visit opens without waiting on the network. Still their own chunks.
 const timelineChunk = () => import('./components/Timeline');
@@ -469,7 +473,7 @@ function AppSheets() {
 
 /** The scrim alone, while the next sheet's chunk is still on its way. */
 function HandoffScrim() {
-  return <div aria-hidden className="sheet-scrim fixed inset-0 z-50 bg-scrim-veil backdrop-blur-[2px]" />;
+  return <div aria-hidden className="sheet-scrim fixed inset-0 z-50 bg-scrim-veil" />;
 }
 
 /**

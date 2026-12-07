@@ -899,7 +899,7 @@ fn create_window(app: &AppHandle, token: &str, background: bool) -> tauri::Resul
         .visible(false)
         .decorations(false)
         .shadow(true)
-        .background_color(tauri::window::Color(12, 13, 15, 255))
+        .background_color(tauri::window::Color(18, 19, 23, 255))
         .data_directory(state.data.join("webview"))
         .initialization_script(&script)
         .on_navigation(move |url| {
@@ -2081,13 +2081,10 @@ fn main() {
                     emit(&notices, "memoria:game-started", json!(game_id));
                 },
                 move |game_id, ran| {
-                    // A session worth recording: the moment it ends is when the
-                    // player knows what is left. A quick launch and exit is not one.
+                    // Record every real session (even quick daily logins >= 15s) so background
+                    // connector refreshes and instant sync fire without forcing manual clicks.
                     let state = stops.state::<App>();
-                    if ran < Duration::from_secs(5 * 60)
-                        || !state.close.locked().ready
-                        || !state.prefs.get().game_start_notices
-                    {
+                    if ran < Duration::from_secs(15) || !state.close.locked().ready {
                         return;
                     }
                     state

@@ -38,12 +38,12 @@ describe('the intro in index.html', () => {
   });
 
   it('starts from the ground the native launch screens use', () => {
-    expect(html).toMatch(/#splash \{[\s\S]*?background: #0c0d0f;/);
+    expect(html).toMatch(/#splash \{[\s\S]*?background: #121317;/);
     const styles = readFileSync(
       resolve(import.meta.dirname, '../../android/app/src/main/res/values/styles.xml'),
       'utf8',
     );
-    expect(styles).toContain('<item name="windowSplashScreenBackground">#0c0d0f</item>');
+    expect(styles).toContain('<item name="windowSplashScreenBackground">#121317</item>');
   });
 });
 
@@ -98,7 +98,7 @@ describe('splash exit', () => {
     const node = mountSplash();
     const { holdThemeColor, splashDone } = await loadSplash();
     holdThemeColor();
-    expect(meta.getAttribute('content')).toBe('#0c0d0f');
+    expect(meta.getAttribute('content')).toBe('#121317');
     splashDone();
     await flush(2000);
     expect(node.isConnected).toBe(false);

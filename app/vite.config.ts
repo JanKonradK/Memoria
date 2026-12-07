@@ -117,6 +117,14 @@ export default defineConfig(() => {
                 expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 60 },
               },
             },
+            {
+              urlPattern: /\/game-portraits\/.*\.webp$/,
+              handler: 'CacheFirst',
+              options: {
+                cacheName: 'memoria-portraits',
+                expiration: { maxEntries: 60, maxAgeSeconds: 60 * 60 * 24 * 90 },
+              },
+            },
           ],
           navigateFallback: '/index.html',
           navigateFallbackDenylist: [/^\/api\//],

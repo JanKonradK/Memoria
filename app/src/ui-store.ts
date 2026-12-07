@@ -11,7 +11,16 @@ import {
   surfacesOf,
 } from './palettes';
 import { TODAY_PACES, type NoteSort, type TodayPace } from '@memoria/shared';
-import { isGlyphId, isLogoStyle, type GlyphId, type LogoStyle } from './game-glyphs';
+import {
+  DEFAULT_LOGO_SHAPE,
+  isGlyphId,
+  isLogoShape,
+  isLogoStyle,
+  type GlyphId,
+  type LogoShape,
+  type LogoStyle,
+} from './game-glyphs';
+import { isPortraitId } from './game-portraits';
 import { DEFAULT_ICON_SET, isIconSet, type IconSet } from './icon-sets';
 import { applyLook, DEFAULT_DETAIL, DEFAULT_LOOK, isDetail, isLookId, type Detail, type LookId } from './looks';
 import {
@@ -75,6 +84,32 @@ export type GameTab = 'track' | 'events' | 'codes' | 'pulls' | 'quests' | 'news'
 export const GAME_TABS: readonly GameTab[] = ['track', 'events', 'codes', 'pulls', 'quests', 'news', 'notes'];
 /** Today as one ordered list of steps across games, or as the ranked games. */
 export type TodayView = 'steps' | 'games';
+export const DEFAULT_TODAY_TAB_ORDER: readonly TodayView[] = ['steps', 'games'];
+/** Rearrangeable & toggleable widgets on Today's pinboard. */
+export type TodayWidgetId = 'pulse' | 'energy' | 'checkpoints' | 'active' | 'codes' | 'story' | 'upcoming';
+export const ALL_TODAY_WIDGETS: readonly TodayWidgetId[] = [
+  'pulse',
+  'energy',
+  'checkpoints',
+  'active',
+  'codes',
+  'story',
+  'upcoming',
+];
+export const DEFAULT_TODAY_WIDGETS: readonly TodayWidgetId[] = [
+  'pulse',
+  'energy',
+  'checkpoints',
+  'active',
+  'codes',
+  'upcoming',
+];
+/** Rearrangeable cards in Today's Bento Command Deck. */
+export type TodayDeckCardId = 'pulse' | 'checkpoints' | 'roster';
+export const DEFAULT_TODAY_DECK_ORDER: readonly TodayDeckCardId[] = ['pulse', 'checkpoints', 'roster'];
+/** Rearrangeable cards in Today's Coming up side column. */
+export type TodaySideCardId = 'week' | 'streams' | 'starting' | 'codes';
+export const DEFAULT_TODAY_SIDE_ORDER: readonly TodaySideCardId[] = ['week', 'streams', 'starting', 'codes'];
 export type Theme = 'dark' | 'light';
 /** What the player chose. System follows the device, which is the default. */
 export type ThemePreference = Theme | 'system';
@@ -110,7 +145,7 @@ export type TimelineRange = 'week' | 'month' | 'season';
  * It lives here rather than in theme.ts because theme.ts imports this store for
  * its hooks, and a colour constant is not worth an import cycle.
  */
-export const THEME_GROUND: Record<Theme, string> = { dark: '#0c0d0f', light: '#f6f7f9' };
+export const THEME_GROUND: Record<Theme, string> = { dark: '#121317', light: '#f7f7fa' };
 
 /** What the pre-paint script in index.html reads: the properties for each theme, so a reload paints the chosen palette first. */
 export const PAINT_STORAGE_KEY = 'memoria-paint';
@@ -202,6 +237,20 @@ interface UIStore {
   /** Steps or Games on Today. Remembered on this device. */
   todayView: TodayView;
   setTodayView(view: TodayView): void;
+  /** User-arranged order of Today's top view tabs. Remembered on this device. */
+  todayTabOrder: readonly TodayView[];
+  setTodayTabOrder(order: readonly TodayView[]): void;
+  /** Ordered list of pinned widgets shown on Today's pinboard. Remembered on this device. */
+  todayWidgets: readonly TodayWidgetId[];
+  setTodayWidgets(widgets: readonly TodayWidgetId[]): void;
+  toggleTodayWidget(id: TodayWidgetId): void;
+  resetTodayWidgets(): void;
+  /** User-arranged order of Today's Bento Command Deck cards. Remembered on this device. */
+  todayDeckOrder: readonly TodayDeckCardId[];
+  setTodayDeckOrder(order: readonly TodayDeckCardId[]): void;
+  /** User-arranged order of Today's side-column cards. Remembered on this device. */
+  todaySideOrder: readonly TodaySideCardId[];
+  setTodaySideOrder(order: readonly TodaySideCardId[]): void;
   /** How much of Today to show. Full (the default) is the whole plan. Remembered on this device. */
   todayPace: TodayPace;
   setTodayPace(pace: TodayPace): void;
@@ -326,6 +375,12 @@ interface UIStore {
   /** How game icons are drawn unless a game has its own choice. Remembered on this device. */
   logoStyle: LogoStyle;
   setLogoStyle(style: LogoStyle): void;
+  /** Silhouette of game icons (squircle, circle, or soft square). Remembered on this device. */
+  logoShape: LogoShape;
+  setLogoShape(shape: LogoShape): void;
+  /** Soft breathing pulse on each game icon's dual-colour border. Remembered on this device. */
+  logoPulse: boolean;
+  setLogoPulse(on: boolean): void;
   /** A game's own icon choice, by logoKey: a style, and the symbol when it is Symbol. */
   gameIcons: Record<string, GameIconChoice>;
   setGameIcon(key: string, choice: GameIconChoice | null): void;
@@ -355,6 +410,7 @@ export const DEFAULT_NOTES_VIEW: NotesView = { group: 'game', sort: 'manual', de
 export interface GameIconChoice {
   style?: LogoStyle;
   glyph?: GlyphId;
+  portrait?: string;
 }
 
 export interface UndoNotice {
@@ -397,6 +453,24 @@ export const useUI = create<UIStore>()(
       setGameTabs: (gameTabs) => set({ gameTabs }),
       todayView: 'steps',
       setTodayView: (todayView) => set({ todayView }),
+      todayTabOrder: DEFAULT_TODAY_TAB_ORDER,
+      setTodayTabOrder: (todayTabOrder) =>
+        set({ todayTabOrder: readPermutation(todayTabOrder, DEFAULT_TODAY_TAB_ORDER) }),
+      todayWidgets: DEFAULT_TODAY_WIDGETS,
+      setTodayWidgets: (todayWidgets) => set({ todayWidgets: readSubset(todayWidgets, ALL_TODAY_WIDGETS) }),
+      toggleTodayWidget: (id) =>
+        set((state) => {
+          const has = state.todayWidgets.includes(id);
+          if (has) return { todayWidgets: state.todayWidgets.filter((item) => item !== id) };
+          return { todayWidgets: [...state.todayWidgets, id] };
+        }),
+      resetTodayWidgets: () => set({ todayWidgets: DEFAULT_TODAY_WIDGETS }),
+      todayDeckOrder: DEFAULT_TODAY_DECK_ORDER,
+      setTodayDeckOrder: (todayDeckOrder) =>
+        set({ todayDeckOrder: readPermutation(todayDeckOrder, DEFAULT_TODAY_DECK_ORDER) }),
+      todaySideOrder: DEFAULT_TODAY_SIDE_ORDER,
+      setTodaySideOrder: (todaySideOrder) =>
+        set({ todaySideOrder: readPermutation(todaySideOrder, DEFAULT_TODAY_SIDE_ORDER) }),
       todayPace: 'full',
       setTodayPace: (todayPace) => set({ todayPace }),
       todayFocusGameId: null,
@@ -537,10 +611,14 @@ export const useUI = create<UIStore>()(
       setIconSet: (iconSet) => set({ iconSet }),
       logoStyle: 'coin',
       setLogoStyle: (logoStyle) => set({ logoStyle }),
+      logoShape: DEFAULT_LOGO_SHAPE,
+      setLogoShape: (logoShape) => set({ logoShape }),
+      logoPulse: true,
+      setLogoPulse: (logoPulse) => set({ logoPulse }),
       gameIcons: {},
       setGameIcon: (key, choice) => {
         const next = { ...get().gameIcons };
-        if (choice && (choice.style || choice.glyph)) next[key] = choice;
+        if (choice && (choice.style || choice.glyph || choice.portrait)) next[key] = choice;
         else delete next[key];
         set({ gameIcons: next });
       },
@@ -581,6 +659,10 @@ export const useUI = create<UIStore>()(
         accents: state.accents,
         reserveOpen: state.reserveOpen,
         todayView: state.todayView,
+        todayTabOrder: state.todayTabOrder,
+        todayWidgets: state.todayWidgets,
+        todayDeckOrder: state.todayDeckOrder,
+        todaySideOrder: state.todaySideOrder,
         todayPace: state.todayPace,
         todayFocusGameId: state.todayFocusGameId,
         todayBudgetMinutes: state.todayBudgetMinutes,
@@ -600,6 +682,8 @@ export const useUI = create<UIStore>()(
         notesView: state.notesView,
         iconSet: state.iconSet,
         logoStyle: state.logoStyle,
+        logoShape: state.logoShape,
+        logoPulse: state.logoPulse,
         gameIcons: state.gameIcons,
       }),
       merge: (persisted, current) => {
@@ -636,6 +720,12 @@ export const useUI = create<UIStore>()(
               : {},
           reserveOpen,
           todayView: stored.todayView === 'games' ? 'games' : 'steps',
+          todayTabOrder: readPermutation(stored.todayTabOrder, DEFAULT_TODAY_TAB_ORDER),
+          todayWidgets: Array.isArray(stored.todayWidgets)
+            ? readSubset(stored.todayWidgets, ALL_TODAY_WIDGETS)
+            : DEFAULT_TODAY_WIDGETS,
+          todayDeckOrder: readPermutation(stored.todayDeckOrder, DEFAULT_TODAY_DECK_ORDER),
+          todaySideOrder: readPermutation(stored.todaySideOrder, DEFAULT_TODAY_SIDE_ORDER),
           todayPace: TODAY_PACES.includes(stored.todayPace as TodayPace) ? stored.todayPace! : 'full',
           todayFocusGameId:
             typeof stored.todayFocusGameId === 'string' && stored.todayFocusGameId.length <= 160
@@ -660,6 +750,8 @@ export const useUI = create<UIStore>()(
           notesView: readNotesView(stored.notesView),
           iconSet: isIconSet(stored.iconSet) ? stored.iconSet : DEFAULT_ICON_SET,
           logoStyle: isLogoStyle(stored.logoStyle) ? stored.logoStyle : 'coin',
+          logoShape: isLogoShape(stored.logoShape) ? stored.logoShape : DEFAULT_LOGO_SHAPE,
+          logoPulse: stored.logoPulse !== false,
           gameIcons: readGameIcons(stored.gameIcons),
         };
       },
@@ -694,18 +786,50 @@ function readDismissed(raw: unknown): Record<string, boolean> {
   ) as Record<string, boolean>;
 }
 
+/** Validates a stored ordered subset of known ids (empty allowed when user unpins everything). */
+function readSubset<T extends string>(raw: unknown, allowed: readonly T[]): readonly T[] {
+  if (!Array.isArray(raw)) return allowed;
+  const known = new Set<string>(allowed);
+  const seen = new Set<T>();
+  const out: T[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && known.has(item) && !seen.has(item as T)) {
+      seen.add(item as T);
+      out.push(item as T);
+    }
+  }
+  return out;
+}
+
+/** Validates a stored permutation of known ids, appending any missing defaults cleanly. */
+function readPermutation<T extends string>(raw: unknown, defaults: readonly T[]): readonly T[] {
+  if (!Array.isArray(raw)) return defaults;
+  const known = new Set<string>(defaults);
+  const seen = new Set<T>();
+  const out: T[] = [];
+  for (const item of raw) {
+    if (typeof item === 'string' && known.has(item) && !seen.has(item as T)) {
+      seen.add(item as T);
+      out.push(item as T);
+    }
+  }
+  for (const item of defaults) if (!seen.has(item)) out.push(item);
+  return out;
+}
+
 /** Stored game icon choices, each checked; anything unknown is dropped. */
 function readGameIcons(raw: unknown): Record<string, GameIconChoice> {
   if (!raw || typeof raw !== 'object') return {};
   const out: Record<string, GameIconChoice> = {};
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     if (!value || typeof value !== 'object') continue;
-    const { style, glyph } = value as GameIconChoice;
+    const { style, glyph, portrait } = value as GameIconChoice;
     const choice: GameIconChoice = {
       ...(isLogoStyle(style) ? { style } : {}),
       ...(isGlyphId(glyph) ? { glyph } : {}),
+      ...(isPortraitId(key, portrait) ? { portrait } : {}),
     };
-    if (choice.style || choice.glyph) out[key] = choice;
+    if (choice.style || choice.glyph || choice.portrait) out[key] = choice;
   }
   return out;
 }

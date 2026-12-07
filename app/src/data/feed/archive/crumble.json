@@ -514,5 +514,207 @@
     "dailyTouch": true,
     "notes": "Daily mail at 20:00: Wisp of Guidance, Metal Syrup, Pick-up Pet Tickets, Stellar Points and more. Source: https://cafe.naver.com/cookieruncrumble/53789",
     "sourceKey": "hist:crumble:1.5:special-login"
+  },
+  {
+    "game": "crumble",
+    "name": "Collab 25-Day Check-in",
+    "type": "event",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "dailyTouch": true,
+    "notes": "Daily log-in rewards (growth items). The real end date is not published; it is assumed to run to the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-25day-checkin"
+  },
+  {
+    "game": "crumble",
+    "name": "Digital Circus Tent / Night Circus Tent (collab dungeon)",
+    "type": "event",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "dailyTouch": true,
+    "notes": "Collab event dungeon entered with tickets that are handed out daily. Hard mode (Night Circus Tent, 50 stages) opened Nov 5. Unused tickets turn into Coins when the event ends. The end is assumed to be the collab end at the Nov 19 maintenance. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-circus-dungeon"
+  },
+  {
+    "game": "crumble",
+    "name": "The Amazing Crumble Circus (collab missions) + Collab Pass",
+    "type": "event",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Mission event played through the collab dungeon, plus a free/paid collab event pass that lasts for the collab. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-circus-missions"
+  },
+  {
+    "game": "crumble",
+    "name": "Flowercopter Pet Pick-up Gacha",
+    "type": "banner",
+    "bannerKind": "other",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "New SSR pet from the Oct 22 update. The start is assumed to be the update; the end is from the wiki countdown. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
+    "sourceKey": "seed:crumble:1.6-flowercopter"
+  },
+  {
+    "game": "crumble",
+    "name": "Get Those Gloinks! summon event",
+    "type": "event",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Collect Gloink Tickets, summon Gloinks in the field and defeat them for rewards. Unused tickets turn into Coins at the end of the collab. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-gloinks"
+  },
+  {
+    "game": "crumble",
+    "name": "That Leaderboard Grind (Readyberry currency event)",
+    "type": "event",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Earns Gamer Concentrate for the Readyberry Special Gacha. The end is assumed to match that gacha. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-leaderboard-grind"
+  },
+  {
+    "game": "crumble",
+    "name": "Readyberry Cookie Special Gacha (TSSR)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "TSSR dimension gacha paid with Gamer Concentrate (KR 랭커의 맛), the currency from the That Leaderboard Grind event. Leftovers convert to Crystals when the gacha ends. The end time comes from the wiki countdown. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
+    "sourceKey": "seed:crumble:1.6-readyberry"
+  },
+  {
+    "game": "crumble",
+    "name": "The Amazing Digital Circus Collab Gacha — Part 1 (Caine · Pomni · Ragatha · Kinger · Bubble)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-10-22 18:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "SP collab Cookies + the Bubble pet, pulled with Digital Circus Tickets (not Crystals). The units cannot be obtained after the collab, and leftover tickets convert to Crystals. Official window Oct 22 – Nov 19. Opened when the 13:00–18:00 maintenance finished. It closes at the Nov 19 maintenance: the official 100-day notice says the tickets work only until that maintenance, and the wiki countdown shows 13:00. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
+    "sourceKey": "seed:crumble:1.6-tadc-collab-1"
+  },
+  {
+    "game": "crumble",
+    "name": "OvenBreak × Crumble cross event (OvenBreak 10th anniversary)",
+    "type": "event",
+    "start": "2026-10-26 14:00",
+    "end": "2026-11-30 23:59",
+    "timezone": "UTC+9",
+    "notes": "Missions are played in CookieRun: OvenBreak and the rewards (a limited patch and 2 epic pets) arrive in Crumble by mail. Both games need the same DevPlay account. Source: https://cafe.naver.com/cookieruncrumble/57564",
+    "sourceKey": "seed:crumble:ovenbreak-cross-2026"
+  },
+  {
+    "game": "crumble",
+    "name": "TADC 7-Day Check-in #2 (Gangle Cookie)",
+    "type": "event",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "dailyTouch": true,
+    "notes": "Seven log-ins give collab Cookie Gangle among other rewards. No end date is published; it is assumed to run to the collab end. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-7day-checkin-2"
+  },
+  {
+    "game": "crumble",
+    "name": "Crash! Rumble Arena missions",
+    "type": "event",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Play-mission event for Rumble Arena Season 3. No end date is published; the next update is assumed. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-crash-rumble"
+  },
+  {
+    "game": "crumble",
+    "name": "Jax Cookie Pick-up missions",
+    "type": "event",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Missions that support pulling Jax Cookie in the Part 2 collab gacha. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
+    "sourceKey": "seed:crumble:1.6-jax-pickup-missions"
+  },
+  {
+    "game": "crumble",
+    "name": "The Amazing Digital Circus Collab Gacha — Part 2 (Jax · Zooble · Gangle · Bubble)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 13:00",
+    "timezone": "UTC+9",
+    "notes": "Second collab gacha, separate from Part 1. Uses the same Digital Circus Tickets and closes with Part 1. It opened when the 13:00–15:00 maintenance finished. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
+    "sourceKey": "seed:crumble:1.6-tadc-collab-2"
+  },
+  {
+    "game": "crumble",
+    "name": "Dimensional Rift",
+    "type": "cycle",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 12:00",
+    "timezone": "UTC+9",
+    "notify": false,
+    "notes": "Season 4: opens after clearing Main Stage 424-30. Each season resets with an update; the Season 2 window in the client ended 12:00 KST on the next update day. The end is estimated. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/55740",
+    "sourceKey": "seed:crumble:rift-s4"
+  },
+  {
+    "game": "crumble",
+    "name": "Rumble Arena",
+    "type": "cycle",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-19 12:00",
+    "timezone": "UTC+9",
+    "notify": false,
+    "notes": "Season 3, cross-server PvP on irregular seasons. Season 2 ran Oct 8 14:00 → Oct 21 13:00 KST, so the Season 3 end is a guess. Rumble Medals carry over between seasons. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/55740 The Nov 19 patch notes do not announce a Season 4, so Season 3 may run past this estimate.",
+    "sourceKey": "seed:crumble:rumble-s3"
+  },
+  {
+    "game": "crumble",
+    "name": "Arena season",
+    "type": "cycle",
+    "start": "2026-11-05 16:00",
+    "end": "2026-11-19 12:00",
+    "timezone": "UTC+9",
+    "notify": false,
+    "notes": "Season 8 (counted from Season 6 = Oct 8–22 in the client calendar). Two-week seasons run Thursday 16:00 → Thursday 12:00 KST, then settle 12:00–16:00. Pays Crystals by tier. Estimated dates. Sources: https://eog.gg/games/cookierun-crumble/ (client calendar); https://cafe.naver.com/cookieruncrumble/41521",
+    "sourceKey": "seed:crumble:arena-2026-11-05"
+  },
+  {
+    "game": "crumble",
+    "name": "Launch 100-Day login gift",
+    "type": "event",
+    "start": "2026-11-06 19:00",
+    "end": "2026-11-18 23:59",
+    "timezone": "UTC+9",
+    "notes": "Log in once to get, by mail: Gamer Concentrate 6,000, Digital Circus Tickets 100, Rainbow Coating Syrup 5,000, Pick-up Pet Tickets 100, Chocosteel 100, Metal Syrup 50, 1-h Auto Hunt Basic Innovite 100. Gamer Concentrate and Circus Tickets work only until the Nov 19 maintenance. Source: https://cafe.naver.com/cookieruncrumble/60441",
+    "sourceKey": "seed:crumble:100-day-gift"
+  },
+  {
+    "game": "crumble",
+    "name": "Cherry Cola Cookie Pick-up Gacha (rerun)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-12 00:00",
+    "end": "2026-11-19 13:00",
+    "dateOnly": true,
+    "timezone": "UTC+9",
+    "notes": "Official rerun window: Nov 12 – Nov 19. No switch hour is published (it follows Pinot Noir, Nov 5–12). The wiki countdown closes it at 2026-11-19 13:00 KST. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
+    "sourceKey": "seed:crumble:1.6-cherry-cola-rerun"
+  },
+  {
+    "game": "crumble",
+    "name": "Nov 19 update maintenance (Crumb Clash)",
+    "type": "maintenance",
+    "start": "2026-11-19 13:00",
+    "end": "2026-11-19 15:00",
+    "timezone": "UTC+9",
+    "notes": "The official Nov 19 patch notes confirm the update: Crumb Clash, Moonlight Cookie's Crescent Guardian, Sea Fairy Cookie's Rippling Moonlight, Main Stages to 444-30, Dimensional Rift Season 5. The notes give no maintenance hours; recent maintenances ran 13:00–15:00 (Nov 5) and 13:00–18:00 (Oct 22), and Digital Circus Tickets and Gamer Concentrate only work until it starts. Estimated times. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://cafe.naver.com/cookieruncrumble/60441",
+    "sourceKey": "seed:crumble:2026-11-19-maint"
   }
 ]

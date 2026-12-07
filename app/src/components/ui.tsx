@@ -18,6 +18,7 @@ import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
 import { gameRim, gameTitleInk, mix } from '../game-color';
 import { useMediaQuery, useReducedMotion } from '../hooks';
+import { moveItem } from '../util';
 import { cssEasing, duration, easing } from '../motion';
 import { useGround } from '../theme';
 
@@ -367,15 +368,16 @@ export function useSlidingIndicator(
     : { display: 'none' };
 }
 
-/** The plate itself: drawn once behind the options, then slid between them. */
-export const INDICATOR_CLASS =
-  'pointer-events-none absolute left-0 top-0 rounded-ui-md border border-line-strong bg-surface-2';
+/** The plate itself: drawn once behind the options, then slid smoothly between them. */
+export const INDICATOR_CLASS = 'pointer-events-none absolute left-0 top-0 rounded-ui-full bg-surface-1 ui-pill-thumb';
 
 export function Segmented<T extends string>({
   options,
   value,
   onChange,
+  onReorder,
   ariaLabel,
+  className = '',
 }: {
   /**
    * A disabled option is still rendered, and may still be the selected value.
@@ -385,11 +387,59 @@ export function Segmented<T extends string>({
   options: { value: T; label: string; disabled?: boolean }[];
   value: T;
   onChange: (value: T) => void;
+  /** When supplied, tabs can be dragged or reordered with Alt+ArrowLeft/Right. */
+  onReorder?: (nextOrder: T[]) => void;
   ariaLabel: string;
+  className?: string;
 }) {
   const reducedMotion = useReducedMotion();
   const rootRef = useRef<HTMLDivElement | null>(null);
-  const indicator = useSlidingIndicator(rootRef, '[data-state="on"]', value, reducedMotion);
+  const [dragging, setDragging] = useState<T | null>(null);
+  const [over, setOver] = useState<T | null>(null);
+  const orderKey = `${value}:${options.map((o) => o.value).join(',')}`;
+  const indicator = useSlidingIndicator(rootRef, '[data-state="on"]', orderKey, reducedMotion);
+
+  const onKeyDownCapture = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+    if (event.altKey) {
+      if (!onReorder || (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight')) return;
+      const values = options.map((o) => o.value);
+      const currentIdx = values.indexOf(value);
+      const targetIdx = currentIdx + (event.key === 'ArrowRight' ? 1 : -1);
+      if (currentIdx === -1 || targetIdx < 0 || targetIdx >= values.length) return;
+      const next = moveItem(values, value, values[targetIdx]!);
+      if (!next) return;
+      event.preventDefault();
+      onReorder(next);
+      return;
+    }
+    const keys = ['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End'];
+    if (!keys.includes(event.key)) return;
+    const enabled = options.filter((o) => !o.disabled);
+    if (enabled.length < 2) return;
+    const currentIdx = Math.max(
+      0,
+      enabled.findIndex((o) => o.value === value),
+    );
+    const rtl = rootRef.current && getComputedStyle(rootRef.current).direction === 'rtl';
+    let nextIdx = currentIdx;
+    if (event.key === 'Home') nextIdx = 0;
+    else if (event.key === 'End') nextIdx = enabled.length - 1;
+    else if (event.key === 'ArrowRight' || event.key === 'ArrowDown') {
+      nextIdx = (currentIdx + (event.key === 'ArrowRight' && rtl ? -1 : 1) + enabled.length) % enabled.length;
+    } else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') {
+      nextIdx = (currentIdx + (event.key === 'ArrowLeft' && rtl ? 1 : -1) + enabled.length) % enabled.length;
+    }
+    const target = enabled[nextIdx];
+    if (!target || target.value === value) return;
+    event.preventDefault();
+    onChange(target.value);
+    const item = rootRef.current?.querySelectorAll<HTMLButtonElement>('button:not(:disabled)')[nextIdx];
+    item?.focus({ preventScroll: true });
+    item?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+  };
+
+  const values = options.map((o) => o.value);
 
   return (
     <ToggleGroupPrimitive.Root
@@ -398,9 +448,10 @@ export function Segmented<T extends string>({
       onValueChange={(next) => {
         if (next) onChange(next as T);
       }}
+      onKeyDownCapture={onKeyDownCapture}
       ref={rootRef}
       // The track is --control-h tall, level with a Btn, Select or TextInput beside it (index.css).
-      className="ui-segmented relative inline-flex min-h-(--control-h) items-stretch rounded-ui-md border border-line-hairline bg-inset"
+      className={`ui-segmented relative inline-flex min-h-(--control-h) items-stretch rounded-ui-full bg-inset ${className}`.trim()}
       aria-label={ariaLabel}
     >
       <span aria-hidden className={INDICATOR_CLASS} style={indicator} />
@@ -410,7 +461,56 @@ export function Segmented<T extends string>({
             key={option.value}
             value={option.value}
             disabled={option.disabled}
-            className="relative rounded-ui-md border border-transparent px-3 text-meta font-semibold text-muted transition-colors hover:text-fg-soft disabled:cursor-default disabled:hover:text-muted data-[state=on]:text-fg"
+            draggable={Boolean(onReorder) && !option.disabled}
+            data-drag-over={onReorder && over === option.value && dragging !== option.value ? '' : undefined}
+            title={onReorder ? 'Drag to rearrange tab' : undefined}
+            onDragStart={
+              onReorder
+                ? (event) => {
+                    setDragging(option.value);
+                    event.dataTransfer.effectAllowed = 'move';
+                    event.dataTransfer.setData('text/plain', option.value);
+                  }
+                : undefined
+            }
+            onDragOver={
+              onReorder
+                ? (event) => {
+                    if (!dragging || dragging === option.value) return;
+                    event.preventDefault();
+                    event.dataTransfer.dropEffect = 'move';
+                    setOver(option.value);
+                  }
+                : undefined
+            }
+            onDragLeave={
+              onReorder
+                ? () => {
+                    if (over === option.value) setOver(null);
+                  }
+                : undefined
+            }
+            onDrop={
+              onReorder
+                ? (event) => {
+                    event.preventDefault();
+                    const source = (dragging ?? event.dataTransfer.getData('text/plain')) as T;
+                    const next = moveItem(values, source, option.value);
+                    if (next) onReorder(next);
+                    setDragging(null);
+                    setOver(null);
+                  }
+                : undefined
+            }
+            onDragEnd={
+              onReorder
+                ? () => {
+                    setDragging(null);
+                    setOver(null);
+                  }
+                : undefined
+            }
+            className="relative rounded-ui-full border border-transparent px-3.5 text-meta font-semibold text-muted transition-colors hover:text-fg-soft disabled:cursor-default disabled:hover:text-muted data-[drag-over]:ring-2 data-[drag-over]:ring-accent data-[state=on]:text-fg"
           >
             <span className="relative z-10">{option.label}</span>
           </ToggleGroupPrimitive.Item>

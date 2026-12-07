@@ -38,14 +38,14 @@ import { useApp, type CloudStatus } from './store';
 /** Where the picked handle lives. Handles are structured-cloneable; localStorage is not an option. */
 const HANDLE_KEY = 'memoria-cloud-file';
 /** Quiet period after the last edit before writing, so a burst of typing is one write. */
-const WRITE_DEBOUNCE_MS = 4000;
+const WRITE_DEBOUNCE_MS = 500;
 /**
  * How often a foreground tab re-reads the file. The provider's client drops the
  * other device's bytes in without telling the page, so a poll is the only signal
  * there is — there is no equivalent of the launcher's `/api/events` push. Only
  * `lastModified` is read on a tick; the parse and merge run when it moves.
  */
-const POLL_MS = 20_000;
+const POLL_MS = 2_500;
 
 export const CLOUD_FILE_SUGGESTED_NAME = 'memoria-sync.json';
 export const MAX_CLOUD_FILE_BYTES = 10_000_000;

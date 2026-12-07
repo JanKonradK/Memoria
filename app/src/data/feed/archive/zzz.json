@@ -5794,5 +5794,167 @@
     "timezone": "UTC+8",
     "notes": "Wiki type: Critical Node. Source: https://zenless-zone-zero.fandom.com/wiki/Shiyu_Defense/Critical_Node/2026-10-16",
     "sourceKey": "hist:zzz:3.2:shiyu-defense-critical-node-2026-10-16"
+  },
+  {
+    "game": "zzz",
+    "name": "v3.3 update maintenance",
+    "type": "maintenance",
+    "start": "2026-10-21 06:00",
+    "end": "2026-10-21 11:00",
+    "timezone": "UTC+8",
+    "notify": false,
+    "notes": "Estimated dates.",
+    "sourceKey": "seed:zzz:3.3-maint"
+  },
+  {
+    "game": "zzz",
+    "name": "New Eridu City Fund",
+    "type": "event",
+    "start": "2026-10-21 11:00",
+    "end": "2026-11-30 03:59",
+    "startTimezone": "UTC+8",
+    "dailyTouch": true,
+    "notes": "3.3 season. Plan purchases close 11-30 02:59 (server time); tasks and claims run to the end (ann 1331).",
+    "sourceKey": "seed:zzz:3.3-city-fund"
+  },
+  {
+    "game": "zzz",
+    "name": "Issue-fix compensation — claim by",
+    "type": "event",
+    "start": "2026-10-21 11:00",
+    "end": "2026-11-20 23:59",
+    "startTimezone": "UTC+8",
+    "endTimezone": "UTC+8",
+    "reward": 300,
+    "notes": "Polychrome ×300 for Inter-Knot Lv. 4+ accounts; log in and claim before 11-20 23:59 (UTC+8) or it is lost. The separate 300-Polychrome update compensation is claimable until the end of 3.3 (ann 1327).",
+    "sourceKey": "seed:zzz:3.3-issue-comp"
+  },
+  {
+    "game": "zzz",
+    "name": "Phoenix — Into the Flames of Life (phase 1)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-10-21 11:00",
+    "end": "2026-11-11 11:59",
+    "startTimezone": "UTC+8",
+    "notify": false,
+    "notes": "New S-Rank. Estimated end.",
+    "sourceKey": "seed:zzz:3.3-phoenix"
+  },
+  {
+    "game": "zzz",
+    "name": "Plume of Rebirth — W-Engine (phase 1)",
+    "type": "banner",
+    "bannerKind": "weapon",
+    "start": "2026-10-21 11:00",
+    "end": "2026-11-11 11:59",
+    "startTimezone": "UTC+8",
+    "notify": false,
+    "notes": "Estimated end.",
+    "sourceKey": "seed:zzz:3.3-plume-of-rebirth"
+  },
+  {
+    "game": "zzz",
+    "name": "Velina rerun (phase 1)",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-10-21 11:00",
+    "end": "2026-11-11 11:59",
+    "startTimezone": "UTC+8",
+    "notify": false,
+    "notes": "Estimated dates.",
+    "sourceKey": "seed:zzz:3.3-velina"
+  },
+  {
+    "game": "zzz",
+    "name": "Spooky Funhouse Tales",
+    "type": "event",
+    "start": "2026-10-22 10:00",
+    "end": "2026-11-30 03:59",
+    "notes": "Flagship event: free A-Rank W-Engine Candlelit Scheme, Polychromes (ann 254).",
+    "sourceKey": "seed:zzz:3.3-spooky-funhouse",
+    "flagship": true
+  },
+  {
+    "game": "zzz",
+    "name": "Cyber Miracle Healer, on Duty!",
+    "type": "event",
+    "start": "2026-10-28 10:00",
+    "end": "2026-11-16 03:59",
+    "notes": "",
+    "sourceKey": "seed:zzz:3.3-miracle-healer"
+  },
+  {
+    "game": "zzz",
+    "name": "Advanced Bounty: Area Patrol",
+    "type": "event",
+    "start": "2026-11-04 04:00",
+    "end": "2026-11-09 03:59",
+    "dailyTouch": true,
+    "notes": "Double Area Patrol rewards.",
+    "sourceKey": "seed:zzz:3.3-area-patrol",
+    "family": "zzz:area-patrol"
+  },
+  {
+    "game": "zzz",
+    "name": "Deadly Assault",
+    "type": "cycle",
+    "start": "2026-11-06 04:00",
+    "end": "2026-11-20 03:59",
+    "notify": false,
+    "notes": "3.3 season 2 by the wiki's rotation history. The hour comes from the 14-day Friday cadence; there is no official schedule notice.",
+    "sourceKey": "seed:zzz:da-2026-11-06",
+    "family": "zzz:deadly-assault"
+  },
+  {
+    "game": "zzz",
+    "name": "Trails of the Hobbling Crow",
+    "type": "event",
+    "start": "2026-11-11 10:00",
+    "end": "2026-11-30 03:59",
+    "notes": "5 commission incidents that unlock over time; Tuning Calibrator and Polychromes (ann 1345).",
+    "sourceKey": "seed:zzz:3.3-hobbling-crow",
+    "family": "zzz:hobbling-crow"
+  },
+  {
+    "game": "zzz",
+    "name": "Shiyu Defense: Critical",
+    "type": "cycle",
+    "start": "2026-11-13 04:00",
+    "end": "2026-11-27 03:59",
+    "notify": false,
+    "notes": "Follows the 10-30 → 11-13 season on the wiki's rotation history (14-day Friday cadence). No official schedule notice.",
+    "sourceKey": "seed:zzz:shiyu-2026-11-13",
+    "family": "zzz:shiyu-defense"
+  },
+  {
+    "game": "zzz",
+    "name": "Repair! Drifting Art",
+    "type": "event",
+    "start": "2026-11-16 10:00",
+    "end": "2026-11-30 03:59",
+    "notes": "5 puzzle sets that unlock one after another; Polychromes and Boopons (ann 1346).",
+    "sourceKey": "seed:zzz:3.3-drifting-art"
+  },
+  {
+    "game": "zzz",
+    "name": "ZZZ 3.4 Special Program",
+    "type": "livestream",
+    "start": "2026-11-20 18:30",
+    "end": "2026-11-20 19:30",
+    "timezone": "UTC+8",
+    "notes": "\"The Finality of the Day\": officially announced for 11-20 18:30 (UTC+8). The one-hour length is an estimate. A redemption code is given out during the broadcast.",
+    "sourceKey": "seed:zzz:3.4-livestream"
+  },
+  {
+    "game": "zzz",
+    "name": "Data Bounty: Combat Simulation",
+    "type": "event",
+    "start": "2026-11-25 04:00",
+    "end": "2026-11-30 03:59",
+    "dailyTouch": true,
+    "notes": "Double Combat Simulation rewards (ann 1327).",
+    "sourceKey": "seed:zzz:3.3-data-bounty",
+    "family": "zzz:data-bounty"
   }
 ]

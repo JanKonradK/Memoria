@@ -55,7 +55,7 @@
   --look-h1-size: inherit;
   --look-h1-shadow: none;
   --look-bar-bg: initial;
-  --look-bar-blur: none;
+  --look-bar-blur: var(--bar-blur);
   --look-bar-border: initial;
   --look-bar-border-style: solid;
   --look-bar-border-w: initial;
@@ -126,7 +126,12 @@
   --look-logo-ring-filter: none;
   --look-logo-ring-opacity: 1;
   --look-logo-coin-inset: initial;
-  --look-logo-face-bg: var(--color-surface-1);
+  --look-logo-face-bg: radial-gradient(
+    130% 115% at 28% 8%,
+    color-mix(in oklab, var(--logo-a, var(--color-fg)) 20%, var(--color-surface-1)) 0%,
+    color-mix(in oklab, var(--logo-b, var(--color-surface-0)) 10%, var(--color-surface-1)) 56%,
+    var(--color-surface-0) 100%
+  );
   --look-logo-face-fg: var(--color-fg);
   --look-logo-face-shadow: initial;
   --look-group-bg: transparent;
@@ -163,7 +168,7 @@
 }
 /* A blur behind the dock is recomputed on every scroll frame. On a touch
    screen that is the hot path, so the dock goes near-solid instead. */
-@media (pointer: coarse) {
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
   [data-look] {
     --dock-blur: none;
     --dock-fill: color-mix(in srgb, var(--color-surface-1) 94%, transparent);
@@ -337,16 +342,9 @@ body {
   }
   .page-bar {
     background: var(--look-bar-bg);
-    -webkit-backdrop-filter: var(--look-bar-blur);
-    backdrop-filter: var(--look-bar-blur);
     border-bottom-color: var(--look-bar-border);
     border-bottom-style: var(--look-bar-border-style);
     border-bottom-width: var(--look-bar-border-w);
-  }
-  .rail-shelf,
-  .app-rail {
-    -webkit-backdrop-filter: var(--dock-blur);
-    backdrop-filter: var(--dock-blur);
   }
   :is(.today-steps-rule h2, .look-rule-label, .tab-label, .look-preview-h2) {
     font-size: var(--look-rule-size);
@@ -489,12 +487,17 @@ body {
     opacity: var(--look-logo-ring-opacity);
   }
   .game-logo-coin {
-    inset: var(--look-logo-coin-inset);
+    inset: var(--look-logo-coin-inset, var(--logo-coin-inset));
   }
   .game-logo-face {
     background: var(--look-logo-face-bg);
     color: var(--look-logo-face-fg);
-    box-shadow: var(--look-logo-face-shadow);
+    box-shadow: var(
+      --look-logo-face-shadow,
+      inset 0 1px 0 var(--rim-hi, rgb(255 255 255 / 0.16)),
+      inset 0 0 0 1px color-mix(in oklab, var(--logo-a, var(--color-fg)) 22%, var(--color-line-hairline)),
+      0 1px 0 0 var(--ledge, transparent)
+    );
   }
   .settings-group {
     padding: var(--look-group-pad);

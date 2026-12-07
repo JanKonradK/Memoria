@@ -3300,5 +3300,70 @@
     "timezone": "UTC",
     "notes": "CM 21: 1200m Turf. Window as listed by GameTora (finals period).",
     "sourceKey": "hist:uma:2026-10:cm-21"
+  },
+  {
+    "game": "uma",
+    "name": "Hopeful Stakes — limited missions",
+    "type": "event",
+    "start": "2026-11-05 15:00",
+    "end": "2026-11-12 14:59",
+    "timezone": "UTC",
+    "notes": "",
+    "sourceKey": "seed:uma:fall-g1-hopeful-2026"
+  },
+  {
+    "game": "uma",
+    "name": "Spotlight Scout — Valentine Ines Fujin / Valentine Mejiro Ryan",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-09 22:00",
+    "end": "2026-11-23 21:59",
+    "timezone": "UTC",
+    "notes": "Two new 3★ alts. Times are from the official November 2026 schedule (@umamusume_eng, 2026-11-01).",
+    "sourceKey": "seed:uma:2026-11-09-scout"
+  },
+  {
+    "game": "uma",
+    "name": "Spotlight Support Card Scout — Marvelous Sunday (Speed SSR) / Biko Pegasus (Power SSR)",
+    "type": "banner",
+    "bannerKind": "support",
+    "start": "2026-11-09 22:00",
+    "end": "2026-11-23 21:59",
+    "timezone": "UTC",
+    "notes": "Two new SSRs. Times are from the official November 2026 schedule.",
+    "sourceKey": "seed:uma:2026-11-09-scout:supports"
+  },
+  {
+    "game": "uma",
+    "name": "Sweet Memories Teatime (story event)",
+    "type": "event",
+    "start": "2026-11-09 22:00",
+    "end": "2026-11-23 21:59",
+    "timezone": "UTC",
+    "dailyTouch": false,
+    "notes": "Story event. The free event card is Hishi Akebono (Wit SSR). Times are from the official November 2026 schedule. A post-event reward-claim window has not been announced.",
+    "sourceKey": "seed:uma:story-event-22"
+  },
+  {
+    "game": "uma",
+    "name": "Tokyo Daishoten — limited missions",
+    "type": "event",
+    "start": "2026-11-10 15:00",
+    "end": "2026-11-17 14:59",
+    "timezone": "UTC",
+    "notify": false,
+    "notes": "Carried over from the existing feed. Round 2 could not confirm it in an official or Game8 source, so keep it silent until it is checked in game.",
+    "sourceKey": "seed:uma:fall-g1-tokyo-daishoten-2026"
+  },
+  {
+    "game": "uma",
+    "name": "Champions Meeting",
+    "type": "cycle",
+    "start": "2026-11-17 22:00",
+    "end": "2026-11-27 21:59",
+    "timezone": "UTC",
+    "dailyTouch": true,
+    "notes": "Aquarius Cup (CM22), the last Champions Meeting on the Grand Concert scenario. Tokyo Dirt 1600m (Mile), Left, Winter, Snowy, Soft. Times are from the official November 2026 schedule. The round-by-round dates (registration, Round 1, Round 2, Finals) are not on the schedule.",
+    "sourceKey": "seed:uma:cm-aquarius-2026-11"
   }
 ]

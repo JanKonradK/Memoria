@@ -12,8 +12,8 @@
 import type { FeatureTier } from './entitlements';
 
 export const MARK_COLOUR_IDS = [
-  'gilded',
   'ivory',
+  'gilded',
   'accent',
   'celestial',
   'rose-gold',
@@ -53,7 +53,7 @@ export interface MarkColour {
 }
 
 /** The palette's accent, lifted and deepened. Fallbacks keep the intro lit before the stylesheet arrives. */
-const ACCENT = 'var(--color-accent, #e8b45a)';
+const ACCENT = 'var(--color-accent, #58a6ff)';
 export const ACCENT_STOPS: MarkStops = [
   `color-mix(in oklch, ${ACCENT} 22%, #ffffff)`,
   `color-mix(in oklch, ${ACCENT} 55%, #ffffff)`,
@@ -83,23 +83,22 @@ function colour(
 
 export const MARK_COLOURS: readonly MarkColour[] = [
   colour(
-    'gilded',
-    'Gilded Ivory',
+    'ivory',
+    'Titanium',
     'free',
-    ['#ffffff', '#fff6dc', '#e8b45a', '#c99138'],
-    // The theme's own ink and gold, so the bare mark keeps its edge on a pale ground.
-    ['var(--color-fg)', 'var(--color-gold-hi)', 'var(--color-gold)', 'var(--color-gold-lo)'],
-    '#6e4512',
-    '#e8b45a',
+    ['#ffffff', '#f1f4fb', '#c8d1e4', '#909cb5'],
+    ['#4f5668', '#343947', '#202430', '#12151d'],
+    '#151a2b',
+    '#e4e9f5',
   ),
   colour(
-    'ivory',
-    'Moonlight Ivory',
+    'gilded',
+    'Champagne Brass',
     'free',
-    ['#ffffff', '#f7f4ec', '#ddd6c6', '#b5ab96'],
-    ['#1d1e22', '#3b3a36', '#5a5548', '#2e2c27'],
-    '#4a4234',
-    '#e9e2d2',
+    ['#fffaf0', '#f3e6c8', '#cfae72', '#9c7a3f'],
+    ['var(--color-fg)', 'var(--color-gold-hi)', 'var(--color-gold)', 'var(--color-gold-lo)'],
+    '#3d2a0e',
+    '#d9bd85',
   ),
   {
     id: 'accent',
@@ -176,11 +175,11 @@ export interface BrandOption<Id extends string> {
 }
 
 export const MARK_SHADINGS: readonly BrandOption<MarkShadingId>[] = [
-  { id: 'luminous', label: 'Luminous', tier: 'free', blurb: 'Smooth ramp, a soft dip where the ribbons cross' },
+  { id: 'luminous', label: 'Luminous', tier: 'free', blurb: 'Soft silk ramp, facets lit by the fold' },
   { id: 'flat', label: 'Flat', tier: 'free', blurb: 'One crisp ink, no bevel or shadow' },
-  { id: 'sculpted', label: 'Sculpted Relief', tier: 'pro', blurb: 'Deep crossing, lit arches, shards fading by tier' },
-  { id: 'chiseled', label: 'Chiselled Facet', tier: 'pro', blurb: 'Bevelled edges and sharp specular glints' },
-  { id: 'celestial', label: 'Celestial Glow', tier: 'pro', blurb: 'Lit core, warm crossing bloom, stardust shards' },
+  { id: 'sculpted', label: 'Sculpted Relief', tier: 'pro', blurb: 'Deep valley fold, crisp contrast planes' },
+  { id: 'chiseled', label: 'Chiselled Facet', tier: 'pro', blurb: 'Bevelled edge and bright crease glints' },
+  { id: 'celestial', label: 'Celestial Glow', tier: 'pro', blurb: 'Lit core, valley bloom, shimmering creases' },
 ];
 
 export const MARK_BACKINGS: readonly BrandOption<MarkBackingId>[] = [
@@ -199,7 +198,7 @@ export const BACKDROPS: readonly BrandOption<BackdropId>[] = [
   { id: 'horizon', label: 'Gilded Horizon', tier: 'pro', blurb: 'A warm horizon rising from the foot' },
 ];
 
-export const DEFAULT_MARK_COLOUR: MarkColourId = 'gilded';
+export const DEFAULT_MARK_COLOUR: MarkColourId = 'ivory';
 export const DEFAULT_MARK_SHADING: MarkShadingId = 'luminous';
 export const DEFAULT_MARK_BACKING: MarkBackingId = 'bare';
 export const DEFAULT_BACKDROP: BackdropId = 'default';
@@ -214,7 +213,7 @@ export const isMarkShadingId = oneOf(MARK_SHADING_IDS);
 export const isMarkBackingId = oneOf(MARK_BACKING_IDS);
 export const isBackdropId = oneOf(BACKDROP_IDS);
 
-/** The preset for an id; Gilded Ivory for anything unknown. */
+/** The preset for an id; Titanium for anything unknown. */
 export const findMarkColour = (id: unknown): MarkColour =>
   MARK_COLOURS.find((candidate) => candidate.id === id) ?? MARK_COLOURS[0]!;
 

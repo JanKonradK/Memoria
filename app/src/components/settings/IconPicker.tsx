@@ -1,13 +1,14 @@
 import * as Popover from '@radix-ui/react-dropdown-menu';
 import type { Game } from '@memoria/shared';
-import { GAME_GLYPHS, GLYPH_IDS, LOGO_STYLES, type GlyphId, type LogoStyle } from '../../game-glyphs';
+import { GAME_GLYPHS, GLYPH_IDS, LOGO_SHAPES, LOGO_STYLES, type GlyphId, type LogoStyle } from '../../game-glyphs';
+import { portraitsForGame } from '../../game-portraits';
 import { ICON_SETS, NavIcon, type NavGlyph } from '../../nav-icons';
 import { useApp } from '../../store';
 import { useUI } from '../../ui-store';
 import { GameLogo, logoKey } from '../GameLogo';
 import { useIdentityColors } from '../roster';
 import { SwatchGrid } from '../primitives';
-import { Select } from '../ui';
+import { Select, Toggle, Tooltip } from '../ui';
 import { SettingRow } from './SettingRow';
 import './looks-settings.css';
 
@@ -50,6 +51,10 @@ export function IconSetRow() {
 export function GameIconsRow() {
   const logoStyle = useUI((s) => s.logoStyle);
   const setLogoStyle = useUI((s) => s.setLogoStyle);
+  const logoShape = useUI((s) => s.logoShape);
+  const setLogoShape = useUI((s) => s.setLogoShape);
+  const logoPulse = useUI((s) => s.logoPulse);
+  const setLogoPulse = useUI((s) => s.setLogoPulse);
   const gameIcons = useUI((s) => s.gameIcons);
   const setGameIcon = useUI((s) => s.setGameIcon);
   const all = useApp((s) => s.state.games);
@@ -88,13 +93,36 @@ export function GameIconsRow() {
           }))}
         />
       </SettingRow>
+      <SettingRow label="Icon shape" kind="choice" control="below">
+        <SwatchGrid
+          label="Icon shape"
+          value={logoShape}
+          onChange={setLogoShape}
+          options={LOGO_SHAPES.map((shape) => ({
+            id: shape.id,
+            label: shape.name,
+            blurb: shape.blurb,
+            preview: (
+              <span aria-hidden className="logo-style-preview">
+                <GameLogo game={sample} size={40} variant="coin" shape={shape.id} />
+                {distinct[1] && <GameLogo game={distinct[1]} size={40} variant="coin" shape={shape.id} />}
+              </span>
+            ),
+          }))}
+        />
+      </SettingRow>
+      <SettingRow label="Pulsing game borders" hint="Breathe each game's signature colours around its icon.">
+        <Toggle checked={logoPulse} onChange={setLogoPulse} label="Pulsing game borders" />
+      </SettingRow>
       {distinct.length > 0 && (
-        <SettingRow label="Each game" hint="Give any game a style or symbol of its own." control="below">
+        <SettingRow label="Each game" hint="Pick a character icon, style, or symbol for any game." control="below">
           <ul className="game-icon-list">
             {distinct.map((game) => {
               const key = logoKey(game);
               const choice = gameIcons[key] ?? {};
               const style = choice.style ?? logoStyle;
+              const portraits = portraitsForGame(game.presetKey);
+              const activePortrait = choice.portrait ?? portraits[0]?.id;
               return (
                 <li key={key} className="game-icon-row">
                   <GameLogo game={game} size={40} />
@@ -125,6 +153,33 @@ export function GameIconsRow() {
                       value={choice.glyph ?? 'star'}
                       onChange={(glyph) => setGameIcon(key, { ...choice, glyph })}
                     />
+                  )}
+                  {style === 'coin' && portraits.length > 0 && (
+                    <div className="portrait-picker" role="radiogroup" aria-label={`${game.name} character icon`}>
+                      {portraits.map((entry) => {
+                        const selected = activePortrait === entry.id;
+                        return (
+                          <Tooltip key={entry.id} content={entry.name}>
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked={selected}
+                              aria-label={`${game.name}: ${entry.name}`}
+                              className="portrait-choice"
+                              data-selected={selected || undefined}
+                              onClick={() =>
+                                setGameIcon(key, {
+                                  ...choice,
+                                  portrait: entry.id === portraits[0]?.id ? undefined : entry.id,
+                                })
+                              }
+                            >
+                              <GameLogo game={game} size={34} variant="coin" portrait={entry.id} />
+                            </button>
+                          </Tooltip>
+                        );
+                      })}
+                    </div>
                   )}
                 </li>
               );

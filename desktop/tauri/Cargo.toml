@@ -71,7 +71,7 @@ windows-sys = { version = "0.61", features = [
 
 [profile.release]
 # Small and fast to load: the point of moving off Electron.
-opt-level = "s"
+opt-level = "z"
 lto = true
 codegen-units = 1
 panic = "abort"

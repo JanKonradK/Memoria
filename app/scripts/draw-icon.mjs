@@ -1,16 +1,3 @@
-// Shared, zero-dependency icon drawing used by both the PWA PNG generator and
-// the Windows .ico generator. Renders the Memoria app icon: the shattered
-// infinity (see mobius.mjs) in ivory and gold on a pure black squircle.
-//
-// The raster is built from the same outlines as the SVG mark, layer by layer:
-// the under ribbon, the shadow the over ribbon casts on it, the over ribbon,
-// a highlight along each arch, then the shards from the largest to the finest.
-// Each layer is filled on its own and composited, never summed, so the two
-// ribbons cannot double up into a brighter seam where they cross.
-//
-// Small icons (≤ 32 px, the .ico's taskbar sizes) skip all of that: a flat,
-// bright silhouette of the body and the primary shards only, because at that
-// size shading and dust are just blur.
 import { deflateSync } from 'node:zlib';
 import { bandBounds, fitMark, MARK, markParts, outlinePolygon } from './mobius.mjs';
 
@@ -33,12 +20,7 @@ function chunk(type, data) {
   crc.writeUInt32BE(crc32(Buffer.concat([t, data])));
   return Buffer.concat([len, t, data, crc]);
 }
-/**
- * Per-row PNG filtering, picked by the standard minimum-sum-of-absolute-
- * differences heuristic. Unfiltered rows (what this encoder used to emit) cost
- * ~3× the bytes on an icon that is mostly smooth gradient, and these files are
- * precached by the service worker — the app ships them to every install.
- */
+
 function filterScanlines(size, pixels) {
   const bpp = 4;
   const stride = size * bpp;
@@ -54,8 +36,6 @@ function filterScanlines(size, pixels) {
     for (let type = 0; type <= 4; type++) {
       let score = 0;
       for (let i = 0; i < stride; i++) {
-        // Filters reference the ORIGINAL bytes of this row and the row above;
-        // a decoder has already reconstructed both by the time it needs them.
         const a = i >= bpp ? row[i - bpp] : 0;
         const b = prior[i];
         const c = i >= bpp ? prior[i - bpp] : 0;
@@ -88,12 +68,12 @@ function filterScanlines(size, pixels) {
   return out;
 }
 
-export function encodePng(size, pixels /* RGBA Uint8Array */) {
+export function encodePng(size, pixels) {
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(size, 0);
   ihdr.writeUInt32BE(size, 4);
-  ihdr[8] = 8; // bit depth
-  ihdr[9] = 6; // color type RGBA
+  ihdr[8] = 8;
+  ihdr[9] = 6;
   const raw = filterScanlines(size, pixels);
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -103,63 +83,6 @@ export function encodePng(size, pixels /* RGBA Uint8Array */) {
   ]);
 }
 
-// --- palette: black field, ivory and gold light. No blue anywhere. ---
-// Pure black. On an OLED panel black is simply off; any gradient in the tile
-// shows as a smear.
-const FIELD = [0x00, 0x00, 0x00];
-// The same four stops as the SVG mark (gen-mark.mjs) and the intro: ivory,
-// champagne, warm gold, deep gold. They run mostly top to bottom with a lean to
-// the right, so the standing arches are lit and the fallen pieces glow gold.
-const GLYPH_RAMP = [
-  { at: 0, color: [0xff, 0xff, 0xff] },
-  { at: 0.42, color: [0xff, 0xf6, 0xdc] },
-  { at: 0.8, color: [0xe8, 0xb4, 0x5a] },
-  { at: 1, color: [0xc9, 0x91, 0x38] },
-];
-const LIGHT = { x: 0.38, y: 0.62 }; // weights of the ramp's run across and down the mark
-const WHITE = [0xff, 0xff, 0xff];
-const GOLD = [0xe8, 0xb4, 0x5a];
-// Shade is warm, never grey: a shadow on ivory and gold reads as umber.
-const UMBER = [0x6e, 0x45, 0x12];
-// What the farther shards warm toward: a lit gold, so they glow instead of browning.
-const EMBER = [0xf6, 0xcb, 0x74];
-// Small icons: one bright ivory-gold, lightly warmed toward the bottom.
-const SMALL_TOP = [0xff, 0xfc, 0xf2];
-const SMALL_BOTTOM = [0xf6, 0xd6, 0x92];
-// A warm-gold hairline just inside the tile's edge, brightest along the top as
-// if lit from above. On a dark taskbar or wallpaper a pure black tile otherwise
-// loses its outline.
-const RIM = [0xe8, 0xb4, 0x5a];
-const RIM_ALPHA = { top: 0.34, bottom: 0.12 };
-/**
- * How each shard tier is lit. Primary pieces are as crisp as the body; the
- * farther a piece has drifted, the more it warms toward ember gold and the
- * more translucent it gets — softer, never muddier.
- */
-const TIER_LIGHT = {
-  1: { warm: 0, alpha: 1 },
-  2: { warm: 0.18, alpha: 0.94 },
-  3: { warm: 0.34, alpha: 0.82 },
-  4: { warm: 0.5, alpha: 0.68 },
-};
-
-const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
-const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
-const scaleColor = (c, k) => [c[0] * k, c[1] * k, c[2] * k];
-function ramp(g) {
-  for (let i = 1; i < GLYPH_RAMP.length; i++) {
-    const from = GLYPH_RAMP[i - 1];
-    const to = GLYPH_RAMP[i];
-    if (g <= to.at) return mix(from.color, to.color, (g - from.at) / (to.at - from.at));
-  }
-  return GLYPH_RAMP.at(-1).color;
-}
-
-/**
- * Coverage of one closed polygon (pixel space, y down), nonzero winding, with
- * `rows` sample rows per pixel and exact horizontal span coverage. Only the
- * polygon's own rows are scanned, so the small shards cost next to nothing.
- */
 function fillPolygon(points, size, cover = new Float32Array(size * size), rows = 5) {
   if (points.length < 3) return cover;
   let top = Infinity;
@@ -212,7 +135,6 @@ function clampCover(cover) {
   return cover;
 }
 
-/** Two passes of a separable box blur: close enough to a Gaussian for soft light and shade. */
 function blur(src, size, radius) {
   const r = Math.max(1, Math.round(radius));
   let a = Float32Array.from(src);
@@ -240,94 +162,110 @@ function blur(src, size, radius) {
   return a;
 }
 
-/** The mark's layers as pixel-space polygons for a `size` icon. */
-function markLayout(size, fit, maxTier) {
-  const padding = (size * (1 - fit)) / 2;
-  const { place, scale } = fitMark({ width: size, height: size, padding, maxTier });
-  const parts = markParts(MARK, { maxTier });
-  const poly = (points) => outlinePolygon(place(points), 10);
-  const bounds = bandBounds(MARK, { maxTier });
-  const [corner] = place([{ x: bounds.minX, y: bounds.maxY }]);
-  const [crossing] = place([{ x: 0, y: 0 }]);
-  return {
-    scale,
-    crossing,
-    box: { left: corner.x, top: corner.y, width: bounds.width * scale, height: bounds.height * scale },
-    body: poly(parts.body.points),
-    over: poly(parts.overStrand.points),
-    under: poly(parts.underStrand.points),
-    shadow: poly(parts.crossShadow.points),
-    sheens: parts.sheens.map((sheen) => poly(sheen.points)),
-    shards: parts.shards.map((shard) => ({ tier: shard.tier, polygon: poly(shard.points) })),
-  };
+// --- palette: Apple satin midnight-iris glass squircle + luminous pearl-silver ribbon ---
+const FIELD_TOP = [0x23, 0x28, 0x3b];
+const FIELD_BOT = [0x0f, 0x11, 0x1a];
+const FIELD_GLOW = [0x58, 0x82, 0xe8];
+
+const GLYPH_RAMP = [
+  { at: 0, color: [0xff, 0xff, 0xff] },
+  { at: 0.42, color: [0xf1, 0xf4, 0xfb] },
+  { at: 0.78, color: [0xc8, 0xd1, 0xe4] },
+  { at: 1, color: [0x90, 0x9c, 0xb5] },
+];
+const LIGHT = { x: 0.36, y: 0.64 };
+const WHITE = [0xff, 0xff, 0xff];
+const SHADE = [0x15, 0x1a, 0x2b];
+const FACET_TONE = { 1: 0.12, 2: 0.04, 3: -0.14, 4: -0.22 };
+const SMALL_TONE = { 1: 0.06, 2: 0, 3: -0.1, 4: -0.15 };
+const RIM = [0xff, 0xff, 0xff];
+const RIM_ALPHA = { top: 0.28, bottom: 0.07 };
+
+const clamp01 = (v) => (v < 0 ? 0 : v > 1 ? 1 : v);
+const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+function ramp(g) {
+  for (let i = 1; i < GLYPH_RAMP.length; i++) {
+    const from = GLYPH_RAMP[i - 1];
+    const to = GLYPH_RAMP[i];
+    if (g <= to.at) return mix(from.color, to.color, (g - from.at) / (to.at - from.at));
+  }
+  return GLYPH_RAMP.at(-1).color;
 }
 
-/**
- * A shard is a flat facet tilted toward the light: brightest along the edge
- * that faces up and to the left, a shade deeper across to the far edge. A
- * smooth tilt rather than a lit/unlit split, which read as one crack too many.
- * Returns a per-pixel brightness factor for pixels inside the shard.
- */
-function facetLight(polygon) {
-  const lx = -Math.SQRT1_2;
-  const ly = -Math.SQRT1_2;
-  const along = polygon.map((p) => p.x * lx + p.y * ly);
-  const lo = Math.min(...along);
-  const span = Math.max(...along) - lo || 1;
-  return (x, y) => 0.94 + 0.12 * ((x * lx + y * ly - lo) / span);
+function strokeSegment(a, b, width, size, cover) {
+  const nx = -(b.y - a.y);
+  const ny = b.x - a.x;
+  const l = Math.hypot(nx, ny) || 1;
+  const ox = (nx / l) * (width / 2);
+  const oy = (ny / l) * (width / 2);
+  return fillPolygon(
+    [
+      { x: a.x + ox, y: a.y + oy },
+      { x: b.x + ox, y: b.y + oy },
+      { x: b.x - ox, y: b.y - oy },
+      { x: a.x - ox, y: a.y - oy },
+    ],
+    size,
+    cover,
+    8,
+  );
+}
+
+function markLayout(size, fit) {
+  const padding = (size * (1 - fit)) / 2;
+  const { place, point, scale } = fitMark({ width: size, height: size, padding });
+  const parts = markParts(MARK);
+  const poly = (points) => outlinePolygon(place(points), 12);
+  const bounds = bandBounds(MARK);
+  const corner = point({ x: bounds.minX, y: bounds.maxY });
+  return {
+    scale,
+    notch: point(MARK.valley.notch),
+    box: { left: corner.x, top: corner.y, width: bounds.width * scale, height: bounds.height * scale },
+    body: poly(parts.body.points),
+    under: poly(parts.underStrand.points),
+    shadow: poly(parts.crossShadow.points),
+    sheens: parts.sheens.map((s) => poly(s.points)),
+    facets: parts.facets.map((x) => ({ tone: x.tone, polygon: poly(x.points) })),
+    creases: parts.creases.map(([a, b]) => [point(a), point(b)]),
+  };
 }
 
 /** Draw the icon and return the raw RGBA pixel buffer for `size`×`size`. */
 export function drawPixels(size, { maskable = false, squircle = true } = {}) {
   const px = new Uint8Array(size * size * 4);
   const small = size <= 32;
-  // Optical sizing: the mark is wide, so it is the width that fills the tile.
-  // Taskbar sizes fit tighter so their strokes keep a whole pixel; maskable
-  // icons keep inside the platform's safe circle.
-  const fit = maskable ? 0.66 : small ? 0.9 : size < 48 ? 0.88 : 0.84;
-  // Each tier of shard is kept only while it is still a shape rather than a
-  // speck: dust from 256 px, splinters from 96 px, secondary pieces from 33 px.
-  const maxTier = small ? 1 : size < 96 ? 2 : size < 256 ? 3 : MARK.maxTier;
-  const layout = markLayout(size, fit, maxTier);
+  const fit = maskable ? 0.56 : small ? 0.72 : size < 48 ? 0.68 : 0.62;
+  const layout = markLayout(size, fit);
   const rows = size <= 64 ? 8 : 5;
-
   const body = clampCover(fillPolygon(layout.body, size, undefined, rows));
-  const shardCovers = layout.shards.map((shard) => ({
-    ...shard,
-    cover: clampCover(fillPolygon(shard.polygon, size, undefined, rows)),
-    light: facetLight(shard.polygon),
+  const facets = layout.facets.map((x) => ({
+    tone: x.tone,
+    cover: clampCover(fillPolygon(x.polygon, size, undefined, rows)),
   }));
-
-  let over;
-  let under;
-  let shadow;
-  let sheen;
-  let glow;
+  let under, shadow, sheen, crease, dropShadow;
   if (!small) {
-    over = clampCover(fillPolygon(layout.over, size, undefined, rows));
     under = clampCover(fillPolygon(layout.under, size, undefined, rows));
-    shadow = blur(clampCover(fillPolygon(layout.shadow, size, undefined, rows)), size, layout.scale * 0.007);
+    shadow = blur(clampCover(fillPolygon(layout.shadow, size, undefined, rows)), size, layout.scale * 0.018);
     const sheenCover = new Float32Array(size * size);
     for (const polygon of layout.sheens) fillPolygon(polygon, size, sheenCover, rows);
-    sheen = blur(clampCover(sheenCover), size, layout.scale * 0.016);
-    // The finest pieces glow faintly, as if still warm from the break.
-    const dust = new Float32Array(size * size);
-    for (const shard of shardCovers) {
-      if (shard.tier < 3) continue;
-      for (let i = 0; i < dust.length; i++) dust[i] = Math.max(dust[i], shard.cover[i]);
-    }
-    glow = blur(dust, size, layout.scale * 0.03);
+    sheen = blur(clampCover(sheenCover), size, layout.scale * 0.014);
+    const creaseCover = new Float32Array(size * size);
+    const width = Math.max(0.75, layout.scale * 0.006);
+    for (const [a, b] of layout.creases) strokeSegment(a, b, width, size, creaseCover);
+    crease = clampCover(creaseCover);
+    // Soft ambient shadow directly underneath the floating ribbon
+    dropShadow = blur(body, size, Math.max(2, size * 0.032));
   }
-
-  const { box, crossing, scale } = layout;
+  const { box, notch } = layout;
   const rimmed = !maskable && squircle && size >= 48;
-  const rimWidth = Math.max(1, size / 320);
-  // Squircle: a superellipse, the shape every platform's app icon actually is.
-  const exponent = 4.4;
+  const rimWidth = Math.max(1.2, size / 260);
+  const exponent = 4.6;
   const half = size / 2;
   const shellRadius = half - size * 0.012;
-  // How far round the crossing the under ribbon falls into the over ribbon's shade.
-  const occlusion = (scale * 0.22) ** 2;
+  const tones = small ? SMALL_TONE : FACET_TONE;
+  const foldReach = layout.scale * 0.14;
+  const shadowOffsetY = Math.max(1, Math.round(size * 0.022));
 
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
@@ -335,80 +273,71 @@ export function drawPixels(size, { maskable = false, squircle = true } = {}) {
       const o = i * 4;
       const u = (x + 0.5 - half) / shellRadius;
       const v = (y + 0.5 - half) / shellRadius;
-
       let shell = 1;
       let inset = Infinity;
       if (!maskable && squircle) {
-        const f = Math.pow(Math.pow(Math.abs(u), exponent) + Math.pow(Math.abs(v), exponent), 1 / exponent);
-        inset = (1 - f) * shellRadius;
+        const fsq = Math.pow(Math.pow(Math.abs(u), exponent) + Math.pow(Math.abs(v), exponent), 1 / exponent);
+        inset = (1 - fsq) * shellRadius;
         shell = clamp01(inset * 0.75 + 0.5);
         if (shell <= 0) continue;
       }
-      const tileAlpha = maskable || squircle ? shell : 0;
 
-      let color = FIELD;
+      // Apple satin obsidian-iris tile gradient + subtle top-left atmospheric sheen
+      const vt = clamp01((v + 1) / 2);
+      let color = mix(FIELD_TOP, FIELD_BOT, vt);
+      const glowDist = Math.hypot((u + 0.25) * 0.9, (v + 0.65) * 1.15);
+      const glowAlpha = Math.max(0, 1 - glowDist * 0.85) ** 2 * 0.22;
+      if (glowAlpha > 0) color = mix(color, FIELD_GLOW, glowAlpha);
+
+      // Soft cast shadow from the sculpted M onto the obsidian tile
+      if (dropShadow && y >= shadowOffsetY) {
+        const ds = dropShadow[(y - shadowOffsetY) * size + x];
+        if (ds > 0.001) color = mix(color, [0x04, 0x05, 0x09], ds * 0.48);
+      }
+
       if (rimmed) {
-        const rimAlpha = RIM_ALPHA.top + (RIM_ALPHA.bottom - RIM_ALPHA.top) * clamp01((v + 1) / 2);
-        color = mix(FIELD, RIM, rimAlpha * clamp01(rimWidth + 0.5 - inset));
-      }
-      let alpha = tileAlpha;
-      // Source-over in straight alpha, so a transparent tile takes the ink as is.
-      const over_ = (c, a) => {
-        if (a <= 0) return;
-        const out = a + alpha * (1 - a);
-        color = mix(color, c, a / out);
-        alpha = out;
-      };
-
-      // Where this pixel sits on the light's run across the mark.
-      const g = clamp01(((x + 0.5 - box.left) / box.width) * LIGHT.x + ((y + 0.5 - box.top) / box.height) * LIGHT.y);
-
-      if (small) {
-        const ink = mix(SMALL_TOP, SMALL_BOTTOM, clamp01((y + 0.5 - box.top) / box.height));
-        let cover = body[i];
-        for (const shard of shardCovers) cover = Math.max(cover, shard.cover[i]);
-        over_(ink, cover);
-      } else {
-        over_(GOLD, glow[i] * 0.22);
-
-        if (body[i] > 0) {
-          const base = mix(ramp(g), WHITE, sheen[i] * 0.75);
-          // The under ribbon dims as it dives beneath the crossing, and takes
-          // the over ribbon's shadow on either side of it.
-          const dx = x + 0.5 - crossing.x;
-          const dy = y + 0.5 - crossing.y;
-          const dive = 0.16 * Math.exp(-(dx * dx + dy * dy) / occlusion);
-          const underColor = mix(base, UMBER, clamp01(dive + 0.42 * shadow[i] * under[i]));
-          // Composite the ribbons premultiplied, then take the body's own
-          // coverage as the alpha: the seam where they cross never shows.
-          const co = over[i];
-          const cu = under[i] * (1 - co);
-          const a = co + cu;
-          const strand = a > 0 ? mix(underColor, base, co / a) : base;
-          over_(strand, body[i]);
-        }
-
-        for (const shard of shardCovers) {
-          const cover = shard.cover[i];
-          if (cover <= 0) continue;
-          // Shards sit low on the ramp, where it turns deep gold; lifting them
-          // a step keeps the fallen pieces glowing rather than going brown.
-          const lit = TIER_LIGHT[shard.tier];
-          const c = scaleColor(mix(ramp(g * 0.86), EMBER, lit.warm), shard.light(x + 0.5, y + 0.5));
-          over_(c, cover * lit.alpha);
-        }
+        const rimAlpha = RIM_ALPHA.top + (RIM_ALPHA.bottom - RIM_ALPHA.top) * vt;
+        color = mix(color, RIM, rimAlpha * clamp01(rimWidth + 0.5 - inset));
       }
 
-      px[o] = Math.round(Math.min(255, color[0]));
-      px[o + 1] = Math.round(Math.min(255, color[1]));
-      px[o + 2] = Math.round(Math.min(255, color[2]));
+      let alpha = maskable || squircle ? shell : 0;
+      const bc = body[i];
+      if (bc > 0) {
+        const gx = clamp01((x + 0.5 - box.left) / box.width);
+        const gy = clamp01((y + 0.5 - box.top) / box.height);
+        let fg = ramp(clamp01(gx * LIGHT.x + gy * LIGHT.y));
+        for (const f of facets) {
+          const fc = f.cover[i];
+          if (fc <= 0) continue;
+          const t = tones[f.tone];
+          fg = mix(fg, t > 0 ? WHITE : SHADE, Math.abs(t) * fc);
+        }
+        if (!small) {
+          const uc = under[i];
+          if (uc > 0) {
+            const sc = shadow[i];
+            if (sc > 0) {
+              const fall = clamp01(1 - Math.max(0, x + 0.5 - notch.x) / foldReach);
+              fg = mix(fg, SHADE, 0.42 * sc * uc * (0.35 + 0.65 * fall));
+            }
+          }
+          const cc = crease[i];
+          if (cc > 0) fg = mix(fg, WHITE, 0.28 * cc);
+          const sh = sheen[i];
+          if (sh > 0) fg = mix(fg, WHITE, 0.44 * sh);
+        }
+        color = mix(color, fg, bc);
+        alpha = maskable || squircle ? shell : Math.max(alpha, bc);
+      }
+      px[o] = Math.round(color[0]);
+      px[o + 1] = Math.round(color[1]);
+      px[o + 2] = Math.round(color[2]);
       px[o + 3] = Math.round(alpha * 255);
     }
   }
   return px;
 }
 
-/** Draw the icon and return a PNG buffer. */
-export function drawPng(size, opts) {
-  return encodePng(size, drawPixels(size, opts));
+export function drawPng(size, options) {
+  return encodePng(size, drawPixels(size, options));
 }

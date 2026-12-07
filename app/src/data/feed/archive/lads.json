@@ -3506,5 +3506,106 @@
     "timezone": "UTC+2",
     "notes": "Solo Event. Related memories: Rafayel: Nightly Overflow. Times are server time (05:00 reset).",
     "sourceKey": "hist:lads:2026-10:plush-rush"
+  },
+  {
+    "game": "lads",
+    "name": "Classic Grace — login event",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-21 04:59",
+    "dailyTouch": true,
+    "notes": "Login rewards.",
+    "sourceKey": "seed:lads:2026-11-classic-grace"
+  },
+  {
+    "game": "lads",
+    "name": "Beyond Form / Era of Form — special sales",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "notify": false,
+    "notes": "Two paid special-sale events running alongside Rebooting Dreams.",
+    "sourceKey": "seed:lads:2026-11-form-sales"
+  },
+  {
+    "game": "lads",
+    "name": "Glitchtopia",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "dailyTouch": true,
+    "reward": 500,
+    "notes": "Main event. Event tasks give Metrocreds; the milestone track pays 200 + 300 Diamonds plus wishes. The exchange shop stays open until 2026-11-25 04:59 (Server Time).",
+    "sourceKey": "seed:lads:2026-11-glitchtopia"
+  },
+  {
+    "game": "lads",
+    "name": "Memory Growth Bonus — Rebooting Dreams",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "notify": false,
+    "notes": "Memory materials and outfits at upgrade milestones on the new 5★ Memories.",
+    "sourceKey": "seed:lads:2026-11-growth-bonus"
+  },
+  {
+    "game": "lads",
+    "name": "Heart Wave Promise",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "dailyTouch": true,
+    "notes": "Date Promise pass with 15 levels. Daily Activity Points level it 1:1, but only once the daily-task rewards are claimed. Unclaimed points are not reissued. Unclaimed level rewards are mailed when the event ends.",
+    "sourceKey": "seed:lads:2026-11-heart-wave-promise"
+  },
+  {
+    "game": "lads",
+    "name": "Illusio",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "notify": false,
+    "notes": "Recurring event; this is its eighth run (previous run: 2026-09-22 – 10-10).",
+    "sourceKey": "seed:lads:2026-11-illusio"
+  },
+  {
+    "game": "lads",
+    "name": "Rebooting Dreams",
+    "type": "banner",
+    "bannerKind": "memory",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "notes": "New limited 5★ Interactive Memory pool. Pick 3 of 5 to rate up: Xavier: Program Fallacy, Zayne: Shattered Simulacrum, Rafayel: Synced Drowning, Sylus: Paradox Vector, Caleb: Oneiric Protocol. Official: 05:00 Nov 6 – 04:59 Nov 24 (Server Time).",
+    "sourceKey": "seed:lads:2026-11-rebooting-dreams"
+  },
+  {
+    "game": "lads",
+    "name": "Sensory Splendor",
+    "type": "event",
+    "start": "2026-11-06 05:00",
+    "end": "2026-11-24 04:59",
+    "notify": false,
+    "notes": "Spending event: Gratitude Point milestones. Unclaimed milestones are mailed after the event.",
+    "sourceKey": "seed:lads:2026-11-sensory-splendor"
+  },
+  {
+    "game": "lads",
+    "name": "Senior Hunter Contest",
+    "type": "cycle",
+    "start": "2026-11-16 05:00",
+    "end": "2026-11-30 04:59",
+    "notify": false,
+    "notes": "Season 23 (derived). The wiki's season table is an unbroken Monday-to-Monday 14-day chain through Season 21 (Oct 19 – Nov 2), so Season 22 ran Nov 2–16 and Season 23 runs Nov 16–30. The 05:00 boundary is the daily reset and is inferred.",
+    "sourceKey": "seed:lads:hunter-contest-2026-s23"
+  },
+  {
+    "game": "lads",
+    "name": "Radiant Brilliance — Sylus rerun",
+    "type": "banner",
+    "bannerKind": "memory",
+    "start": "2026-11-17 05:00",
+    "end": "2026-11-24 04:59",
+    "notes": "Limited 5★ rerun of Sylus: Radiant Brilliance. Official: \"From 05:00 on Nov. 17 to 04:59 on Nov. 24 (Server Time)\".",
+    "sourceKey": "seed:lads:2026-11-radiant-brilliance"
   }
 ]

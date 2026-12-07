@@ -1,5 +1,4 @@
 import { useMemo, useState, type CSSProperties } from 'react';
-import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import { DateTime } from 'luxon';
 import {
   actBy,
@@ -33,12 +32,13 @@ import { GamePage } from './GamePage';
 import { TodayNotices } from './TodayNotices';
 import { TodayCodes } from './TodayCodes';
 import { ProgressBar } from './primitives';
-import { Btn, Page, Tooltip } from './ui';
+import { Btn, Page, Segmented, Tooltip } from './ui';
 import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
 import { TodaySteps } from './today/TodaySteps';
 import { NextInStory, useNextInStory } from './today/NextInStory';
 import { ModeControl } from './today/ModeControl';
 import { SweepButton } from './today/SweepButton';
+import { WidgetPicker } from './today/WidgetPicker';
 import { WrapUpCard } from './today/WrapUpCard';
 import { ActiveNowChips } from './today/ActiveNow';
 import { GameScopeChip } from './workspace/GameScopeChip';
@@ -119,6 +119,7 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
         className="today-priority-row"
         data-roster-game={game.id}
         data-paused={game.paused || undefined}
+        style={{ '--card-ink': gameInk(colors, ground) } as CSSProperties}
         aria-describedby={descriptionId}
         onClick={() => openGame(game.id)}
         {...menu}
@@ -373,6 +374,7 @@ function AllClearNote({
   return (
     <section className="today-all-clear" aria-labelledby="today-all-clear-heading" data-all-clear>
       <h2 id="today-all-clear-heading" className="text-heading font-semibold text-fg">
+        <span className="today-all-clear-beacon" aria-hidden />
         All clear until <span className="numeral">{fmtClock(clear.until, zone)}</span>
       </h2>
       <p className="mt-1 text-meta text-muted">
@@ -384,6 +386,11 @@ function AllClearNote({
         ) : (
           'Every daily is done and nothing caps before then.'
         )}
+      </p>
+      <p className="today-all-clear-rest say">
+        {isDesktopApp()
+          ? 'Everything is safe — tuck Memoria into the tray and live sync will keep every device aligned.'
+          : 'Everything is aligned — enjoy the quiet until the next reset.'}
       </p>
       {folded && (
         <button
@@ -412,7 +419,18 @@ export function TodayPage({ now }: { now: number }) {
   // One list, soonest first. Paused games follow, dimmed.
   const games = [...order.filter((entry) => !entry.game.paused), ...order.filter((entry) => entry.game.paused)];
   const phone = useMediaQuery('(max-width: 767px)');
-  const date = DateTime.fromMillis(now, { zone: state.settings.localTz }).toFormat(phone ? 'ccc d LLL' : 'cccc d LLLL');
+  const localNow = DateTime.fromMillis(now, { zone: state.settings.localTz });
+  const phase =
+    localNow.hour < 5
+      ? 'Late night'
+      : localNow.hour < 12
+        ? 'Morning'
+        : localNow.hour < 17
+          ? 'Afternoon'
+          : localNow.hour < 22
+            ? 'Evening'
+            : 'Night';
+  const date = `${phase} · ${localNow.toFormat(phone ? 'ccc d LLL' : 'cccc d LLLL')}`;
   const listRef = useFlip<HTMLDivElement>(
     '[data-roster-game]',
     (node) => node.dataset.rosterGame ?? null,
@@ -424,6 +442,9 @@ export function TodayPage({ now }: { now: number }) {
   const listFolded = Boolean(allClear) && !showGames && !desktop;
   const view = useUI((ui) => ui.todayView);
   const setView = useUI((ui) => ui.setTodayView);
+  const tabOrder = useUI((ui) => ui.todayTabOrder);
+  const setTabOrder = useUI((ui) => ui.setTodayTabOrder);
+  const todayWidgets = useUI((ui) => ui.todayWidgets);
   const plan = derived.todaySteps();
   const doneCount = plan.total - plan.open;
   // The pace, focus, away and budget narrow what is shown; Full with no budget shows the plan as it is.
@@ -466,24 +487,17 @@ export function TodayPage({ now }: { now: number }) {
         </PageTitle>
         <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
         {order.length > 0 && (
-          // One of two views, like the Calendar's: a radio group, so arrow keys move between them.
-          <ToggleGroupPrimitive.Root
-            type="single"
+          <Segmented
             value={view}
-            onValueChange={(next) => {
-              if (next) setView(next as typeof view);
-            }}
-            aria-label="Today view"
+            onChange={(next) => setView(next)}
+            onReorder={setTabOrder}
+            ariaLabel="Today view"
             className="view-switch"
-          >
-            {(['steps', 'games'] as const).map((option) => (
-              <ToggleGroupPrimitive.Item key={option} value={option}>
-                {option === 'steps' ? 'Steps' : 'Games'}
-              </ToggleGroupPrimitive.Item>
-            ))}
-          </ToggleGroupPrimitive.Root>
+            options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
+          />
         )}
         {order.length > 0 && <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />}
+        {order.length > 0 && view === 'steps' && <WidgetPicker />}
         <SweepButton items={checklist} />
         {plan.total > 0 && !phone && (
           <PageBarEnd>
@@ -508,11 +522,15 @@ export function TodayPage({ now }: { now: number }) {
           onSwitchAccount={setScopedGameId}
         />
       )}
-      <ActiveNowChips events={events} now={now} gameIds={scopedIds} className="today-active-now" />
+      {(view !== 'steps' || !todayWidgets.includes('active')) && (
+        <ActiveNowChips events={events} now={now} gameIds={scopedIds} className="today-active-now" />
+      )}
       {order.length > 0 && view === 'steps' ? (
         <TodaySteps
           derived={derived}
           plan={shown.plan}
+          events={events}
+          story={shown.story}
           empty={
             allClear ? (
               <AllClearNote
@@ -562,7 +580,9 @@ export function TodayPage({ now }: { now: number }) {
           </div>
         </div>
       )}
-      {order.length > 0 && view === 'steps' && <NextInStory rows={shown.story} now={now} />}
+      {order.length > 0 && view === 'steps' && !todayWidgets.includes('story') && (
+        <NextInStory rows={shown.story} now={now} />
+      )}
     </Page>
   );
 }

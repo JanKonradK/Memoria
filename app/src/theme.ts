@@ -22,12 +22,12 @@ export { THEME_GROUND };
 export type { Theme };
 
 /** Must match --color-inset for each theme in index.css. */
-export const THEME_INSET: Record<Theme, string> = { dark: '#101114', light: '#edeef2' };
+export const THEME_INSET: Record<Theme, string> = { dark: '#0d0e11', light: '#eceef3' };
 
 /** The neutral panel each game's wash is mixed into: --panel-hi, --panel-lo. */
 export const THEME_PANEL: Record<Theme, [string, string]> = {
-  dark: ['#151619', '#151619'],
-  light: ['#ffffff', '#ffffff'],
+  dark: ['#1a1b20', '#17181d'],
+  light: ['#ffffff', '#fafafc'],
 };
 
 /** The theme itself, for the few callers that need more than a ground. */

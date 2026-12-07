@@ -438,21 +438,25 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
 }
 
 function EventControl({ step, ink }: { step: EventStep; ink: string }) {
+  return <SingleEventTick event={step.event} ink={ink} />;
+}
+
+function SingleEventTick({ event, ink }: { event: EventStep['event']; ink: string }) {
   const toggleEventDone = useApp((store) => store.toggleEventDone);
-  const done = useApp((store) => isEventDone(store.state, step.event));
+  const done = useApp((store) => isEventDone(store.state, event));
   return (
     <button
       type="button"
       className="today-step-tick"
-      aria-label={`Mark ${step.event.name} done`}
+      aria-label={`Mark ${event.name} done`}
       aria-pressed={done}
       onClick={() => {
         haptic();
-        toggleEventDone(step.event.id);
+        toggleEventDone(event.id);
       }}
     >
       {/* Partly done shows as a part-filled ring; a tap still means done, or not done. */}
-      <EventTick ticked={eventPartsDone(step.event)} total={EVENT_STEPS} color={ink} className="today-tick-face" />
+      <EventTick ticked={eventPartsDone(event)} total={EVENT_STEPS} color={ink} className="today-tick-face" />
     </button>
   );
 }
@@ -531,14 +535,13 @@ function stepWhy(step: TodayStep, group: TodayStepGroup, compact: boolean): stri
     // A phone has no room for the reserve's name: its meter under the value shows it filling.
     return bank?.kind === 'reserve' && !bank.full && !compact ? `full → ${bank.label}` : 'full';
   }
-  if (step.kind === 'event') return step.more ? `ends · +${step.more}` : 'ends';
+  if (step.kind === 'event') return step.more >= 5 ? `ends · +${step.more}` : 'ends';
   return group.kind === 'reset' ? '' : cadenceNoun(step.item.cadence, 1);
 }
 
 export function StepRow({
   step,
   group,
-  index,
   game,
   now,
   zone,
@@ -547,7 +550,7 @@ export function StepRow({
 }: {
   step: TodayStep;
   group: TodayStepGroup;
-  index: number;
+  index?: number;
   game: StepGame;
   now: number;
   zone: string;
@@ -556,6 +559,13 @@ export function StepRow({
 }) {
   const what = stepWhat(step);
   const why = stepWhy(step, group, compact);
+  const subtitle =
+    why ||
+    (step.kind === 'energy'
+      ? 'Energy bar'
+      : step.kind === 'event'
+        ? 'Limited event'
+        : cadenceNoun(step.item.cadence, 1));
   const left = step.at - now;
   const whenId = `today-step-when-${step.key}`;
   const tone = stepTone(step, group, settings, now);
@@ -679,58 +689,85 @@ export function StepRow({
       style={{ '--step-ink': game.ink } as CSSProperties}
       {...menu}
     >
-      <span className="today-step-idx numeral" aria-hidden>
-        {index}
-      </span>
-      <button
-        type="button"
-        className="today-step-open"
-        aria-describedby={whenId}
-        onClick={() => openGame(game.game.id)}
-      >
-        <GameLogo game={game.logo} size={compact ? 36 : 40} />
-        <span className="today-step-text">
-          <span className="today-step-what">{what}</span>{' '}
-          <span className="today-step-why">
-            <b style={{ color: game.text }}>{compact ? game.game.short : game.game.name}</b>
-            {game.account && (
-              <>
-                {' · '}
-                <span className="today-step-account">{game.account}</span>
-              </>
-            )}
-            {why && <> · {why}</>}
+      <div className="today-step-head">
+        <span className="today-step-brand" aria-hidden onClick={() => openGame(game.game.id)}>
+          <GameLogo game={game.logo} size={compact ? 34 : 38} />
+          <span className="today-step-brand-copy">
+            <span className="today-step-brand-name">{compact ? game.game.short : game.game.name}</span>
+            {game.account && <span className="today-step-brand-account">{game.account}</span>}
           </span>
         </span>
-      </button>
-      {step.kind === 'energy' ? (
-        // Its own control cell, and on a phone the tray under the row.
-        <EnergyControl step={step} game={game.game} ink={game.text} bankInk={game.support} tray={compact} />
-      ) : (
-        <span className="today-step-ctl">
-          {step.kind === 'task' ? (
-            <TaskControl step={step} ink={game.ink} what={what} now={now} />
+        <span id={whenId} className="today-step-when numeral" data-tone={tone}>
+          {unmeasured ? (
+            // A bar never read has no cap to count down to; it asks for a reading.
+            <b className="today-step-ask">Enter reading</b>
           ) : (
-            <EventControl step={step} ink={game.ink} />
+            <>
+              <b>{step.done ? 'Done' : countdown(left)}</b>
+              <span>
+                {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
+                  <NightMark at={step.at} tz={zone} />
+                )}
+                {hhmm(step.at, zone)}
+              </span>
+            </>
           )}
         </span>
-      )}
-      <span id={whenId} className="today-step-when numeral" data-tone={tone}>
-        {unmeasured ? (
-          // A bar never read has no cap to count down to; it asks for a reading.
-          <b className="today-step-ask">Enter reading</b>
-        ) : (
-          <>
-            <b>{step.done ? 'Done' : countdown(left)}</b>
-            <span>
-              {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
-                <NightMark at={step.at} tz={zone} />
-              )}
-              {hhmm(step.at, zone)}
+      </div>
+      <div className="today-step-tile">
+        <button
+          type="button"
+          className="today-step-open"
+          aria-describedby={whenId}
+          onClick={() => openGame(game.game.id)}
+        >
+          <span className="today-step-text">
+            <span className="today-step-what">{what}</span>{' '}
+            <span className="today-step-why">
+              <span className="sr-only">
+                {game.game.name}
+                {game.account ? ` · ${game.account}` : ''} ·{' '}
+              </span>
+              <b style={{ color: game.text }}>{subtitle}</b>
             </span>
-          </>
+          </span>
+        </button>
+        {step.kind === 'energy' ? (
+          // Its own control cell, and on a phone the tray under the tile.
+          <EnergyControl step={step} game={game.game} ink={game.text} bankInk={game.support} tray={compact} />
+        ) : (
+          <span className="today-step-ctl">
+            {step.kind === 'task' ? (
+              <TaskControl step={step} ink={game.ink} what={what} now={now} />
+            ) : (
+              <EventControl step={step} ink={game.ink} />
+            )}
+          </span>
         )}
-      </span>
+      </div>
+      {step.kind === 'event' && !step.done && step.also && step.also.length > 0 && step.also.length <= 4 && (
+        <div className="today-step-companions">
+          {step.also.map((extra) => (
+            <div key={extra.id} className="today-step-tile today-step-companion">
+              <button
+                type="button"
+                className="today-step-open"
+                onClick={() => useUI.getState().openSheet({ kind: 'eventPeek', eventId: extra.id })}
+              >
+                <span className="today-step-text">
+                  <span className="today-step-what">{extra.name}</span>
+                  <span className="today-step-why">
+                    <b style={{ color: game.text }}>ends · {hhmm(extra.end, zone)}</b>
+                  </span>
+                </span>
+              </button>
+              <span className="today-step-ctl">
+                <SingleEventTick event={extra} ink={game.ink} />
+              </span>
+            </div>
+          ))}
+        </div>
+      )}
     </SwipeRow>
   );
 }

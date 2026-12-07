@@ -11440,7 +11440,8 @@
     "end": "2026-12-01 04:00",
     "notify": false,
     "notes": "Resets on the 1st each month.",
-    "sourceKey": "seed:genshin:theater-2026-11"
+    "sourceKey": "seed:genshin:theater-2026-11",
+    "family": "genshin:imaginarium-theater"
   },
   {
     "game": "genshin",
@@ -11449,7 +11450,8 @@
     "start": "2026-11-02 04:00",
     "end": "2027-01-25 03:59",
     "notes": "Daily goal: claim the 4 Daily Commissions and spend 120 Original Resin on one day. Meet it on 5 days in a week for the weekly goal; 8 weekly goals earn a Stella Fortuna for a character you pick from the roster.",
-    "sourceKey": "genshin:21892"
+    "sourceKey": "genshin:21892",
+    "family": "genshin:to-temper-thyself"
   },
   {
     "game": "genshin",
@@ -11460,5 +11462,79 @@
     "timezone": "UTC+8",
     "notes": "Long-running training campaign. Wiki: https://genshin-impact.fandom.com/wiki/To_Temper_Thyself_and_Journey_Far/2026-11-02",
     "sourceKey": "hist:genshin:7.1:to-temper-thyself-and-journey-far-cycle-6"
+  },
+  {
+    "game": "genshin",
+    "name": "v7.2 update maintenance",
+    "type": "maintenance",
+    "start": "2026-11-04 06:00",
+    "end": "2026-11-04 11:00",
+    "timezone": "UTC+8",
+    "notes": "300 Primogems maintenance compensation by mail.",
+    "sourceKey": "seed:genshin:7.2-maint"
+  },
+  {
+    "game": "genshin",
+    "name": "Epitome Invocation — Starsealed Edict / Splendor of Tranquil Waters",
+    "type": "banner",
+    "bannerKind": "weapon",
+    "start": "2026-11-04 11:00",
+    "end": "2026-11-24 17:59",
+    "startTimezone": "UTC+8",
+    "notes": "",
+    "sourceKey": "genshin:21977"
+  },
+  {
+    "game": "genshin",
+    "name": "Log in for 7.2 fix compensation",
+    "type": "event",
+    "start": "2026-11-04 11:00",
+    "end": "2026-11-07 06:00",
+    "timezone": "UTC+8",
+    "notes": "300 Primogems by mail for Adventure Rank 5 and above. Claim mail within 30 days.",
+    "sourceKey": "genshin:21988"
+  },
+  {
+    "game": "genshin",
+    "name": "Chanson of Many Waters — Furina rerun",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-04 11:00",
+    "end": "2026-11-24 17:59",
+    "startTimezone": "UTC+8",
+    "notes": "4★: Valeriy (new), Charlotte, Rosaria. Official notice ann 21998.",
+    "sourceKey": "seed:genshin:7.2-furina"
+  },
+  {
+    "game": "genshin",
+    "name": "Myriad Patterns Unfold — Mitya",
+    "type": "banner",
+    "bannerKind": "character",
+    "start": "2026-11-04 11:00",
+    "end": "2026-11-24 17:59",
+    "startTimezone": "UTC+8",
+    "notes": "New 5★ Electro. 4★: Valeriy (new), Charlotte, Rosaria. Official notice ann 21997.",
+    "sourceKey": "seed:genshin:7.2-mitya"
+  },
+  {
+    "game": "genshin",
+    "name": "Character trials — Mitya, Furina",
+    "type": "event",
+    "start": "2026-11-04 11:00",
+    "end": "2026-11-24 17:59",
+    "startTimezone": "UTC+8",
+    "reward": 40,
+    "notes": "Try each featured character once from the banner page for 20 Primogems each. Claimable until the banner closes.",
+    "sourceKey": "seed:genshin:7.2-p1-trials"
+  },
+  {
+    "game": "genshin",
+    "name": "Stress Block Smashing Project",
+    "type": "event",
+    "start": "2026-11-20 10:00",
+    "end": "2026-11-30 03:59",
+    "notify": false,
+    "notes": "Block-smashing minigame. Dates from guides (Nov 20–30); the exact hours are estimated.",
+    "sourceKey": "seed:genshin:7.2-stress-block"
   }
 ]

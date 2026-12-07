@@ -16,8 +16,9 @@ use crate::lan::Lan;
 
 /// How long the relay holds a collect request open; a little under the HTTP timeout.
 const COLLECT_TIMEOUT: Duration = Duration::from_secs(40);
-/// One relayed request gets as long as a Wi-Fi one.
+/// One relayed request gets as long as a Wi-Fi one; `/watch` long-polls up to 23 s.
 const ANSWER_TIMEOUT: Duration = Duration::from_secs(15);
+const WATCH_ANSWER_TIMEOUT: Duration = Duration::from_secs(23);
 /// The second owner secret, sent beside the bearer token on every mailbox call.
 const OWNER_HEADER: &str = "X-Memoria-Owner";
 /// Empty collects in a row before the loop starts pausing between them.
@@ -71,6 +72,7 @@ pub async fn run(lan: Lan, mut changes: broadcast::Receiver<()>) {
     tokio::spawn(async move {
         // Lagged still means data changed; only a closed channel ends this.
         while !matches!(changes.recv().await, Err(broadcast::error::RecvError::Closed)) {
+            waker.bump_revision();
             waker.wake_relay();
         }
     });
@@ -158,7 +160,12 @@ async fn answer(lan: &Lan, client: &reqwest::Client, (url, room, token, owner): 
     };
     let path = message.get("path").and_then(Value::as_str).unwrap_or("");
     let body = message.get("body").cloned().unwrap_or(Value::Null);
-    let (status, body) = match tokio::time::timeout(ANSWER_TIMEOUT, lan.relayed(path, body)).await {
+    let timeout = if path == "/watch" {
+        WATCH_ANSWER_TIMEOUT
+    } else {
+        ANSWER_TIMEOUT
+    };
+    let (status, body) = match tokio::time::timeout(timeout, lan.relayed(path, body)).await {
         Ok(Ok(body)) => (200, body),
         // The same wording as a Wi-Fi reply: nothing internal leaves the PC.
         Ok(Err(error)) if error.status >= 500 => (

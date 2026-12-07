@@ -5,6 +5,8 @@ import { GameLogo, logoKey, logoLines } from '../src/components/GameLogo';
 import { logoRing } from '../src/game-logo-colors';
 import { LOGO_ART } from '../src/game-logo-art';
 import { LOGO_FRONTS } from '../src/game-logo-fronts';
+import { GAME_PORTRAITS } from '../src/game-portraits';
+import { useUI } from '../src/ui-store';
 
 const genshin = makeGame({ id: 'eu', name: 'Genshin Impact', short: 'Genshin', presetKey: 'genshin' });
 const custom = makeGame({ id: 'mine', name: 'My Custom Game', short: 'MCG', color: '#112233', color2: '#445566' });
@@ -80,5 +82,32 @@ describe('GameLogo', () => {
     expect(container.querySelector('[data-game-logo]')).toHaveAttribute('aria-hidden');
     expect(container.querySelectorAll('.game-logo-face')).toHaveLength(1);
     expect(screen.queryByRole('button')).toBeNull();
+  });
+
+  it('ships at least five curated character portraits per built-in game and honours shape, pulse, and character choice', () => {
+    expect(Object.keys(GAME_PORTRAITS)).toHaveLength(10);
+    for (const list of Object.values(GAME_PORTRAITS)) expect(list.length).toBeGreaterThanOrEqual(5);
+
+    const { container, rerender } = render(<GameLogo game={genshin} />);
+    expect(container.querySelector('[data-game-logo]')).toHaveAttribute('data-shape', 'squircle');
+    expect(container.querySelector('[data-game-logo]')).toHaveAttribute('data-pulse');
+    expect(container.querySelector('img.game-logo-portrait')).toHaveAttribute(
+      'src',
+      '/game-portraits/genshin-eula.webp',
+    );
+
+    useUI.getState().setGameIcon('genshin', { portrait: 'yae' });
+    useUI.getState().setLogoShape('circle');
+    useUI.getState().setLogoPulse(false);
+    rerender(<GameLogo game={genshin} />);
+    expect(container.querySelector('[data-game-logo]')).toHaveAttribute('data-shape', 'circle');
+    expect(container.querySelector('[data-game-logo]')).not.toHaveAttribute('data-pulse');
+    expect(container.querySelector('img.game-logo-portrait')).toHaveAttribute(
+      'src',
+      '/game-portraits/genshin-yae.webp',
+    );
+    useUI.getState().setGameIcon('genshin', null);
+    useUI.getState().setLogoShape('squircle');
+    useUI.getState().setLogoPulse(true);
   });
 });

@@ -7,7 +7,7 @@ import { seedBundledEvents } from '../src/store';
 
 describe('banner classification', () => {
   it('classifies old source rows, honors overrides, and avoids guessing from names', () => {
-    const legacy = makeEvent({ type: 'banner', sourceKey: 'genshin:21977', name: 'My renamed banner' });
+    const legacy = makeEvent({ type: 'banner', sourceKey: 'seed:genshin:7.2-p2-epitome', name: 'My renamed banner' });
     expect(eventBannerKind(legacy)).toBe('weapon');
     expect(eventBannerKind({ ...legacy, bannerKind: 'character' })).toBe('character');
     expect(eventBannerKind({ ...legacy, bannerKind: 'other' })).toBe('other');
@@ -18,22 +18,22 @@ describe('banner classification', () => {
 
   it('keeps support scouts and memories distinct from weapons', () => {
     const kind = (sourceKey: string) => eventBannerKind(makeEvent({ type: 'banner', sourceKey }));
-    expect(kind('seed:uma:2026-11-09-scout')).toBe('character');
-    expect(kind('seed:uma:2026-11-09-scout:supports')).toBe('support');
-    expect(kind('seed:lads:2026-11-radiant-brilliance')).toBe('memory');
+    expect(kind('seed:uma:2026-12-01-scout')).toBe('character');
+    expect(kind('seed:uma:2026-11-21-scout:supports')).toBe('support');
+    expect(kind('seed:lads:2026-12-immortals-lullaby')).toBe('memory');
     expect(kind('seed:nte:1.5-blushing-mirage')).toBe('weapon');
     expect(kind('seed:hsr:4.7-aha-lc')).toBe('weapon');
-    expect(kind('seed:zzz:3.3-plume-of-rebirth')).toBe('weapon');
+    expect(kind('seed:zzz:3.3-chief-sidekick')).toBe('weapon');
     expect(kind('seed:wuwa:3.8-p1-lullaby')).toBe('weapon');
-    expect(kind('seed:endfield:1.6-tender-sprig')).toBe('weapon');
+    expect(kind('seed:endfield:1.7-floaty-traveler')).toBe('weapon');
     expect(SEED_EVENTS.filter((event) => event.type === 'banner' && !event.bannerKind)).toEqual([]);
   });
 
   it('updates pristine legacy seeds but preserves manual classifications and positions', () => {
-    const at = Date.parse('2026-11-10T00:00:00Z');
+    const at = Date.parse('2026-12-06T00:00:00Z');
     const game = makeGame({ presetKey: 'genshin' });
     const seeded = seedBundledEvents({ ...emptyState(), games: [game] }, at);
-    const weapon = seeded.events.find((event) => event.sourceKey === 'genshin:21977')!;
+    const weapon = seeded.events.find((event) => event.sourceKey === 'seed:genshin:7.2-p2-epitome')!;
     expect(weapon.bannerKind).toBe('weapon');
     const legacy = { ...weapon, bannerKind: undefined, sort: 11 };
     legacy.seedHash = eventFingerprint(legacy);

@@ -119,3 +119,14 @@ export function luminance(hex: string): number | null {
 export function eventTitle(name: string): string {
   return name.replace(/\s*—\s*predicted window/i, '');
 }
+
+/** Returns a new array with `from` moved to `to`'s index, or null when nothing changes. */
+export function moveItem<T>(list: readonly T[], from: T, to: T): T[] | null {
+  const fromIdx = list.indexOf(from);
+  const toIdx = list.indexOf(to);
+  if (fromIdx === -1 || toIdx === -1 || fromIdx === toIdx) return null;
+  const next = [...list];
+  next.splice(fromIdx, 1);
+  next.splice(toIdx, 0, from);
+  return next;
+}

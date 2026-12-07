@@ -58,14 +58,14 @@ const tiers = (options: readonly { tier: string }[]) => ({
 describe('brand presets and store tiers', () => {
   it('starts on the signature mark with nothing locked', () => {
     expect(BRAND_DEFAULTS).toEqual({
-      markColour: 'gilded',
+      markColour: 'ivory',
       markShading: 'luminous',
       markBacking: 'bare',
       backdrop: 'default',
       previewStoreLocks: false,
     });
     const state = useUI.getState();
-    expect(state.markColour).toBe('gilded');
+    expect(state.markColour).toBe('ivory');
     expect(state.markShading).toBe('luminous');
     expect(state.markBacking).toBe('bare');
     expect(state.backdrop).toBe('default');
@@ -78,11 +78,11 @@ describe('brand presets and store tiers', () => {
     expect(tiers(MARK_BACKINGS)).toEqual({ free: 2, pro: 2 });
     expect(tiers(BACKDROPS)).toEqual({ free: 2, pro: 4 });
     expect(MARK_COLOURS.filter((colour) => colour.tier === 'free').map((colour) => colour.id)).toEqual([
-      'gilded',
       'ivory',
+      'gilded',
       'accent',
     ]);
-    expect(findMarkColour(DEFAULT_MARK_COLOUR).stops).toEqual(['#ffffff', '#fff6dc', '#e8b45a', '#c99138']);
+    expect(findMarkColour(DEFAULT_MARK_COLOUR).stops).toEqual(['#ffffff', '#f1f4fb', '#c8d1e4', '#909cb5']);
     for (const [options, id] of [
       [MARK_COLOURS, DEFAULT_MARK_COLOUR],
       [MARK_SHADINGS, DEFAULT_MARK_SHADING],
@@ -232,8 +232,8 @@ describe('the mark', () => {
         expect(svg.dataset.shading).toBe(shading);
         expect(svg.dataset.backing).toBe(backing);
         const drawn = [...svg.querySelectorAll('path')].filter((path) => !path.closest('defs'));
-        // Flat is one silhouette (plus a tile); every other lighting stacks ribbons and eighteen shards.
-        expect(drawn.length).toBeGreaterThanOrEqual(shading === 'flat' ? 1 : 21);
+        // Flat is one silhouette (plus optional tile); lit shadings stack body, four facets, fold shadow, creases, and sheen.
+        expect(drawn.length).toBeGreaterThanOrEqual(shading === 'flat' ? 1 : 8);
         for (const path of drawn) expect(path.getAttribute('d')?.length).toBeGreaterThan(10);
         expect(Boolean(svg.querySelector('.brand-mark-tile'))).toBe(backing !== 'bare');
         unmount();
@@ -303,16 +303,16 @@ describe('Settings → Appearance', () => {
     expect(amethyst).toHaveAttribute('aria-disabled', 'true');
     expect(amethyst).toHaveAttribute('data-locked', 'true');
     fireEvent.click(amethyst);
-    expect(useUI.getState().markColour).toBe('gilded');
+    expect(useUI.getState().markColour).toBe('ivory');
     const colours = screen.getByRole('radiogroup', { name: 'Logo colour' }).parentElement!;
     expect(within(colours).getByRole('status')).toHaveTextContent(STORE_PRO_HINT);
     expect(amethyst.getAttribute('aria-describedby')).toBe(within(colours).getByRole('status').id);
 
     // A free option still applies, and clears the notice.
-    const ivory = screen.getByRole('radio', { name: 'Moonlight Ivory' });
-    expect(ivory).not.toHaveAttribute('aria-disabled');
-    fireEvent.click(ivory);
-    expect(useUI.getState().markColour).toBe('ivory');
+    const gilded = screen.getByRole('radio', { name: 'Champagne Brass' });
+    expect(gilded).not.toHaveAttribute('aria-disabled');
+    fireEvent.click(gilded);
+    expect(useUI.getState().markColour).toBe('gilded');
     expect(within(colours).getByRole('status')).toBeEmptyDOMElement();
 
     fireEvent.click(screen.getByRole('radio', { name: 'Drafting Matrix, Pro' }));

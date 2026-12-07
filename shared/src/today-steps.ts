@@ -62,6 +62,8 @@ export interface EventStep extends StepBase {
   event: GameEvent;
   /** Other unfinished events of the same game ending with this one. */
   more: number;
+  /** Companion events ending in the same window so the UI can display them directly. */
+  also?: readonly GameEvent[];
 }
 
 export type TodayStep = EnergyStep | TaskStep | EventStep;
@@ -252,7 +254,7 @@ function eventSteps(
     const left = event.end - now;
     if (left <= HORIZON) {
       if (event.done) {
-        steps.push(eventStep(state, event, now, 0, true));
+        steps.push(eventStep(state, event, now, [], true));
       } else due.push(event);
     } else if (!event.done && left <= WEEK) {
       week.push({ key: `event:${event.id}`, kind: 'event', gameId: game.id, at: event.end, left: 1, name: event.name });
@@ -266,13 +268,19 @@ function eventSteps(
     const lead = due[index]!;
     let next = index + 1;
     while (next < due.length && due[next]!.end - lead.end <= EVENT_MERGE_MS) next += 1;
-    steps.push(eventStep(state, lead, now, next - index - 1, false));
+    steps.push(eventStep(state, lead, now, due.slice(index + 1, next), false));
     index = next;
   }
   return { steps, week };
 }
 
-function eventStep(state: AppState, event: GameEvent, now: number, more: number, done: boolean): EventStep {
+function eventStep(
+  state: AppState,
+  event: GameEvent,
+  now: number,
+  also: readonly GameEvent[],
+  done: boolean,
+): EventStep {
   // An end in the small hours has to be met the evening before, by midnight.
   const last = playEnd(event.end, state.settings.localTz, morningOf(state.settings));
   return {
@@ -280,7 +288,8 @@ function eventStep(state: AppState, event: GameEvent, now: number, more: number,
     key: `event:${event.id}`,
     gameId: event.gameId,
     event,
-    more,
+    more: also.length,
+    ...(also.length > 0 ? { also } : {}),
     at: event.end,
     actBy: Math.min(actBy(state.settings, event.end, now), last > now ? last : event.end),
     done,

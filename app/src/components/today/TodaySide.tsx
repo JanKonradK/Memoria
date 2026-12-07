@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
 import {
   endsOvernight,
@@ -9,7 +9,8 @@ import {
   type TodayWeekItem,
 } from '@memoria/shared';
 import { nextBroadcast } from '../../catch-up-status';
-import { useUI } from '../../ui-store';
+import { useUI, type TodaySideCardId } from '../../ui-store';
+import { moveItem } from '../../util';
 import { GameLogo } from '../GameLogo';
 import { NightMark } from '../NightMark';
 import { TodayCodes } from '../TodayCodes';
@@ -121,6 +122,11 @@ export function TodaySide({
   week: readonly TodayWeekItem[];
 }) {
   const zone = state.settings.localTz;
+  const sideOrder = useUI((ui) => ui.todaySideOrder);
+  const setSideOrder = useUI((ui) => ui.setTodaySideOrder);
+  const codesPinned = useUI((ui) => ui.todayWidgets.includes('codes'));
+  const [dragging, setDragging] = useState<TodaySideCardId | null>(null);
+  const [over, setOver] = useState<TodaySideCardId | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
   const streams = [...games.keys()]
     .map((id) => nextBroadcast(state, id, now))
@@ -145,10 +151,42 @@ export function TodaySide({
   );
   const at = (ms: number, format: string) => DateTime.fromMillis(ms, { zone }).toFormat(format);
 
-  return (
-    <aside className="today-side" aria-label="Coming up">
-      {week.length > 0 && (
-        <section aria-labelledby="today-group-week">
+  const dragProps = (id: TodaySideCardId) => ({
+    draggable: true,
+    'data-dragging': dragging === id ? '' : undefined,
+    'data-drag-over': over === id && dragging !== id ? '' : undefined,
+    onDragStart: (event: React.DragEvent<HTMLElement>) => {
+      setDragging(id);
+      event.dataTransfer.effectAllowed = 'move';
+      event.dataTransfer.setData('text/plain', id);
+    },
+    onDragOver: (event: React.DragEvent<HTMLElement>) => {
+      if (!dragging || dragging === id) return;
+      event.preventDefault();
+      event.dataTransfer.dropEffect = 'move';
+      setOver(id);
+    },
+    onDragLeave: () => {
+      if (over === id) setOver(null);
+    },
+    onDrop: (event: React.DragEvent<HTMLElement>) => {
+      event.preventDefault();
+      const source = (dragging ?? event.dataTransfer.getData('text/plain')) as TodaySideCardId;
+      const next = moveItem(sideOrder, source, id);
+      if (next) setSideOrder(next);
+      setDragging(null);
+      setOver(null);
+    },
+    onDragEnd: () => {
+      setDragging(null);
+      setOver(null);
+    },
+  });
+
+  const sections: Record<TodaySideCardId, ReactNode> = {
+    week:
+      week.length > 0 ? (
+        <section key="week" aria-labelledby="today-group-week" {...dragProps('week')}>
           <h2 id="today-group-week" className="today-side-label">
             This week
           </h2>
@@ -170,9 +208,10 @@ export function TodaySide({
             </button>
           )}
         </section>
-      )}
-      {streams.length > 0 && (
-        <section aria-labelledby="today-side-streams">
+      ) : null,
+    streams:
+      streams.length > 0 ? (
+        <section key="streams" aria-labelledby="today-side-streams" {...dragProps('streams')}>
           <h2 id="today-side-streams" className="today-side-label">
             Livestreams
           </h2>
@@ -195,9 +234,10 @@ export function TodaySide({
             ))}
           </ul>
         </section>
-      )}
-      {starting.length > 0 && (
-        <section aria-labelledby="today-side-starting">
+      ) : null,
+    starting:
+      starting.length > 0 ? (
+        <section key="starting" aria-labelledby="today-side-starting" {...dragProps('starting')}>
           <h2 id="today-side-starting" className="today-side-label">
             {allTomorrow ? 'Starting tomorrow' : 'Starting soon'}
           </h2>
@@ -213,8 +253,17 @@ export function TodaySide({
             ))}
           </ul>
         </section>
-      )}
-      <TodayCodes games={state.games} now={now} />
+      ) : null,
+    codes: codesPinned ? null : (
+      <div key="codes" className="today-side-codes-slot" {...dragProps('codes')}>
+        <TodayCodes games={state.games} now={now} />
+      </div>
+    ),
+  };
+
+  return (
+    <aside className="today-side" aria-label="Coming up">
+      {sideOrder.map((id) => sections[id])}
     </aside>
   );
 }

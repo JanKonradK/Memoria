@@ -4,94 +4,82 @@
    from 640px, a finger keeps 44px targets on a tablet of any size. */
 @custom-variant fine (@media (width >= 40rem) and (pointer: fine));
 
-/* Quiet workspace surfaces. See app/DESIGN.md. */
+/* Porcelain Orrery surfaces (Obsidian Smoked Glass dark / Porcelain Mist light). See app/DESIGN.md. */
 @theme {
-  /* Flat surface levels separate the canvas, panels, and floating controls. */
-  --panel-hi: #151619;
-  --panel-lo: #151619;
+  /* Smoked obsidian surface levels separate the floating canvas, cards, and raised chrome. */
+  --panel-hi: #1a1b20;
+  --panel-lo: #17181d;
 
-  --color-surface-0: #0c0d0f; /* the graphite ground */
-  --color-surface-1: #151619; /* neutral panel */
-  --color-surface-2: #202126; /* hovered / raised chrome */
-  --color-inset: #101114; /* inputs, tube tracks, chip fills, wells */
-  --color-popover: #202126; /* the one genuinely floating surface */
+  --color-surface-0: #121317; /* smoked carbon canvas ground */
+  --color-surface-1: #1a1b20; /* satin obsidian card & tile */
+  --color-surface-2: #23242a; /* hovered / raised graphite chrome */
+  --color-inset: #0d0e11; /* inputs, tube tracks, wells */
+  --color-popover: #23242a; /* floating menus & dialogs */
 
   /* ── Text ramp ─────────────────────────────────────────────────────────────
-     Three steps carry language; `faint` is decorative stroke only. `dim` is
-     lifted from the reference's #63636D (3.2:1 on charcoal) to clear AA 4.5:1
-     for small text — the axe gate in e2e is not negotiable, and a 10px uppercase
-     label at 3.2:1 is the exact failure this ramp exists to prevent. */
-  --color-fg: #f4f4f6;
-  --color-fg-soft: #dcdce2;
-  --color-muted: #9a9aa4;
-  --color-dim: #96969f;
-  --color-faint: #63636d; /* decorative strokes only — never text */
-  --color-fg-invert: #0a0a0b; /* text on a light or filled surface */
+     Three steps carry language; `faint` is decorative stroke only. Every step
+     clears WCAG AA 4.5:1 on both canvas and raised surfaces. */
+  --color-fg: #f3f3f6;
+  --color-fg-soft: #d9dae1;
+  --color-muted: #c5c7d1;
+  --color-dim: #8e909c;
+  --color-faint: #4a4c58; /* decorative strokes only — never text */
+  --color-fg-invert: #121317; /* text on a light or filled surface */
 
   /* ── Urgency ───────────────────────────────────────────────────────────────
-     Countdowns, critical edges, capped tubes. All four clear AA on the charcoal
-     panel, so the base value and its -fg alias are the same colour: the reference
-     palette was tuned for text in the first place. The aliases are kept because
-     ~200 call sites name them. */
-  --color-ok: #46c795;
+     Countdowns, critical edges, capped tubes. All clear AA on obsidian surfaces. */
+  --color-ok: #46d69c;
   --color-ok-fg: var(--color-ok);
-  --color-warn: #f0a83c;
+  --color-warn: #f2b65c;
   --color-warn-fg: var(--color-warn);
-  --color-danger: #ff5a48;
-  --color-danger-fg: var(--color-danger);
-  --color-later: #96969f; /* present, not asking for anything */
-  --color-danger-bg: #241009;
-  --color-warn-bg: #231a08;
+  --color-danger: #ff6b78;
+  --color-danger-fg: #ff7d88;
+  --color-later: #8e909c; /* present, not asking for anything */
+  --color-danger-bg: #2a1418;
+  --color-warn-bg: #271d0e;
 
   /* ── Interaction ───────────────────────────────────────────────────────────
-     The accent marks the selected route, focus, text selection and links, and
-     nothing else: the saturated colour on screen belongs to the games. Players
-     pick it, with a colour palette, in Settings → Appearance (palettes.ts), which
-     re-points these on the root element. These are Memoria's default, Blue;
-     Mono is the text colour. */
-  --color-accent: #80c3ff;
-  --color-accent-2: #80c3ff;
-  --color-accent-fg: #80c3ff;
+     Apple sky blue marks selection, focus, links and primary actions; champagne
+     gold stays quiet for optional brass mark & tags. */
+  --color-accent: #5aaeff;
+  --color-accent-2: #5aaeff;
+  --color-accent-fg: #5aaeff;
   --color-on-accent: #0a0a0b; /* text and thumbs on an accent fill */
-  --color-gold: #d9b871; /* the app mark's own metal, and nothing else */
-  /* The mark's metallic ramp either side of gold: champagne highlight, deep
-     shadow. The logo's gradient only; never text. */
-  --color-gold-hi: #fff6dc;
-  --color-gold-lo: #c99138;
-  --color-rose: #ff6fa5; /* the under-a-day countdown tone (see endTone in util.ts) */
+  --color-gold: #e0c07a;
+  --color-gold-hi: #f4e2b5;
+  --color-gold-lo: #c29a4a;
+  --color-cyan: #5ccfe6;
+  --color-rose: #ff8ab6; /* the under-a-day countdown tone (see endTone in util.ts) */
 
   /* ── Tag hues ──────────────────────────────────────────────────────────────
-     Fixed per kind so a chip is recognisable before it is read. Never
-     grey-on-grey. */
-  --color-tag-event: #5b8def;
-  --color-tag-banner: #c084fc;
-  --color-tag-cycle: #46c795;
-  --color-tag-patch: #938c7b;
-  --color-tag-maintenance: #ff5a48;
-  --color-tag-daily: #f0a83c;
-  --color-tag-weekly: #80f4ff;
+     Fixed per kind so a chip is recognisable before it is read. */
+  --color-tag-event: #7eaaff;
+  --color-tag-banner: #c9a0ff;
+  --color-tag-cycle: #46d69c;
+  --color-tag-patch: #a6a8b2;
+  --color-tag-maintenance: #ff6b78;
+  --color-tag-daily: #f2b65c;
+  --color-tag-weekly: #5ccfe6;
 
   /* ── Overlay ladder ────────────────────────────────────────────────────────
-     Four steps, no more. White at low alpha rather than opaque greys, so a
-     game's wash reads through them. */
-  --color-fill-1: rgba(255, 255, 255, 0.03); /* zones, alternating rows */
-  --color-fill-2: rgba(255, 255, 255, 0.06); /* resting controls */
-  --color-fill-3: rgba(255, 255, 255, 0.1); /* hover */
-  --color-fill-4: rgba(255, 255, 255, 0.16); /* active, selected, pressed */
+     Four cool-pearl steps so game washes breathe cleanly through them. */
+  --color-fill-1: rgba(235, 238, 255, 0.03); /* zones, alternating rows */
+  --color-fill-2: rgba(235, 238, 255, 0.055); /* resting controls */
+  --color-fill-3: rgba(235, 238, 255, 0.085); /* hover */
+  --color-fill-4: rgba(235, 238, 255, 0.12); /* active, selected, pressed */
 
   /* ── Border ladder ─────────────────────────────────────────────────────────
-     Opaque hairlines rather than white alphas: against the graphite ground an alpha
-     edge disappears, and the 1px edge is the only thing giving a panel a shape. */
-  --color-line-hairline: #1c1c21; /* default rule inside chrome */
-  --color-line: #232329; /* panel perimeter */
-  --color-line-edge: #2b2b32; /* emphasised control edge */
-  --color-line-strong: #34343c; /* selected controls, float surfaces */
+     Precision cool-graphite hairlines. */
+  --color-line-hairline: #1e1f25; /* default rule inside chrome */
+  --color-line: #272930; /* panel perimeter */
+  --color-line-edge: #33353f; /* emphasised control edge */
+  --color-line-strong: #454857; /* selected controls, float surfaces */
 
   /* ── Scrims ────────────────────────────────────────────────────────────────
      Darkening, as opposed to the lightening fills above. */
-  --color-scrim-well: rgba(0, 0, 0, 0.35);
-  --color-scrim-veil: rgba(0, 0, 0, 0.6);
-  --color-scrim-modal: rgba(0, 0, 0, 0.85);
+  --color-scrim-well: rgba(6, 7, 10, 0.44);
+  --color-scrim-veil: rgba(6, 7, 10, 0.68);
+  --color-scrim-modal: rgba(6, 7, 10, 0.86);
 
   /* Compatibility aliases keep existing one-off uses resolving. */
   --color-ink: var(--color-surface-0);
@@ -148,19 +136,37 @@
 
   /* The only shadow in the system. Dialogs and popovers — nothing else.
      See the Shadows Float Only Rule. */
-  --shadow-float: 0 18px 44px -22px rgba(0, 0, 0, 0.92);
+  --shadow-float: 0 24px 52px -22px rgba(0, 0, 0, 0.9), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
 
   --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
 }
 
 :root {
   color-scheme: dark;
-  --glass-bg: rgba(32, 33, 38, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.16);
-  --glass-highlight: rgba(255, 255, 255, 0.1);
-  --glass-shadow: 0 12px 32px -12px rgba(0, 0, 0, 0.42);
+  --glass-bg: rgba(26, 27, 32, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.65);
   --glass-blur: 24px;
+  --glass-fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
+  --glass-filter: blur(var(--glass-blur)) saturate(1.4);
+  --scrim-filter: blur(3px);
+  --bar-blur: blur(14px) saturate(1.5);
   --nav-ink: var(--color-accent-fg);
+
+  /* Tactile Apple hardware depth: 1px top specular rim + 1px neutral contact ledge. */
+  --rim-hi: rgb(255 255 255 / 0.08);
+  --ledge: rgb(0 0 0 / 0.5);
+  --sheen: rgb(255 255 255 / 0.035);
+  --pill-fill: var(--color-surface-2);
+  --pill-edge: color-mix(in oklab, var(--color-fg) 9%, transparent);
+  --canvas-edge: color-mix(in oklab, var(--color-fg) 8%, transparent);
+  --tile: var(--color-surface-0);
+  --wash: 13%;
+  --wash-strong: 22%;
+  --wash-row: 7%;
+  --pill-wash: 16%;
+  --shell: var(--color-surface-0);
 
   /* The one motion scale (mirrored in motion.ts). Four lengths: a press or
      hover, a small reveal, a page or panel arriving, and the longest a
@@ -225,74 +231,87 @@
   --desktop-chrome-h: calc(32px * var(--chrome-zoom, 1));
 }
 
-/* Cool neutral light theme; components use the same semantic tokens. */
+/* Porcelain Mist light theme; luminous alabaster canvas with frosted pearl shell. */
 :root[data-theme='light'] {
   color-scheme: light;
-  --glass-bg: rgba(255, 255, 255, 0.82);
-  --glass-border: rgba(255, 255, 255, 0.85);
-  --glass-highlight: rgba(255, 255, 255, 0.7);
-  --glass-shadow: 0 12px 32px -12px rgba(35, 42, 58, 0.22);
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(24, 26, 40, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 18px 38px -16px rgba(24, 26, 40, 0.16);
+  --glass-fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
+
+  --rim-hi: rgb(255 255 255 / 0.92);
+  --ledge: color-mix(in oklab, var(--color-fg) 8%, transparent);
+  --sheen: rgb(255 255 255 / 0.58);
+  --pill-fill: var(--color-surface-1);
+  --pill-edge: var(--color-line-hairline);
+  --canvas-edge: color-mix(in oklab, var(--color-fg) 7%, transparent);
+  --tile: var(--color-surface-1);
+  --wash: 18%;
+  --wash-strong: 30%;
+  --wash-row: 7%;
+  --pill-wash: 12%;
 
   --panel-hi: #ffffff;
-  --panel-lo: #ffffff;
+  --panel-lo: #fafafc;
 
-  --color-surface-0: #f6f7f9;
+  --color-surface-0: #f7f7fa;
   --color-surface-1: #ffffff;
-  --color-surface-2: #f0f1f4;
-  --color-inset: #edeef2;
+  --color-surface-2: #eef0f5;
+  --color-inset: #eceef3;
   --color-popover: #ffffff;
 
-  --color-fg: #202127;
-  --color-fg-soft: #353740;
-  --color-muted: #5b5e69;
-  --color-dim: #656874;
-  --color-faint: #938c7b;
-  --color-fg-invert: #f4f4f6;
+  --color-fg: #1d1d22;
+  --color-fg-soft: #34353d;
+  --color-muted: #43444c;
+  --color-dim: #60616b;
+  --color-faint: #b9bbc6;
+  --color-fg-invert: #f7f7fa;
 
-  --color-ok: #2c7a57;
-  --color-warn: #8a5e0a;
-  --color-warn-fg: #7c5308; /* AA text on tinted warn controls and active rail items. */
-  --color-danger: #b8341f;
-  --color-danger-fg: #9c2b1a; /* AA text on tinted danger controls. */
-  --color-later: #656874;
-  --color-danger-bg: #f6e6e1;
-  --color-warn-bg: #f6edd9;
+  --color-ok: #16784b;
+  --color-ok-fg: #13693f;
+  --color-warn: #935700;
+  --color-warn-fg: #7a4800; /* AA text on tinted warn controls and active rail items. */
+  --color-danger: #c0283b;
+  --color-danger-fg: #a51f31; /* AA text on tinted danger controls. */
+  --color-later: #60616b;
+  --color-danger-bg: #fdecee;
+  --color-warn-bg: #fdf1df;
 
-  --color-accent: #005bbf;
-  --color-accent-2: #005bbf;
-  --color-accent-fg: #005bbf;
+  --color-accent: #0a5bd3;
+  --color-accent-2: #0a5bd3;
+  --color-accent-fg: #0a5bd3;
   --color-on-accent: #f4f4f6;
-  --color-gold: #785b1a;
-  /* On the pale ground the ramp runs ink, bright gold, gold, deep gold, so
-     every stop keeps the mark's edge against #f6f7f9. */
-  --color-gold-hi: #a57c25;
-  --color-gold-lo: #62460f;
-  --color-rose: #b03566;
+  --color-gold: #86651c;
+  --color-gold-hi: #a07a22;
+  --color-gold-lo: #6a4f12;
+  --color-cyan: #0b6b82;
+  --color-rose: #b02a62;
 
-  --color-tag-event: #2f5bb0;
-  --color-tag-banner: #7b3fb5;
-  --color-tag-cycle: #2c7a57;
-  --color-tag-patch: #6a6455;
-  --color-tag-maintenance: #b8341f;
-  --color-tag-daily: #8a5e0a;
-  --color-tag-weekly: #1c6b78;
+  --color-tag-event: #2a5bc4;
+  --color-tag-banner: #7440b8;
+  --color-tag-cycle: #16784b;
+  --color-tag-patch: #686a75;
+  --color-tag-maintenance: #c0283b;
+  --color-tag-daily: #935700;
+  --color-tag-weekly: #0b6b82;
 
-  /* Light-theme fills darken the underlying surface. */
-  --color-fill-1: rgba(25, 23, 19, 0.03);
-  --color-fill-2: rgba(25, 23, 19, 0.06);
-  --color-fill-3: rgba(25, 23, 19, 0.1);
-  --color-fill-4: rgba(25, 23, 19, 0.16);
+  /* Light-theme fills gently shade porcelain without mud. */
+  --color-fill-1: rgba(28, 30, 48, 0.025);
+  --color-fill-2: rgba(28, 30, 48, 0.05);
+  --color-fill-3: rgba(28, 30, 48, 0.085);
+  --color-fill-4: rgba(28, 30, 48, 0.13);
 
-  --color-line-hairline: #e7e8ed;
-  --color-line: #dddfe6;
-  --color-line-edge: #ced1db;
-  --color-line-strong: #babecb;
+  --color-line-hairline: #ebecf1;
+  --color-line: #e1e2e9;
+  --color-line-edge: #cdd0da;
+  --color-line-strong: #b0b3c1;
 
-  --color-scrim-well: rgba(25, 23, 19, 0.08);
-  --color-scrim-veil: rgba(25, 23, 19, 0.35);
-  --color-scrim-modal: rgba(25, 23, 19, 0.55);
+  --color-scrim-well: rgba(24, 26, 40, 0.05);
+  --color-scrim-veil: rgba(24, 26, 40, 0.26);
+  --color-scrim-modal: rgba(24, 26, 40, 0.46);
 
-  --shadow-float: 0 18px 44px -22px rgba(60, 50, 30, 0.35);
+  --shadow-float: 0 22px 48px -22px rgba(24, 26, 40, 0.24), 0 2px 6px -2px rgba(24, 26, 40, 0.08);
 
   --icon-stroke: 1.5;
 }
@@ -323,16 +342,19 @@
 
 html,
 body {
-  background: var(--color-surface-0);
+  background-color: var(--color-surface-0);
   color: var(--color-fg);
   font-family: var(--font-body);
   -webkit-font-smoothing: antialiased;
   -webkit-tap-highlight-color: transparent;
   overscroll-behavior-y: none;
+  scrollbar-color: var(--color-line-strong) transparent;
+  scrollbar-width: thin;
 }
 
 ::selection {
-  background: color-mix(in oklab, var(--color-accent) 30%, transparent);
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  color: var(--color-fg);
 }
 
 /* The caret is the one cursor the player watches while typing a value. */
@@ -763,10 +785,106 @@ input[type='number'] {
 /* Sheets retain a mostly opaque reading surface over softly blurred content. */
 .glass {
   position: relative;
-  background: color-mix(in srgb, var(--color-surface-1) 96%, transparent);
+  background: var(--glass-fill);
   border: 1px solid var(--glass-border);
-  backdrop-filter: blur(var(--glass-blur));
-  -webkit-backdrop-filter: blur(var(--glass-blur));
+  box-shadow: inset 0 1px 0 var(--rim-hi);
+  backdrop-filter: var(--glass-filter);
+}
+.sheet-scrim {
+  backdrop-filter: var(--scrim-filter);
+}
+
+/* Shared Porcelain Orrery primitives: nested pastel-wash envelopes, concentric
+   white/obsidian tiles, semantic delta pills, and crisp Apple metric cards. */
+.envelope {
+  --env-ink: var(--card-ink, var(--color-line-edge));
+  display: grid;
+  gap: 6px;
+  padding: 6px;
+  border-radius: var(--radius-ui-lg);
+  background: color-mix(in oklab, var(--env-ink) var(--wash), var(--color-surface-1));
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    inset 0 0 0 1px color-mix(in oklab, var(--env-ink) 16%, var(--color-line-hairline)),
+    0 1px 0 0 var(--ledge);
+}
+.envelope-tile {
+  border-radius: calc(var(--radius-ui-lg) - 6px);
+  background: var(--tile);
+  padding: 8px 10px;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklab, var(--env-ink) 10%, var(--color-line-hairline)),
+    0 1px 0 0 var(--ledge);
+}
+.envelope-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 -6px -6px;
+  padding: 6px;
+  border-radius: 0 0 var(--radius-ui-lg) var(--radius-ui-lg);
+  background: color-mix(in oklab, var(--env-ink) var(--wash-strong), var(--color-surface-1));
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  padding: 0 9px;
+  border-radius: var(--radius-ui-full);
+  background: var(--tile);
+  box-shadow:
+    inset 0 0 0 1px var(--color-line-hairline),
+    0 1px 0 0 var(--ledge);
+  font-size: var(--text-caption);
+  font-weight: 600;
+  color: var(--color-fg-soft);
+}
+.delta {
+  display: inline-flex;
+  align-items: center;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: var(--radius-ui-full);
+  font-size: var(--text-caption);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  background: color-mix(in oklab, var(--tone, var(--color-accent)) var(--pill-wash), var(--color-surface-1));
+  color: var(--tone-fg, var(--color-accent-fg));
+}
+.delta[data-tone='ok'] {
+  --tone: var(--color-ok);
+  --tone-fg: var(--color-ok-fg);
+}
+.delta[data-tone='warn'] {
+  --tone: var(--color-warn);
+  --tone-fg: var(--color-warn-fg);
+}
+.delta[data-tone='danger'] {
+  --tone: var(--color-danger);
+  --tone-fg: var(--color-danger-fg);
+}
+.delta[data-tone='rose'] {
+  --tone: var(--color-rose);
+  --tone-fg: var(--color-rose);
+}
+.metric {
+  display: grid;
+  gap: 6px;
+  padding: 14px 16px 12px;
+  border-radius: var(--radius-ui-lg);
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    0 0 0 1px var(--color-line-hairline),
+    0 1px 0 0 var(--ledge);
+}
+@supports (corner-shape: superellipse(1.5)) {
+  .envelope,
+  .metric {
+    corner-shape: superellipse(1.5);
+  }
 }
 
 .gold-hairline {
@@ -1225,9 +1343,17 @@ input[type='number'] {
 /* Shared curved controls keep sheets, settings and navigation in one family. */
 .ui-segmented {
   border-radius: var(--radius-ui-full);
-  padding: 4px;
+  padding: 3px;
   max-width: 100%;
-  background: var(--color-fill-2);
+  background: var(--color-inset);
+  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+}
+.ui-pill-thumb {
+  background: var(--pill-fill);
+  box-shadow:
+    inset 0 1px 0 var(--rim-hi),
+    inset 0 0 0 1px var(--pill-edge),
+    0 1px 0 0 var(--ledge);
 }
 .ui-segmented button,
 .ui-segmented button > span:first-child,
@@ -1250,36 +1376,25 @@ input[type='number'] {
     corner-shape: superellipse(1.5);
   }
 }
-/* A blur behind the dock and sheets is recomputed on every scroll frame. On a
-   phone that is the hot path, so touch screens get a solid tint instead. */
-@media (pointer: coarse) {
-  .glass {
-    background: var(--color-surface-1);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-  }
-  .sheet-scrim {
-    backdrop-filter: none;
-  }
-}
-@media (prefers-reduced-transparency: reduce) {
-  .glass {
-    background: var(--color-surface-1);
-    backdrop-filter: none;
-  }
-  .sheet-scrim {
-    backdrop-filter: none;
+/* One unified blur kill switch for touch, reduced transparency, and Android WebView. */
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-filter: none;
+    --glass-fill: var(--color-surface-1);
+    --scrim-filter: none;
+    --bar-blur: none;
+    --look-bar-blur: none;
+    --dock-blur: none;
   }
 }
-/* Blur lives only on fixed chrome (bars, the dock, sheets, notices), never on
-   what scrolls. The Android WebView recomputes it every scroll frame even
-   under a mouse or stylus, so there it is off everywhere; tints stay. */
-:root[data-native='android'] :is(.glass, .sheet-scrim, .page-bar, .app-rail, .rail-shelf, .app-toasts *) {
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-:root[data-native='android'] .glass {
-  background: var(--color-surface-1);
+:root[data-native='android'],
+:root[data-native='android'] [data-look] {
+  --glass-filter: none;
+  --glass-fill: var(--color-surface-1);
+  --scrim-filter: none;
+  --bar-blur: none;
+  --look-bar-blur: none;
+  --dock-blur: none;
 }
 
 @media (max-width: 767px) {
@@ -1301,6 +1416,9 @@ input[type='number'] {
   min-height: calc(var(--control-h) - 10px);
   white-space: normal;
   overflow-wrap: anywhere;
+}
+.ui-segmented.view-switch button {
+  min-height: var(--control-h);
 }
 /* A finger needs the whole 44px, so the segments fill the track edge to edge
    and the edge is drawn inside rather than added around it. */

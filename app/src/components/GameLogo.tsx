@@ -6,15 +6,16 @@ import { LOGO_ART } from '../game-logo-art';
 import { RING_A, RING_B } from '../game-logo-ring';
 import { logoRing } from '../game-logo-colors';
 import { useUI } from '../ui-store';
-import { GAME_GLYPHS, type GlyphId, type LogoStyle } from '../game-glyphs';
+import { GAME_GLYPHS, type GlyphId, type LogoShape, type LogoStyle } from '../game-glyphs';
+import { portraitUrl } from '../game-portraits';
 import '../game-logo.css';
 
 type LogoGame = Pick<Game, 'name' | 'short' | 'color' | 'color2' | 'color3' | 'titleFont'> &
   Partial<Pick<Game, 'id' | 'presetKey'>>;
 
-/** The coin sits inside the ring: its disc in the artwork's 1024 box, and that disc as a share of the logo. */
+/** The coin sits inside the orbital bezel: its disc in the artwork's 1024 box, and that disc as a share of the logo. */
 const COIN_BOX = '116 116 792 792';
-const COIN_SHARE = 792 / 1024;
+const COIN_SHARE = 880 / 1024;
 
 /** Near-black or white, whichever reads better on a coin filled with `fill`. */
 function inkOn(fill: string): string {
@@ -148,6 +149,9 @@ export function GameLogo({
   className = '',
   variant,
   glyph: glyphOverride,
+  portrait: portraitOverride,
+  shape: shapeOverride,
+  pulse: pulseOverride,
 }: {
   game: LogoGame;
   /** Rendered diameter in CSS pixels. */
@@ -156,14 +160,25 @@ export function GameLogo({
   /** Draws this style whatever the player chose (Settings' previews). */
   variant?: LogoStyle;
   glyph?: GlyphId;
+  /** Draws this character portrait whatever the player chose (Settings' character picker). */
+  portrait?: string;
+  /** Draws this silhouette whatever the player chose (Settings' shape picker). */
+  shape?: LogoShape;
+  /** Overrides the pulsing border toggle (Settings' previews). */
+  pulse?: boolean;
 }) {
   const key = logoKey(game);
   const choice = useUI((ui) => ui.gameIcons[key]);
   const defaultStyle = useUI((ui) => ui.logoStyle);
+  const defaultShape = useUI((ui) => ui.logoShape);
+  const defaultPulse = useUI((ui) => ui.logoPulse);
   const logoStyle = variant ?? choice?.style ?? defaultStyle;
+  const logoShape = shapeOverride ?? defaultShape;
+  const logoPulse = pulseOverride ?? defaultPulse;
 
   const [ringA, ringB] = logoRing(game);
   const art = game.presetKey ? LOGO_ART[game.presetKey] : undefined;
+  const portraitSrc = portraitUrl(game.presetKey, portraitOverride ?? choice?.portrait);
   const coin = size * COIN_SHARE;
   // A full name set small enough to fit a list-sized coin is unreadable, so a
   // small coin shows the short name (ZZZ, NTE, WuWa).
@@ -172,8 +187,9 @@ export function GameLogo({
   const body = (
     <>
       <svg viewBox="0 0 1024 1024" className="game-logo-ring">
-        <path d={RING_A} fill={ringA} />
-        <path d={RING_B} fill={ringB} />
+        <circle className="game-logo-track" cx={512} cy={512} r={491} />
+        <path d={RING_A} fill={ringA} style={{ stroke: ringA }} />
+        <path d={RING_B} fill={ringB} style={{ stroke: ringB }} />
       </svg>
       <span className="game-logo-coin">
         <span className="game-logo-face">
@@ -189,6 +205,7 @@ export function GameLogo({
               size={coin * (small ? 0.4 : 0.24)}
             />
           )}
+          {portraitSrc && <img src={portraitSrc} alt="" decoding="async" className="game-logo-portrait" />}
         </span>
       </span>
     </>
@@ -211,13 +228,24 @@ export function GameLogo({
         size={size}
         className={className}
         logoStyle={logoStyle}
+        shape={logoShape}
+        pulse={logoPulse}
         glyph={glyphOverride ?? choice?.glyph ?? 'star'}
         art={art}
         vars={style}
       />
     );
   return (
-    <span data-game-logo data-small={small || undefined} className={`game-logo ${className}`} style={style} aria-hidden>
+    <span
+      data-game-logo
+      data-small={small || undefined}
+      data-portrait={portraitSrc ? '' : undefined}
+      data-shape={logoShape}
+      data-pulse={logoPulse ? '' : undefined}
+      className={`game-logo ${className}`}
+      style={style}
+      aria-hidden
+    >
       {body}
     </span>
   );
@@ -233,6 +261,8 @@ function AltLogo({
   size,
   className,
   logoStyle,
+  shape,
+  pulse,
   glyph,
   art,
   vars,
@@ -241,6 +271,8 @@ function AltLogo({
   size: number;
   className: string;
   logoStyle: Exclude<LogoStyle, 'coin'>;
+  shape: LogoShape;
+  pulse: boolean;
   glyph: GlyphId;
   art: { back: string; backBox: string } | undefined;
   vars: CSSProperties;
@@ -252,6 +284,8 @@ function AltLogo({
     <span
       data-game-logo
       data-logo-style={logoStyle}
+      data-shape={shape}
+      data-pulse={pulse ? '' : undefined}
       data-small={size < 44 || undefined}
       className={`game-logo game-logo-alt ${className}`}
       style={vars}

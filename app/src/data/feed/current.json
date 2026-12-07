@@ -1,208 +1,31 @@
 {
-  "updated": "2026-11-18",
-  "withdrawn": ["seed:endfield:1.5-deep-cold-issue"],
+  "updated": "2026-12-06",
+  "withdrawn": [
+    "seed:endfield:1.5-deep-cold-issue"
+  ],
   "events": [
     {
       "game": "crumble",
-      "name": "Collab 25-Day Check-in",
+      "name": "7-Day / 25-Day Check-in (Sea Fairy Cookie's Rippling Moonlight)",
       "type": "event",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
+      "start": "2026-11-19 15:00",
+      "end": "2026-12-17 13:00",
       "timezone": "UTC+9",
       "dailyTouch": true,
-      "notes": "Daily log-in rewards (growth items). The real end date is not published; it is assumed to run to the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-25day-checkin"
+      "notes": "Daily log-ins; both check-ins count toward the guaranteed Sea Fairy Cookie copies. No end is published; a 25-day check-in needs about four weeks, so the end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18) Still unconfirmed as of Dec 6; silent until a notice states the end.",
+      "sourceKey": "seed:crumble:1.7-checkins",
+      "notify": false
     },
     {
       "game": "crumble",
-      "name": "Digital Circus Tent / Night Circus Tent (collab dungeon)",
+      "name": "Clash of the Crumbs (Crumb Clash launch event)",
       "type": "event",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
+      "start": "2026-11-19 15:00",
+      "end": "2026-12-07 13:00",
       "timezone": "UTC+9",
-      "dailyTouch": true,
-      "notes": "Collab event dungeon entered with tickets that are handed out daily. Hard mode (Night Circus Tent, 50 stages) opened Nov 5. Unused tickets turn into Coins when the event ends. The end is assumed to be the collab end at the Nov 19 maintenance. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-circus-dungeon"
-    },
-    {
-      "game": "crumble",
-      "name": "The Amazing Crumble Circus (collab missions) + Collab Pass",
-      "type": "event",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Mission event played through the collab dungeon, plus a free/paid collab event pass that lasts for the collab. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-circus-missions"
-    },
-    {
-      "game": "crumble",
-      "name": "Flowercopter Pet Pick-up Gacha",
-      "type": "banner",
-      "bannerKind": "other",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "New SSR pet from the Oct 22 update. The start is assumed to be the update; the end is from the wiki countdown. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
-      "sourceKey": "seed:crumble:1.6-flowercopter"
-    },
-    {
-      "game": "crumble",
-      "name": "Get Those Gloinks! summon event",
-      "type": "event",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Collect Gloink Tickets, summon Gloinks in the field and defeat them for rewards. Unused tickets turn into Coins at the end of the collab. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-gloinks"
-    },
-    {
-      "game": "crumble",
-      "name": "That Leaderboard Grind (Readyberry currency event)",
-      "type": "event",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Earns Gamer Concentrate for the Readyberry Special Gacha. The end is assumed to match that gacha. Source: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-leaderboard-grind"
-    },
-    {
-      "game": "crumble",
-      "name": "Readyberry Cookie Special Gacha (TSSR)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "TSSR dimension gacha paid with Gamer Concentrate (KR 랭커의 맛), the currency from the That Leaderboard Grind event. Leftovers convert to Crystals when the gacha ends. The end time comes from the wiki countdown. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
-      "sourceKey": "seed:crumble:1.6-readyberry"
-    },
-    {
-      "game": "crumble",
-      "name": "The Amazing Digital Circus Collab Gacha — Part 1 (Caine · Pomni · Ragatha · Kinger · Bubble)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-10-22 18:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "SP collab Cookies + the Bubble pet, pulled with Digital Circus Tickets (not Crystals). The units cannot be obtained after the collab, and leftover tickets convert to Crystals. Official window Oct 22 – Nov 19. Opened when the 13:00–18:00 maintenance finished. It closes at the Nov 19 maintenance: the official 100-day notice says the tickets work only until that maintenance, and the wiki countdown shows 13:00. Sources: https://cafe.naver.com/cookieruncrumble/55447 (10/22 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
-      "sourceKey": "seed:crumble:1.6-tadc-collab-1"
-    },
-    {
-      "game": "crumble",
-      "name": "OvenBreak × Crumble cross event (OvenBreak 10th anniversary)",
-      "type": "event",
-      "start": "2026-10-26 14:00",
-      "end": "2026-11-30 23:59",
-      "timezone": "UTC+9",
-      "notes": "Missions are played in CookieRun: OvenBreak and the rewards (a limited patch and 2 epic pets) arrive in Crumble by mail. Both games need the same DevPlay account. Source: https://cafe.naver.com/cookieruncrumble/57564",
-      "sourceKey": "seed:crumble:ovenbreak-cross-2026"
-    },
-    {
-      "game": "crumble",
-      "name": "TADC 7-Day Check-in #2 (Gangle Cookie)",
-      "type": "event",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "dailyTouch": true,
-      "notes": "Seven log-ins give collab Cookie Gangle among other rewards. No end date is published; it is assumed to run to the collab end. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-7day-checkin-2"
-    },
-    {
-      "game": "crumble",
-      "name": "Crash! Rumble Arena missions",
-      "type": "event",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Play-mission event for Rumble Arena Season 3. No end date is published; the next update is assumed. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-crash-rumble"
-    },
-    {
-      "game": "crumble",
-      "name": "Jax Cookie Pick-up missions",
-      "type": "event",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Missions that support pulling Jax Cookie in the Part 2 collab gacha. The end is assumed to be the collab end. Source: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6",
-      "sourceKey": "seed:crumble:1.6-jax-pickup-missions"
-    },
-    {
-      "game": "crumble",
-      "name": "The Amazing Digital Circus Collab Gacha — Part 2 (Jax · Zooble · Gangle · Bubble)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 13:00",
-      "timezone": "UTC+9",
-      "notes": "Second collab gacha, separate from Part 1. Uses the same Digital Circus Tickets and closes with Part 1. It opened when the 13:00–15:00 maintenance finished. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
-      "sourceKey": "seed:crumble:1.6-tadc-collab-2"
-    },
-    {
-      "game": "crumble",
-      "name": "Dimensional Rift",
-      "type": "cycle",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 12:00",
-      "timezone": "UTC+9",
-      "notify": false,
-      "notes": "Season 4: opens after clearing Main Stage 424-30. Each season resets with an update; the Season 2 window in the client ended 12:00 KST on the next update day. The end is estimated. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/55740",
-      "sourceKey": "seed:crumble:rift-s4"
-    },
-    {
-      "game": "crumble",
-      "name": "Rumble Arena",
-      "type": "cycle",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-19 12:00",
-      "timezone": "UTC+9",
-      "notify": false,
-      "notes": "Season 3, cross-server PvP on irregular seasons. Season 2 ran Oct 8 14:00 → Oct 21 13:00 KST, so the Season 3 end is a guess. Rumble Medals carry over between seasons. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cafe.naver.com/cookieruncrumble/55740 The Nov 19 patch notes do not announce a Season 4, so Season 3 may run past this estimate.",
-      "sourceKey": "seed:crumble:rumble-s3"
-    },
-    {
-      "game": "crumble",
-      "name": "Arena season",
-      "type": "cycle",
-      "start": "2026-11-05 16:00",
-      "end": "2026-11-19 12:00",
-      "timezone": "UTC+9",
-      "notify": false,
-      "notes": "Season 8 (counted from Season 6 = Oct 8–22 in the client calendar). Two-week seasons run Thursday 16:00 → Thursday 12:00 KST, then settle 12:00–16:00. Pays Crystals by tier. Estimated dates. Sources: https://eog.gg/games/cookierun-crumble/ (client calendar); https://cafe.naver.com/cookieruncrumble/41521",
-      "sourceKey": "seed:crumble:arena-2026-11-05"
-    },
-    {
-      "game": "crumble",
-      "name": "Launch 100-Day login gift",
-      "type": "event",
-      "start": "2026-11-06 19:00",
-      "end": "2026-11-18 23:59",
-      "timezone": "UTC+9",
-      "notes": "Log in once to get, by mail: Gamer Concentrate 6,000, Digital Circus Tickets 100, Rainbow Coating Syrup 5,000, Pick-up Pet Tickets 100, Chocosteel 100, Metal Syrup 50, 1-h Auto Hunt Basic Innovite 100. Gamer Concentrate and Circus Tickets work only until the Nov 19 maintenance. Source: https://cafe.naver.com/cookieruncrumble/60441",
-      "sourceKey": "seed:crumble:100-day-gift"
-    },
-    {
-      "game": "crumble",
-      "name": "Cherry Cola Cookie Pick-up Gacha (rerun)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-12 00:00",
-      "end": "2026-11-19 13:00",
-      "dateOnly": true,
-      "timezone": "UTC+9",
-      "notes": "Official rerun window: Nov 12 – Nov 19. No switch hour is published (it follows Pinot Noir, Nov 5–12). The wiki countdown closes it at 2026-11-19 13:00 KST. Sources: https://cafe.naver.com/cookieruncrumble/59775 (11/5 patch notes); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.6; https://cookierun.wiki/w/Gacha_(Crumble) (countdown to 2026-11-19 13:00 GMT+9)",
-      "sourceKey": "seed:crumble:1.6-cherry-cola-rerun"
-    },
-    {
-      "game": "crumble",
-      "name": "Nov 19 update maintenance (Crumb Clash)",
-      "type": "maintenance",
-      "start": "2026-11-19 13:00",
-      "end": "2026-11-19 15:00",
-      "timezone": "UTC+9",
-      "notes": "The official Nov 19 patch notes confirm the update: Crumb Clash, Moonlight Cookie's Crescent Guardian, Sea Fairy Cookie's Rippling Moonlight, Main Stages to 444-30, Dimensional Rift Season 5. The notes give no maintenance hours; recent maintenances ran 13:00–15:00 (Nov 5) and 13:00–18:00 (Oct 22), and Digital Circus Tickets and Gamer Concentrate only work until it starts. Estimated times. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://cafe.naver.com/cookieruncrumble/60441",
-      "sourceKey": "seed:crumble:2026-11-19-maint"
+      "notes": "Play Crumb Clash and collect Portal Stones. No end date is published. The end is assumed to be when Pre-Season battles close (Dec 7 13:00 KST, per the EOG.GG client calendar). Sources: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://cookierun.wiki/w/Patch_Notes_(Crumble)/1.7; https://eog.gg/games/cookierun-crumble/",
+      "sourceKey": "seed:crumble:1.7-clash-of-the-crumbs",
+      "notify": false
     },
     {
       "game": "crumble",
@@ -212,7 +35,7 @@
       "start": "2026-11-19 15:00",
       "end": "2026-12-17 13:00",
       "timezone": "UTC+9",
-      "notes": "TSSR Light Support. Paid with Moonlit Dreams from the Moon's Protection event; leftovers turn into Crystals by mail when the gacha ends. No end date is published; earlier TSSR special gachas mostly ran four weeks, so the end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
+      "notes": "TSSR Light Support. Paid with Moonlit Dreams from the Moon's Protection event; leftovers turn into Crystals by mail when the gacha ends. The end is now confirmed by the wiki countdown (\"December 17, 2026 04:00:00 AM UTC\" = Dec 17 13:00 KST). Sources: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://cookierun.wiki/w/Gacha_(Crumble)",
       "sourceKey": "seed:crumble:1.7-moonlight-gacha"
     },
     {
@@ -227,24 +50,25 @@
     },
     {
       "game": "crumble",
+      "name": "New Pet Pick-up Gacha (Night Sky Suncatcher · Wave Drop)",
+      "type": "banner",
+      "bannerKind": "other",
+      "start": "2026-11-19 15:00",
+      "end": "2026-12-17 13:00",
+      "timezone": "UTC+9",
+      "notes": "Two new SSR pets: Dreamcatcher's Night Sky Suncatcher (Chain Synergy) and Wave Drop (shields at the start of battle). The wiki lists \"Dreamcatcher's Night Sky Suncatcher Pick-up Gacha\" with a countdown to \"December 17, 2026 04:00:00 AM UTC\" (= Dec 17 13:00 KST), which confirms the end. The start is assumed to be the Nov 19 update. Sources: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://cookierun.wiki/w/Gacha_(Crumble)",
+      "sourceKey": "seed:crumble:1.7-pet-pickup"
+    },
+    {
+      "game": "crumble",
       "name": "Sea's Yearning (Sea Fairy Cookie mission event)",
       "type": "event",
       "start": "2026-11-19 15:00",
       "end": "2026-12-17 13:00",
       "timezone": "UTC+9",
-      "notes": "Earn Sea's Yearning mission points to get Sea Fairy Cookie's Rippling Moonlight (TSSR Water Ranged). With the 7-Day and 25-Day Check-ins it gives up to 3 guaranteed copies. The end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
-      "sourceKey": "seed:crumble:1.7-seas-yearning"
-    },
-    {
-      "game": "crumble",
-      "name": "7-Day / 25-Day Check-in (Sea Fairy Cookie's Rippling Moonlight)",
-      "type": "event",
-      "start": "2026-11-19 15:00",
-      "end": "2026-12-17 13:00",
-      "timezone": "UTC+9",
-      "dailyTouch": true,
-      "notes": "Daily log-ins; both check-ins count toward the guaranteed Sea Fairy Cookie copies. No end is published; a 25-day check-in needs about four weeks, so the end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
-      "sourceKey": "seed:crumble:1.7-checkins"
+      "notes": "Earn Sea's Yearning mission points to get Sea Fairy Cookie's Rippling Moonlight (TSSR Water Ranged). With the 7-Day and 25-Day Check-ins it gives up to 3 guaranteed copies. The end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18) Still unconfirmed as of Dec 6; silent until a notice states the end.",
+      "sourceKey": "seed:crumble:1.7-seas-yearning",
+      "notify": false
     },
     {
       "game": "crumble",
@@ -269,38 +93,6 @@
     },
     {
       "game": "crumble",
-      "name": "New Pet Pick-up Gacha (Night Sky Suncatcher · Wave Drop)",
-      "type": "banner",
-      "bannerKind": "other",
-      "start": "2026-11-19 15:00",
-      "end": "2026-12-17 13:00",
-      "timezone": "UTC+9",
-      "notes": "Two new SSR pets: Dreamcatcher's Night Sky Suncatcher (Chain Synergy) and Wave Drop (shields at the start of battle). The notes list them as new pets but do not name the pick-up banner; it is assumed from earlier updates, as are the dates. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
-      "sourceKey": "seed:crumble:1.7-pet-pickup"
-    },
-    {
-      "game": "crumble",
-      "name": "Clash of the Crumbs (Crumb Clash launch event)",
-      "type": "event",
-      "start": "2026-11-19 15:00",
-      "end": "2026-12-08 15:00",
-      "timezone": "UTC+9",
-      "notes": "Play Crumb Clash and collect Portal Stones. The end is assumed to be when the first season stops taking battles. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
-      "sourceKey": "seed:crumble:1.7-clash-of-the-crumbs"
-    },
-    {
-      "game": "crumble",
-      "name": "Crumb Clash",
-      "type": "cycle",
-      "start": "2026-11-19 15:00",
-      "end": "2026-12-08 15:00",
-      "timezone": "UTC+9",
-      "notify": false,
-      "notes": "Season 1 of the new cross-server mode: claim and hold Portals with Bear Jelly Temps, earn Region Points, win Promotion Matches within 24 hours to move up. Seasons run 3 weeks then break for 1; the last 2 days only tally, so battles stop here, rewards by final Region and rank follow about Dec 10 and Season 2 should open about Dec 17. Portal rewards past their cap are lost. Estimated dates. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
-      "sourceKey": "seed:crumble:crumb-clash-s1"
-    },
-    {
-      "game": "crumble",
       "name": "Sugar Rune Artisan event",
       "type": "event",
       "start": "2026-11-19 15:00",
@@ -311,13 +103,24 @@
     },
     {
       "game": "crumble",
+      "name": "Crumb Clash",
+      "type": "cycle",
+      "start": "2026-11-19 15:00",
+      "end": "2026-12-07 13:00",
+      "timezone": "UTC+9",
+      "notify": false,
+      "notes": "The first Crumb Clash window is a Pre-Season, not Season 1. Battles close Dec 7 13:00 KST, the Pre-Season ends Dec 9 13:00 KST (rewards), and Season 1 opens Dec 17. Seasons run 3 weeks, then a 1-week break; the last 2 days only tally. These dates come from a summary of the EOG.GG client calendar, not an official notice, so the row stays silent.",
+      "sourceKey": "seed:crumble:crumb-clash-s1"
+    },
+    {
+      "game": "crumble",
       "name": "Dimensional Rift",
       "type": "cycle",
       "start": "2026-11-19 15:00",
-      "end": "2026-12-03 12:00",
+      "end": "2026-12-03 13:00",
       "timezone": "UTC+9",
       "notify": false,
-      "notes": "Season 5: opens after clearing Main Stage 444-30, with harder stages throughout. Each season resets with an update, so the end is estimated. Source: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18)",
+      "notes": "Season 5: opens after clearing Main Stage 444-30, with harder stages throughout. Seasons reset with an update; Season 6 started with the Dec 3 update, so Season 5 is taken to close when the Dec 3 maintenance began (13:00 KST). Sources: official Nov 19 patch notes, CookieRun: Crumble Discord #dev-updates (posted 2026-11-18); https://eog.gg/games/cookierun-crumble/",
       "sourceKey": "seed:crumble:rift-s5"
     },
     {
@@ -332,139 +135,60 @@
       "sourceKey": "seed:crumble:arena-2026-11-19"
     },
     {
-      "game": "endfield",
-      "name": "Yuanyuan’s Blazing Stoves",
-      "type": "event",
-      "start": "2026-10-14 23:00",
-      "end": "2026-11-24 17:00",
-      "reward": 1000,
-      "notes": "Session Tasks close with the version; Inn Milestone rewards stay claimable.",
-      "sourceKey": "seed:endfield:1.6-blazing-stoves"
+      "game": "crumble",
+      "timezone": "UTC+9",
+      "name": "Dec 3 update maintenance (v1.8)",
+      "type": "maintenance",
+      "start": "2026-12-03 13:00",
+      "end": "2026-12-03 16:00",
+      "notes": "Official @CRCrumbleEN: maintenance \"12/3 13:00 – 16:00 (GMT+9)\" (search snippet; the post itself could not be opened). v1.8 adds Cinnamon Cookie, raises the Cookie level cap 120 → 140 and Resolve 2,000 → 2,500, and extends Main Stages and Daily Dungeons.",
+      "sourceKey": "seed:crumble:2026-12-03-maint"
     },
     {
-      "game": "endfield",
-      "name": "1.6 compensation mails — claim",
-      "type": "event",
-      "start": "2026-10-14 23:00",
-      "end": "2026-11-24 17:00",
-      "reward": 1800,
-      "notes": "Two mails (900 + 900) expire at the next version maintenance.",
-      "sourceKey": "seed:endfield:1.6-compensation"
-    },
-    {
-      "game": "endfield",
-      "name": "Protocol Pass: Ink Scroll — season end",
-      "type": "event",
-      "start": "2026-10-14 23:00",
-      "end": "2026-11-24 17:00",
-      "notes": "Claim pass rewards before the version 1.7 maintenance.",
-      "sourceKey": "seed:endfield:1.6-protocol-pass"
-    },
-    {
-      "game": "endfield",
-      "name": "Carly’s Verdant Anthology",
-      "type": "event",
-      "start": "2026-10-22 12:00",
-      "end": "2026-11-05 04:00",
-      "notes": "",
-      "sourceKey": "seed:endfield:1.6-carly-anthology"
-    },
-    {
-      "game": "endfield",
-      "name": "Monumental Etching: Forest of Maras",
-      "type": "event",
-      "start": "2026-10-22 12:00",
-      "end": "2026-11-05 04:00",
-      "notes": "",
-      "sourceKey": "seed:endfield:1.6-forest-of-maras"
-    },
-    {
-      "game": "endfield",
-      "name": "Contingency Readiness",
-      "type": "event",
-      "start": "2026-10-29 04:00",
-      "end": "2026-11-05 04:00",
-      "dailyTouch": true,
-      "notes": "Daily missions reward Sanity Usage Permits and Emergency Sanity Boosters.",
-      "sourceKey": "seed:endfield:1.6-contingency-readiness"
-    },
-    {
-      "game": "endfield",
-      "name": "Arena of Games",
-      "type": "event",
-      "start": "2026-10-29 12:00",
-      "end": "2026-11-19 04:00",
-      "reward": 1200,
-      "notes": "New content November 11 at 04:00.",
-      "sourceKey": "seed:endfield:1.6-arena-of-games"
-    },
-    {
-      "game": "endfield",
-      "name": "Ancestral Spring Flows Anew — Tangtang rerun",
+      "game": "crumble",
+      "timezone": "UTC+9",
+      "name": "Cinnamon Cookie Pick-up Gacha",
       "type": "banner",
       "bannerKind": "character",
-      "start": "2026-10-29 12:00",
-      "end": "2026-11-19 11:59",
-      "notes": "RE-Factor Headhunting #1; guaranteed Tangtang within 120 attempts.",
-      "sourceKey": "seed:endfield:1.6-tangtang"
+      "start": "2026-12-03 16:00",
+      "end": "2026-12-17 13:00",
+      "notes": "New Cookie from the Dec 3 update. The end is the wiki countdown (\"December 17, 2026 04:00:00 AM UTC\" = Dec 17 13:00 KST); the start is assumed to be the end of the Dec 3 maintenance. Grade and the Dec 3 events (crumb.gg counts 4 new ones) are not published in any source reachable here.",
+      "sourceKey": "seed:crumble:1.8-cinnamon-pickup",
+      "notify": false
     },
     {
-      "game": "endfield",
-      "name": "Tender Sprig Issue — Brigand’s Calling rerun",
-      "type": "banner",
-      "bannerKind": "weapon",
-      "start": "2026-10-29 12:00",
-      "end": "2026-11-19 11:59",
-      "notes": "RE-Factor Issue #1.",
-      "sourceKey": "seed:endfield:1.6-tender-sprig"
+      "game": "crumble",
+      "timezone": "UTC+9",
+      "name": "Arena season",
+      "type": "cycle",
+      "start": "2026-12-03 16:00",
+      "end": "2026-12-17 12:00",
+      "notify": false,
+      "notes": "Season 10. Two-week seasons run Thursday 16:00 → Thursday 12:00 KST, then settle 12:00–16:00 (the client schedules them through Jan 2028). Estimated dates.",
+      "sourceKey": "seed:crumble:arena-2026-12-03"
     },
     {
-      "game": "endfield",
-      "name": "New Era for the Myriad Souls — web event",
-      "type": "event",
-      "start": "2026-10-31 12:00",
-      "end": "2026-11-14 04:00",
-      "notes": "",
-      "sourceKey": "seed:endfield:1.6-myriad-souls"
+      "game": "crumble",
+      "timezone": "UTC+9",
+      "name": "Dimensional Rift",
+      "type": "cycle",
+      "start": "2026-12-03 16:00",
+      "end": "2026-12-17 13:00",
+      "notify": false,
+      "notes": "Season 6, opened with the Dec 3 update (EOG client calendar: \"From 3 Dec 2026, 04:30 UTC\"). Seasons reset with an update; the next one is assumed to be Dec 17, when the current gachas end, so the end is estimated.",
+      "sourceKey": "seed:crumble:rift-s6"
     },
     {
-      "game": "endfield",
-      "name": "The Hearth Fire Beckons the Starry Flow — Argent Flow",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
-      "notes": "Runs until the version 1.7 maintenance.",
-      "sourceKey": "seed:endfield:1.6-argent-flow"
-    },
-    {
-      "game": "endfield",
-      "name": "Back to the Rustics",
-      "type": "event",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
-      "reward": 600,
-      "notes": "Argent Flow side mission; still playable from Missions after the event page goes.",
-      "sourceKey": "seed:endfield:1.6-back-to-the-rustics"
-    },
-    {
-      "game": "endfield",
-      "name": "Contingency Contract: Indigo Experimental Operation",
-      "type": "event",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
-      "notes": "New content November 12 at 12:00. Vitrified Indigo is spent in Secret Sanctuary.",
-      "sourceKey": "seed:endfield:1.6-contingency-contract"
-    },
-    {
-      "game": "endfield",
-      "name": "Combat Drills: Argent Flow",
-      "type": "event",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
-      "reward": 100,
-      "notes": "Trial stage with the preset team; claim in the Event Center.",
-      "sourceKey": "seed:endfield:1.6-drills-argent-flow"
+      "game": "crumble",
+      "timezone": "UTC+9",
+      "name": "Crumb Clash",
+      "type": "cycle",
+      "start": "2026-12-17 00:00",
+      "end": "2027-01-07 23:59",
+      "dateOnly": true,
+      "notify": false,
+      "notes": "Season 1, after the Pre-Season. Only the start date is known (\"Season 1 starts December 17\", EOG client calendar summary); the hour and the end are not published. The end is a placeholder from the published 3-weeks-on, 1-week-off format, so the row stays silent.",
+      "sourceKey": "seed:crumble:crumb-clash-season-1"
     },
     {
       "game": "endfield",
@@ -478,43 +202,211 @@
     },
     {
       "game": "endfield",
-      "name": "The Stars Are With Me — sign-in",
+      "name": "Array Building: Mend the Old Gash",
       "type": "event",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
+      "start": "2026-11-24 23:00",
+      "end": "2027-01-06 17:00",
+      "reward": 1000,
+      "notes": "Building event for the whole version.",
+      "sourceKey": "seed:endfield:1.7-array-building"
+    },
+    {
+      "game": "endfield",
+      "name": "Caps! Shrooms! FUNGI!",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-23 12:00",
+      "reward": 1200,
+      "notes": "Old Dam guide event; also pays Mark of Perseverance.",
+      "sourceKey": "seed:endfield:1.7-caps-shrooms-fungi"
+    },
+    {
+      "game": "endfield",
+      "name": "1.7 compensation mails — claim",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2027-01-06 17:00",
+      "reward": 1800,
+      "notes": "Two mails (900 + 900 Oroberyl) expire at the next version maintenance.",
+      "sourceKey": "seed:endfield:1.7-compensation"
+    },
+    {
+      "game": "endfield",
+      "name": "Combat Drills: Kay",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-23 11:59",
+      "reward": 100,
+      "notes": "Trial stage with the preset team; available while Kay’s Chartered Headhunting runs.",
+      "sourceKey": "seed:endfield:1.7-drills-kay"
+    },
+    {
+      "game": "endfield",
+      "name": "Floaty Traveler Issue — Delivery Guaranteed rerun",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-16 11:59",
+      "notes": "RE-Factor Issue #1.",
+      "sourceKey": "seed:endfield:1.7-floaty-traveler"
+    },
+    {
+      "game": "endfield",
+      "name": "To Every Wish Adrift — Gilberta rerun",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-16 11:59",
+      "notes": "RE-Factor Headhunting #1.",
+      "sourceKey": "seed:endfield:1.7-gilberta"
+    },
+    {
+      "game": "endfield",
+      "name": "I Dream of Honey Waffles",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2027-01-06 17:00",
+      "reward": 600,
+      "notes": "Story event for the whole version.",
+      "sourceKey": "seed:endfield:1.7-honey-waffles"
+    },
+    {
+      "game": "endfield",
+      "name": "Anvil, Backpack, Plus A Pot o’Honey — Kay",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-23 11:59",
+      "notes": "Chartered Headhunting; new 6★ Kay.",
+      "sourceKey": "seed:endfield:1.7-kay"
+    },
+    {
+      "game": "endfield",
+      "name": "Protocol Pass: Shroom World — season end",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2027-01-06 17:00",
+      "notes": "Claim pass rewards before the next version maintenance. Raid Comet (6★ Polearm) is the pass weapon.",
+      "sourceKey": "seed:endfield:1.7-protocol-pass"
+    },
+    {
+      "game": "endfield",
+      "name": "Roaming Wilderpaw — sign-in",
+      "type": "event",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-23 11:59",
       "dailyTouch": true,
-      "notes": "5 HH Permits. Five HH Permits over seven sign-ins.",
-      "sourceKey": "seed:endfield:1.6-stars-with-me"
+      "notes": "Seven sign-ins, including 5 Roaming Wilderpaw HH Permits.",
+      "sourceKey": "seed:endfield:1.7-wilderpaw-sign-in"
     },
     {
       "game": "endfield",
       "name": "Echoes of War",
       "type": "cycle",
-      "start": "2026-11-05 12:00",
-      "end": "2026-11-24 17:00",
+      "start": "2026-11-24 23:00",
+      "end": "2026-12-16 11:59",
       "reward": 300,
-      "notes": "Season of Fervor; three cycles, flipping November 12 and 19 at 04:00.",
-      "sourceKey": "seed:endfield:eow-1.6-fervor"
+      "notes": "Season of Scattering. 300 Oroberyl for clearing the new stages on Normal.",
+      "sourceKey": "seed:endfield:eow-1.7-scattering"
+    },
+    {
+      "game": "endfield",
+      "name": "Monumental Revelation: Tyranny",
+      "type": "event",
+      "start": "2026-12-02 12:00",
+      "end": "2026-12-23 04:00",
+      "reward": 1200,
+      "notes": "Umbral Monument challenge; new content December 9 at 04:00. Also pays an Advanced Progression Selection Crate II.",
+      "sourceKey": "seed:endfield:1.7-tyranny"
     },
     {
       "game": "endfield",
       "name": "Sanity Supply",
       "type": "event",
-      "start": "2026-11-18 04:00",
-      "end": "2026-11-24 17:00",
+      "start": "2026-12-09 04:00",
+      "end": "2026-12-16 04:00",
       "dailyTouch": true,
-      "notes": "Daily missions pay Sanity Usage Permits and Emergency Sanity Boosters. Asia closes November 25 at 04:00 (UTC+8).",
-      "sourceKey": "seed:endfield:1.6-sanity-supply"
+      "notes": "Daily missions pay Sanity Usage Permits and Emergency Sanity Boosters.",
+      "sourceKey": "seed:endfield:1.7-sanity-supply-1"
     },
     {
       "game": "endfield",
-      "name": "v1.7 update maintenance",
+      "name": "Lucky Carrot’s Games of Wonder",
+      "type": "event",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "reward": 1000,
+      "notes": "Card games; Oroberyl via Carrot Payper and the Souvenir Exchange. New content December 23 at 04:00.",
+      "sourceKey": "seed:endfield:1.7-lucky-carrot"
+    },
+    {
+      "game": "endfield",
+      "name": "RISE! MEGA ARENA!",
+      "type": "event",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "reward": 1200,
+      "notes": "Two-Operator arena; new content December 18 at 04:00.",
+      "sourceKey": "seed:endfield:1.7-mega-arena"
+    },
+    {
+      "game": "endfield",
+      "name": "Workers’ Guards: Roll Call — free Mimino",
+      "type": "event",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "notes": "Free 5★ Mimino and her 5★ Handcannon Star of Tomorrow, both at max Potential.",
+      "sourceKey": "seed:endfield:1.7-roll-call"
+    },
+    {
+      "game": "endfield",
+      "name": "Precious Scarlet — Rossi rerun",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "notes": "RE-Factor Headhunting #1. Runs until the next version maintenance.",
+      "sourceKey": "seed:endfield:1.7-rossi"
+    },
+    {
+      "game": "endfield",
+      "name": "Scarlet Claws Issue — Lupine Scarlet rerun",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "notes": "RE-Factor Issue #1. Runs until the next version maintenance.",
+      "sourceKey": "seed:endfield:1.7-scarlet-claws"
+    },
+    {
+      "game": "endfield",
+      "name": "Echoes of War",
+      "type": "cycle",
+      "start": "2026-12-16 12:00",
+      "end": "2027-01-06 17:00",
+      "reward": 300,
+      "notes": "Season of Wariness. 300 Oroberyl for clearing the new stages on Normal.",
+      "sourceKey": "seed:endfield:eow-1.7-wariness"
+    },
+    {
+      "game": "endfield",
+      "name": "Sanity Supply",
+      "type": "event",
+      "start": "2026-12-31 04:00",
+      "end": "2027-01-06 17:00",
+      "dailyTouch": true,
+      "notes": "Daily missions pay Sanity Usage Permits and Emergency Sanity Boosters. Asia closes January 7 at 04:00.",
+      "sourceKey": "seed:endfield:1.7-sanity-supply-2"
+    },
+    {
+      "game": "endfield",
+      "name": "Next version update maintenance",
       "type": "maintenance",
-      "start": "2026-11-24 17:00",
-      "end": "2026-11-24 23:00",
+      "start": "2027-01-06 17:00",
+      "end": "2027-01-06 23:00",
       "notify": false,
-      "notes": "Estimated dates: the 1.6 notes close Americas/Europe rows at November 24 17:00; Asia November 25 06:00–12:00 (UTC+8).",
-      "sourceKey": "seed:endfield:1.7-maint"
+      "notes": "Estimated hours: the 1.7 notes close Americas/Europe rows at January 6 17:00; the 6-hour length is copied from 1.7. Version number and date not announced.",
+      "sourceKey": "seed:endfield:1.8-maint"
     },
     {
       "game": "genshin",
@@ -539,36 +431,28 @@
     },
     {
       "game": "genshin",
-      "name": "v7.2 update maintenance",
-      "type": "maintenance",
-      "start": "2026-11-04 06:00",
-      "end": "2026-11-04 11:00",
-      "timezone": "UTC+8",
-      "notes": "300 Primogems maintenance compensation by mail.",
-      "sourceKey": "seed:genshin:7.2-maint"
-    },
-    {
-      "game": "genshin",
       "name": "The Forge Realm's Temper: Endless Swarm",
       "type": "event",
       "start": "2026-11-04 11:00",
-      "end": "2026-12-15 14:59",
+      "end": "2026-12-16 06:00",
       "startTimezone": "UTC+8",
       "notify": false,
-      "notes": "TCG challenge stages at The Cat’s Tail. Requires Adventure Rank 32. The notice says it runs all of Version 7.2, so the end is estimated.",
-      "sourceKey": "genshin:20834"
+      "notes": "TCG challenge stages at The Cat’s Tail. Requires Adventure Rank 32. Runs all of Version 7.2, which ends at the 7.3 update; the close is estimated from the 12-16 06:00 (UTC+8) update.",
+      "sourceKey": "genshin:20834",
+      "endTimezone": "UTC+8"
     },
     {
       "game": "genshin",
       "name": "The Grand Defense: Defy the Unjust Judgment",
       "type": "event",
       "start": "2026-11-04 11:00",
-      "end": "2026-12-15 14:59",
+      "end": "2026-12-16 06:00",
       "startTimezone": "UTC+8",
       "notify": false,
-      "notes": "Invite a 4★ character of your choice. Requires Adventure Rank 20 and Archon Quest Chapter VII Act IV. The notice says it runs all of Version 7.2, so the end is estimated.",
+      "notes": "Invite a 4★ character of your choice (Amber, Xiangling, Thoma, Collei, Lynette, Kachina, Aino or Alyosha). Requires Adventure Rank 20 and Archon Quest Chapter VII Act IV. Runs all of Version 7.2, which ends at the 7.3 update; the close is estimated from the 12-16 06:00 (UTC+8) update.",
       "sourceKey": "genshin:21969",
-      "flagship": true
+      "flagship": true,
+      "endTimezone": "UTC+8"
     },
     {
       "game": "genshin",
@@ -617,27 +501,6 @@
     },
     {
       "game": "genshin",
-      "name": "Epitome Invocation — Starsealed Edict / Splendor of Tranquil Waters",
-      "type": "banner",
-      "bannerKind": "weapon",
-      "start": "2026-11-04 11:00",
-      "end": "2026-11-24 17:59",
-      "startTimezone": "UTC+8",
-      "notes": "",
-      "sourceKey": "genshin:21977"
-    },
-    {
-      "game": "genshin",
-      "name": "Log in for 7.2 fix compensation",
-      "type": "event",
-      "start": "2026-11-04 11:00",
-      "end": "2026-11-07 06:00",
-      "timezone": "UTC+8",
-      "notes": "300 Primogems by mail for Adventure Rank 5 and above. Claim mail within 30 days.",
-      "sourceKey": "genshin:21988"
-    },
-    {
-      "game": "genshin",
       "name": "Wonderland Treasures: Polyphonic Harmony",
       "type": "banner",
       "category": "miliastra",
@@ -673,39 +536,6 @@
     },
     {
       "game": "genshin",
-      "name": "Chanson of Many Waters — Furina rerun",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-04 11:00",
-      "end": "2026-11-24 17:59",
-      "startTimezone": "UTC+8",
-      "notes": "4★: Valeriy (new), Charlotte, Rosaria. Official notice ann 21998.",
-      "sourceKey": "seed:genshin:7.2-furina"
-    },
-    {
-      "game": "genshin",
-      "name": "Myriad Patterns Unfold — Mitya",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-04 11:00",
-      "end": "2026-11-24 17:59",
-      "startTimezone": "UTC+8",
-      "notes": "New 5★ Electro. 4★: Valeriy (new), Charlotte, Rosaria. Official notice ann 21997.",
-      "sourceKey": "seed:genshin:7.2-mitya"
-    },
-    {
-      "game": "genshin",
-      "name": "Character trials — Mitya, Furina",
-      "type": "event",
-      "start": "2026-11-04 11:00",
-      "end": "2026-11-24 17:59",
-      "startTimezone": "UTC+8",
-      "reward": 40,
-      "notes": "Try each featured character once from the banner page for 20 Primogems each. Claimable until the banner closes.",
-      "sourceKey": "seed:genshin:7.2-p1-trials"
-    },
-    {
-      "game": "genshin",
       "name": "Miliastra Wonderland: Polyphonic Season — Play Phase",
       "type": "event",
       "category": "miliastra",
@@ -736,23 +566,21 @@
     },
     {
       "game": "genshin",
-      "name": "Stress Block Smashing Project",
+      "name": "Genius Invokation TCG Heated Battle Mode: Sprinting Stratagems",
       "type": "event",
-      "start": "2026-11-20 10:00",
-      "end": "2026-11-30 03:59",
-      "notify": false,
-      "notes": "Block-smashing minigame. Dates from Game8; the 10:00 open follows the 7.x mid-version notices. Estimated.",
-      "sourceKey": "seed:genshin:7.2-stress-block"
+      "start": "2026-11-21 10:00",
+      "end": "2026-12-07 03:59",
+      "notes": "Special-rule TCG duels at The Cat’s Tail Invitation Board. Requires Adventure Rank 32 and the World Quest \"Battlefield of Dice, Cats, and Cards\".",
+      "sourceKey": "genshin:20663"
     },
     {
       "game": "genshin",
-      "name": "Chronicled Wish — Natlan",
+      "name": "Chronicled Wish — Names Forged Beneath Blazing Skies (Natlan)",
       "type": "banner",
       "bannerKind": "character",
       "start": "2026-11-24 18:00",
       "end": "2026-12-15 14:59",
-      "notify": false,
-      "notes": "5★: Varesa, Chasca, Xilonen, Mualani, Kinich and their signature weapons. Dates from Game8; times assumed to match phase 2.",
+      "notes": "5★: Varesa, Chasca, Xilonen, Mualani, Kinich and their signature weapons. 4★: Ifa, Iansan, Ororon, Kachina.",
       "sourceKey": "seed:genshin:7.2-chronicled-natlan"
     },
     {
@@ -762,19 +590,17 @@
       "bannerKind": "weapon",
       "start": "2026-11-24 18:00",
       "end": "2026-12-15 14:59",
-      "notify": false,
-      "notes": "Weapons as Game8 shows them; times follow the 7.0 and 7.1 phase 2 notices. Confirm against the official notice.",
+      "notes": "4★: Portable Power Saw, Range Gauge, Sacrificial Sword, Favonius Lance, Eye of Perception.",
       "sourceKey": "seed:genshin:7.2-p2-epitome"
     },
     {
       "game": "genshin",
-      "name": "Linnea (phase 2)",
+      "name": "Ya-hoho! Compendium — Linnea rerun (phase 2)",
       "type": "banner",
       "bannerKind": "character",
       "start": "2026-11-24 18:00",
       "end": "2026-12-15 14:59",
-      "notify": false,
-      "notes": "Rerun. Dates from Game8; the 18:00 open and 14:59 close follow the 7.0 and 7.1 phase 2 notices. Confirm against the official notice.",
+      "notes": "4★: Illuga, Aino, Ningguang. Shares pity with the Zibai wish.",
       "sourceKey": "seed:genshin:7.2-p2-linnea"
     },
     {
@@ -784,19 +610,17 @@
       "start": "2026-11-24 18:00",
       "end": "2026-12-15 14:59",
       "reward": 40,
-      "notify": false,
-      "notes": "Try each featured character once from the banner page for 20 Primogems each. Claimable until the banner closes. Phase 2 dates from Game8.",
+      "notes": "Try each featured character once from the banner page for 20 Primogems each. Claimable until the banner closes.",
       "sourceKey": "seed:genshin:7.2-p2-trials"
     },
     {
       "game": "genshin",
-      "name": "Zibai (phase 2)",
+      "name": "Harmonious Abundance — Zibai rerun (phase 2)",
       "type": "banner",
       "bannerKind": "character",
       "start": "2026-11-24 18:00",
       "end": "2026-12-15 14:59",
-      "notify": false,
-      "notes": "Rerun. Dates from Game8; the 18:00 open and 14:59 close follow the 7.0 and 7.1 phase 2 notices. Confirm against the official notice.",
+      "notes": "4★: Illuga, Aino, Ningguang. Shares pity with the Linnea wish.",
       "sourceKey": "seed:genshin:7.2-p2-zibai"
     },
     {
@@ -805,9 +629,18 @@
       "type": "event",
       "start": "2026-11-27 10:00",
       "end": "2026-12-07 03:59",
-      "notify": false,
-      "notes": "Photography event. Dates from Game8; the 10:00 open follows the 7.x mid-version notices. Estimated.",
+      "notes": "Photography event with the Power-Framing Kamera; 2 new photo spots a day for the first 5 days. Requires Adventure Rank 20 and the Chapter VII Act I quest \"Gunfire in the Silent Lands\".",
       "sourceKey": "seed:genshin:7.2-frames"
+    },
+    {
+      "game": "genshin",
+      "name": "Starlight Voyage: Spontaneous Composition",
+      "type": "event",
+      "category": "miliastra",
+      "start": "2026-11-30 10:00",
+      "end": "2026-12-14 03:59",
+      "notes": "Earn Sightseeing Experiences in Starlight Voyage stages until 12-10 04:00 for Prismatic Crystals; spend them in the Colorful Surprise Box before they expire. Daily cap rises from 800 to 1,600.",
+      "sourceKey": "genshin:21992"
     },
     {
       "game": "genshin",
@@ -821,23 +654,22 @@
     },
     {
       "game": "genshin",
-      "name": "Genshin 7.3 Special Program — predicted window",
+      "name": "Genshin 7.3 Special Program",
       "type": "livestream",
-      "start": "2026-12-04 12:00",
-      "end": "2026-12-05 13:00",
-      "timezone": "UTC",
-      "notes": "Not announced yet.",
+      "start": "2026-12-04 20:00",
+      "end": "2026-12-04 21:00",
+      "timezone": "UTC+8",
+      "notes": "\"The World She Loves\": aired 12-04 20:00 (UTC+8). Three 100-Primogem codes, valid until 12-07 04:00 UTC.",
       "sourceKey": "seed:genshin:7.3-livestream"
     },
     {
       "game": "genshin",
-      "name": "Ley Line Overflow — double Ley Line rewards",
+      "name": "Ley Line Overflow — double Blossom rewards",
       "type": "event",
       "start": "2026-12-07 04:00",
       "end": "2026-12-14 03:59",
       "dailyTouch": true,
-      "notify": false,
-      "notes": "7.2 rerun: double Ley Line Outcrop rewards a few times a day. Dates from Game8; times estimated.",
+      "notes": "Double rewards from Blossoms of Wealth and Revelation, up to 3 times a day.",
       "sourceKey": "seed:genshin:7.2-ley-line-overflow",
       "passive": true
     },
@@ -852,14 +684,15 @@
       "family": "genshin:spiral-abyss"
     },
     {
-      "game": "hsr",
-      "name": "Pure Fiction",
-      "type": "cycle",
-      "start": "2026-10-19 04:00",
-      "end": "2026-11-30 03:59",
-      "notes": "Imagined Words.",
-      "sourceKey": "seed:hsr:pf-2026-10-19",
-      "family": "hsr:pure-fiction"
+      "game": "genshin",
+      "name": "v7.3 update maintenance",
+      "type": "maintenance",
+      "start": "2026-12-16 06:00",
+      "end": "2026-12-16 11:00",
+      "timezone": "UTC+8",
+      "notify": false,
+      "notes": "Version 7.3 \"The World She Loves\" launches 12-16. The 06:00 start and 5-hour length are estimated until the maintenance notice.",
+      "sourceKey": "seed:genshin:7.3-maint"
     },
     {
       "game": "hsr",
@@ -870,17 +703,6 @@
       "notes": "Survival of the Fittest.",
       "sourceKey": "seed:hsr:moc-2026-11-02",
       "family": "hsr:memory-of-chaos"
-    },
-    {
-      "game": "hsr",
-      "name": "v4.7 update maintenance",
-      "type": "maintenance",
-      "start": "2026-11-11 06:00",
-      "end": "2026-11-11 11:00",
-      "timezone": "UTC+8",
-      "notify": false,
-      "notes": "Estimated dates.",
-      "sourceKey": "seed:hsr:4.7-maint"
     },
     {
       "game": "hsr",
@@ -959,6 +781,18 @@
       "reward": 20,
       "notes": "Try each featured character once from the banner page for 20 Stellar Jade each. Claimable until the banner closes.",
       "sourceKey": "seed:hsr:4.7-aha-trial"
+    },
+    {
+      "game": "hsr",
+      "name": "4.7 bug compensation — claim by",
+      "type": "event",
+      "start": "2026-11-11 11:00",
+      "end": "2026-12-11 23:59",
+      "startTimezone": "UTC+8",
+      "endTimezone": "UTC+8",
+      "reward": 300,
+      "notes": "Stellar Jade ×300 by mail for Trailblaze Level 4+ accounts; log in and claim before 12-11 23:59 (UTC+8).",
+      "sourceKey": "seed:hsr:4.7-bug-comp"
     },
     {
       "game": "hsr",
@@ -1053,6 +887,16 @@
     },
     {
       "game": "hsr",
+      "name": "Planar Fissure — double Planar Ornaments",
+      "type": "event",
+      "start": "2026-11-23 04:00",
+      "end": "2026-12-07 03:59",
+      "notes": "Double Planar Ornament drops; the double-reward count does not reset during the event.",
+      "sourceKey": "hsr:1453",
+      "passive": true
+    },
+    {
+      "game": "hsr",
       "name": "Pure Fiction",
       "type": "cycle",
       "start": "2026-11-30 04:00",
@@ -1063,13 +907,22 @@
     },
     {
       "game": "hsr",
+      "name": "Coalesced Truths — Along the Passing Shore / Brighter Than the Sun / Before Dawn (phase 2)",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-02 12:00",
+      "end": "2026-12-22 15:00",
+      "notes": "Signature Light Cone reruns for Acheron, Imbibitor Lunae and Jing Yuan. 4★: Trend of the Universal Market, Geniuses' Repose, Shadowed by Night.",
+      "sourceKey": "seed:hsr:4.7-p2-lc-reruns"
+    },
+    {
+      "game": "hsr",
       "name": "Acheron, Dan Heng • Imbibitor Lunae and Jing Yuan — reruns (phase 2)",
       "type": "banner",
       "bannerKind": "character",
       "start": "2026-12-02 12:00",
       "end": "2026-12-22 15:00",
-      "notify": false,
-      "notes": "Phase 2 of 4.7 per Icy Veins (Dec 2 – Dec 22); their Light Cones share the window. The 12:00 open is the usual HSR phase 2 time. Confirm against the official notice.",
+      "notes": "4★: Asta, Lynx, Yukong. Aha's banner keeps running alongside.",
       "sourceKey": "seed:hsr:4.7-p2-reruns"
     },
     {
@@ -1079,8 +932,7 @@
       "start": "2026-12-02 12:00",
       "end": "2026-12-22 15:00",
       "reward": 60,
-      "notify": false,
-      "notes": "Try each featured character once from the banner page for 20 Stellar Jade each. Claimable until the banner closes. Phase 2 dates estimated.",
+      "notes": "Try each featured character once from the banner page for 20 Stellar Jade each. Claimable until the banner closes.",
       "sourceKey": "seed:hsr:4.7-p2-trials"
     },
     {
@@ -1126,158 +978,63 @@
     },
     {
       "game": "lads",
-      "name": "Classic Grace — login event",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-21 04:59",
-      "dailyTouch": true,
-      "notes": "Login rewards.",
-      "sourceKey": "seed:lads:2026-11-classic-grace"
-    },
-    {
-      "game": "lads",
-      "name": "Beyond Form / Era of Form — special sales",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "notify": false,
-      "notes": "Two paid special-sale events running alongside Rebooting Dreams.",
-      "sourceKey": "seed:lads:2026-11-form-sales"
-    },
-    {
-      "game": "lads",
-      "name": "Glitchtopia",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "dailyTouch": true,
-      "reward": 500,
-      "notes": "Main event. Event tasks give Metrocreds; the milestone track pays 200 + 300 Diamonds plus wishes. The exchange shop stays open until 2026-11-25 04:59 (Server Time).",
-      "sourceKey": "seed:lads:2026-11-glitchtopia"
-    },
-    {
-      "game": "lads",
-      "name": "Memory Growth Bonus — Rebooting Dreams",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "notify": false,
-      "notes": "Memory materials and outfits at upgrade milestones on the new 5★ Memories.",
-      "sourceKey": "seed:lads:2026-11-growth-bonus"
-    },
-    {
-      "game": "lads",
-      "name": "Heart Wave Promise",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "dailyTouch": true,
-      "notes": "Date Promise pass with 15 levels. Daily Activity Points level it 1:1, but only once the daily-task rewards are claimed. Unclaimed points are not reissued. Unclaimed level rewards are mailed when the event ends.",
-      "sourceKey": "seed:lads:2026-11-heart-wave-promise"
-    },
-    {
-      "game": "lads",
-      "name": "Illusio",
-      "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "notify": false,
-      "notes": "Recurring event; this is its eighth run (previous run: 2026-09-22 – 10-10).",
-      "sourceKey": "seed:lads:2026-11-illusio"
-    },
-    {
-      "game": "lads",
-      "name": "Rebooting Dreams",
+      "name": "Yes, Cat Caretaker — rerun",
       "type": "banner",
       "bannerKind": "memory",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
-      "notes": "New limited 5★ Interactive Memory pool. Pick 3 of 5 to rate up: Xavier: Program Fallacy, Zayne: Shattered Simulacrum, Rafayel: Synced Drowning, Sylus: Paradox Vector, Caleb: Oneiric Protocol. Official: 05:00 Nov 6 – 04:59 Nov 24 (Server Time).",
-      "sourceKey": "seed:lads:2026-11-rebooting-dreams"
+      "start": "2026-11-25 05:00",
+      "end": "2026-12-03 04:59",
+      "notes": "Limited 5★ rerun pool. Pick 3 of 4 to rate up: Xavier: Floof Attack, Zayne: Fluffy Treatment, Rafayel: Tailwag Moment, Sylus: Goodcat Code. Official: \"From 05:00 on Nov. 25 to 04:59 on Dec. 3 (server time)\".",
+      "sourceKey": "seed:lads:2026-11-yes-cat-caretaker-rerun"
     },
     {
       "game": "lads",
-      "name": "Sensory Splendor",
+      "name": "Memory Growth Bonus — Yes, Cat Caretaker rerun",
       "type": "event",
-      "start": "2026-11-06 05:00",
-      "end": "2026-11-24 04:59",
+      "start": "2026-11-25 05:00",
+      "end": "2026-12-03 04:59",
       "notify": false,
-      "notes": "Spending event: Gratitude Point milestones. Unclaimed milestones are mailed after the event.",
-      "sourceKey": "seed:lads:2026-11-sensory-splendor"
+      "notes": "Upgrade milestones on the rerun Memories (Lv. 20–70, Rank 1). This rerun pays Clothing only; the Memory materials are gone.",
+      "sourceKey": "seed:lads:2026-11-yes-cat-growth-bonus"
     },
     {
       "game": "lads",
       "name": "Senior Hunter Contest",
       "type": "cycle",
-      "start": "2026-11-16 05:00",
-      "end": "2026-11-30 04:59",
+      "start": "2026-11-30 05:00",
+      "end": "2026-12-14 04:59",
       "notify": false,
-      "notes": "Season 23 (derived). The wiki's season table is an unbroken Monday-to-Monday 14-day chain through Season 21 (Oct 19 – Nov 2), so Season 22 ran Nov 2–16 and Season 23 runs Nov 16–30. The 05:00 boundary is the daily reset and is inferred.",
-      "sourceKey": "seed:lads:hunter-contest-2026-s23"
+      "notes": "Season 24 (derived). Continues the unbroken Monday-to-Monday 14-day chain the wiki shows through Season 21; no December source lists the season, so the dates and the 05:00 boundary are inferred.",
+      "sourceKey": "seed:lads:hunter-contest-2026-s24"
     },
     {
       "game": "lads",
-      "name": "Radiant Brilliance — Sylus rerun",
+      "name": "Server maintenance (Dec 3)",
+      "type": "maintenance",
+      "start": "2026-12-03 04:50",
+      "end": "2026-12-03 10:00",
+      "timezone": "UTC+8",
+      "notes": "Stated as one absolute instant: \"from 04:50 to 10:00 on December 3 (UTC+8)\" (= Dec 2 12:50–18:00 PST). Unlike every other LADS row this one is NOT server time, hence the explicit timezone. After it, Xavier's Directional Orbits trial cap is 240.",
+      "sourceKey": "seed:lads:2026-12-03-maint"
+    },
+    {
+      "game": "lads",
+      "name": "Immortal's Lullaby",
       "type": "banner",
       "bannerKind": "memory",
-      "start": "2026-11-17 05:00",
-      "end": "2026-11-24 04:59",
-      "notes": "Limited 5★ rerun of Sylus: Radiant Brilliance. Official: \"From 05:00 on Nov. 17 to 04:59 on Nov. 24 (Server Time)\".",
-      "sourceKey": "seed:lads:2026-11-radiant-brilliance"
+      "start": "2026-12-03 05:00",
+      "end": "2026-12-17 04:59",
+      "notes": "New limited 5★ Myth pair: Xavier: Everlight Firstcall / Xavier: Everlight Wilting; collecting both unlocks the King of Elvenlume companion. 150-wish guarantee. Dates: \"Dec 3, 05:00 – Dec 17, 04:59 (server time)\".",
+      "sourceKey": "seed:lads:2026-12-immortals-lullaby"
     },
     {
-      "game": "nikke",
-      "name": "AFFECTION TRAIL",
+      "game": "lads",
+      "name": "Starry Aegis",
       "type": "event",
-      "start": "2026-10-29 07:00",
-      "end": "2026-11-26 04:59",
-      "timezone": "UTC+9",
-      "notes": "From the Oct 29 notes.",
-      "sourceKey": "seed:nikke:2026-10-affection-trail"
-    },
-    {
-      "game": "nikke",
-      "name": "November Mission Pass",
-      "type": "event",
-      "start": "2026-11-01 00:00",
-      "end": "2026-11-30 23:59",
-      "timezone": "UTC+9",
-      "dailyTouch": true,
-      "notes": "Neon: Vision Eye costume Dear Grace at max level.",
-      "sourceKey": "seed:nikke:mission-pass-nov"
-    },
-    {
-      "game": "nikke",
-      "name": "Simulation Room: Overclock — reward cycle",
-      "type": "cycle",
-      "start": "2026-11-03 05:00",
-      "end": "2026-11-17 04:59",
-      "timezone": "UTC+9",
-      "notify": false,
-      "notes": "14-day reset every other Tuesday at 05:00 UTC+9, the same clock as the Buff Legacy reset. This instance is derived by chaining cycles, not taken from a notice.",
-      "sourceKey": "seed:nikke:overclock-2026-11-03"
-    },
-    {
-      "game": "nikke",
-      "name": "Marian: Queen — Last Affection (Costume Gacha)",
-      "type": "banner",
-      "bannerKind": "other",
-      "start": "2026-11-05 05:00",
-      "end": "2026-11-26 04:59",
-      "timezone": "UTC+9",
-      "notes": "Six free draw items in the Costume Gacha shop for the anniversary.",
-      "sourceKey": "seed:nikke:2026-11-costume-marian"
-    },
-    {
-      "game": "nikke",
-      "name": "Scarlet: Goddeath Pick Up",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-05 05:00",
-      "end": "2026-11-26 04:59",
-      "timezone": "UTC+9",
-      "notes": "One free Special Recruit pull a day during the anniversary.",
-      "sourceKey": "seed:nikke:2026-11-scarlet-goddeath"
+      "start": "2026-12-03 05:00",
+      "end": "2026-12-17 04:59",
+      "reward": 530,
+      "notes": "Free event. Lightbound Path pays the 4★ Xavier: Starwoven Night and 500 Diamonds; the Companion Rehearsal first clear pays Xavier: Starwoven Bliss and 30 Diamonds. The Worldly Wares shop (Starcoin) stays open until Dec 18 04:59 (server time).",
+      "sourceKey": "seed:lads:2026-12-starry-aegis"
     },
     {
       "game": "nikke",
@@ -1292,24 +1049,13 @@
     },
     {
       "game": "nikke",
-      "name": "November 19 update maintenance",
-      "type": "maintenance",
-      "start": "2026-11-19 11:00",
-      "end": "2026-11-19 15:00",
-      "timezone": "UTC+9",
-      "notes": "Expected duration as published; the actual end can move.",
-      "sourceKey": "seed:nikke:2026-11-19-maint"
-    },
-    {
-      "game": "nikke",
       "name": "Costume Gacha reruns — Crown: Naked King / Modernia: Second Affection",
       "type": "banner",
       "bannerKind": "other",
       "start": "2026-11-19 15:00",
       "end": "2026-12-03 04:59",
       "timezone": "UTC+9",
-      "notify": false,
-      "notes": "From the Nov 19 pre-notice.",
+      "notes": "From the Nov 19 pre-notice. The close is now confirmed: the Dec 3 notes list the Crown: Naked King and Modernia: Second Affection costume picks as ending Dec 3 04:59:59 (UTC+9).",
       "sourceKey": "seed:nikke:2026-11-costume-reruns"
     },
     {
@@ -1346,17 +1092,6 @@
     },
     {
       "game": "nikke",
-      "name": "Coordinated Operation",
-      "type": "cycle",
-      "start": "2026-11-20 12:00",
-      "end": "2026-11-22 23:59",
-      "timezone": "UTC+9",
-      "dailyTouch": true,
-      "notes": "Five-commander co-op boss that pays Broken Cores. The boss has not been named in the pre-notice.",
-      "sourceKey": "seed:nikke:2026-11-coop"
-    },
-    {
-      "game": "nikke",
       "name": "December Mission Pass",
       "type": "event",
       "start": "2026-12-01 00:00",
@@ -1374,20 +1109,204 @@
       "end": "2026-12-15 04:59",
       "timezone": "UTC+9",
       "notify": false,
-      "notes": "Derived 14-day cycle. The season end date has not been announced.",
+      "notes": "Derived 14-day cycle. It is also the last cycle of Overclock Season 10: the Dec 3 notes open Season 11 on Dec 15 05:00 (UTC+9), so this window's close is confirmed.",
       "sourceKey": "seed:nikke:overclock-2026-12-01"
     },
     {
-      "game": "nte",
-      "name": "v1.5 \"Once Upon a Glitched Call\" update maintenance",
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "December 3 update maintenance",
       "type": "maintenance",
-      "start": "2026-11-11 06:00",
-      "end": "2026-11-11 11:00",
-      "timezone": "UTC+8",
-      "reward": 600,
+      "start": "2026-12-03 11:00",
+      "end": "2026-12-03 18:00",
+      "notes": "Scheduled 11:00–18:00 (UTC+9); the actual end can move. Minimum iOS raised to 15.0.",
+      "sourceKey": "seed:nikke:2026-12-03-maint"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "A.C.P.U.! HO HO HOLD IT!",
+      "type": "event",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-31 04:59",
+      "notes": "Fully voiced Christmas story event. STORY I and the Challenge Stage open after the Dec 3 maintenance; STORY II opens Dec 10 05:00. The mini game MECHA PATROL DRIFT and the Event Shop (SR Neve exchange) close with the event at 04:59:59 on Dec 31. 3DM: \"run until 3:59 (UTC+8) on December 31\".",
+      "sourceKey": "seed:nikke:2026-12-acpu-ho-ho-hold-it"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Bready: Santa Stollen Pick Up",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-24 04:59",
+      "notes": "New limited SSR (Wind, Sniper). Opens after the Dec 3 maintenance (scheduled end 18:00). Official @NIKKE_en: \"Limited Pick Up Period 3 Dec (After Maintenance)\". Kakao spells her \"Brady\", 3DM \"Bread: Christmas Cake\".",
+      "sourceKey": "seed:nikke:2026-12-bready-santa-stollen"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "CHRISTMAS VILLAGE MAP — 21-day login",
+      "type": "event",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-31 04:59",
+      "dailyTouch": true,
+      "notes": "21-day cumulative login: Advanced Recruit Vouchers and upgrade materials.",
+      "sourceKey": "seed:nikke:2026-12-christmas-village-map"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Rosanna: Veiled Peony (Costume Gacha)",
+      "type": "banner",
+      "bannerKind": "other",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-31 04:59",
+      "notes": "New costume with full voice and a Burst cutscene; all 10 rounds paid with Black Peony. Kakao gives only the end; the start is the post-maintenance opening from Animon/3DM. Cash Shop resales of Noir: Black Rabbit, Blanc: White Rabbit and Bready: Frosty Bite run to the same close.",
+      "sourceKey": "seed:nikke:2026-12-costume-rosanna"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "HIDDEN BADGE PASS",
+      "type": "event",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-31 04:59",
       "notify": false,
-      "notes": "Official 1.5 patch notes. Pink Paws Heist closed from 05:30.",
-      "sourceKey": "seed:nte:1.5-maint"
+      "notes": "Costume pass: Poli: Hidden Badge. Purchases close 2 hours before the end. Only the end is published; the start is assumed to be the Dec 3 update.",
+      "sourceKey": "seed:nikke:2026-12-hidden-badge-pass"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Limited Recruitment reruns — Diesel: Winter Sweets / Brid: Silent Track",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-03 18:00",
+      "end": "2026-12-24 04:59",
+      "notes": "Rerun limited pick-ups.",
+      "sourceKey": "seed:nikke:2026-12-xmas-reruns"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Union Raid",
+      "type": "cycle",
+      "start": "2026-12-04 05:00",
+      "end": "2026-12-10 04:59",
+      "notes": "December Union Raid; Union Lv. 3 required, and members cannot leave or be removed during it. Enemies: Sinister, Heavy Metal, Mother Whale, Rebuild Spook, Modernia.",
+      "sourceKey": "seed:nikke:union-raid-2026-12"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Coordinated Operation",
+      "type": "cycle",
+      "start": "2026-12-04 12:00",
+      "end": "2026-12-06 23:59",
+      "dailyTouch": true,
+      "notes": "Boss: Crystal Chamber. Five-commander co-op.",
+      "sourceKey": "seed:nikke:2026-12-04-coop"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "COZY ROZY X-MAS — 21-day login",
+      "type": "event",
+      "start": "2026-12-08 05:00",
+      "end": "2027-01-05 04:59",
+      "dailyTouch": true,
+      "notes": "21-day cumulative login; pays the Squishy Muffler costume for Anchor: Innocent Maid plus materials.",
+      "sourceKey": "seed:nikke:2026-12-cozy-rozy-xmas"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Quiry: Blind Rudolph Pick Up",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-10 05:00",
+      "end": "2026-12-31 23:59",
+      "notes": "New limited SSR (Wind, Machine Gun). Ends at 23:59:59, not the usual 04:59 reset (3DM: \"until 22:59 (UTC+8) on December 31\"). Kakao spells her \"Kiri\", 3DM \"Kiry: Dazzling Rudolf\".",
+      "sourceKey": "seed:nikke:2026-12-quiry-blind-rudolph"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Solo Raid",
+      "type": "cycle",
+      "start": "2026-12-10 12:00",
+      "end": "2026-12-17 04:59",
+      "dailyTouch": true,
+      "notes": "Season 44, boss Nostalgia (Iron Code, weak to Wind). Ranked by total damage.",
+      "sourceKey": "seed:nikke:solo-raid-s44"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "FULL BURST DAY",
+      "type": "event",
+      "start": "2026-12-12 05:00",
+      "end": "2026-12-14 04:59",
+      "passive": true,
+      "notes": "Weekend bonus: extra rewards in Interception and the Simulation Room (Saturday 05:00 to Monday 04:59).",
+      "sourceKey": "seed:nikke:full-burst-day-2026-12-12"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Simulation Room: Overclock — reward cycle",
+      "type": "cycle",
+      "start": "2026-12-15 05:00",
+      "end": "2026-12-29 04:59",
+      "notify": false,
+      "notes": "Season 11 opens Dec 15 05:00 (UTC+9), from the Dec 3 notes. The 14-day reward cycle end is derived, not published.",
+      "sourceKey": "seed:nikke:overclock-2026-12-15"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "Coordinated Operation",
+      "type": "cycle",
+      "start": "2026-12-18 12:00",
+      "end": "2026-12-20 23:59",
+      "dailyTouch": true,
+      "notes": "Boss: Kraken. Five-commander co-op; pays scrap-metal shop currency.",
+      "sourceKey": "seed:nikke:2026-12-18-coop"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "FULL BURST DAY",
+      "type": "event",
+      "start": "2026-12-19 05:00",
+      "end": "2026-12-21 04:59",
+      "passive": true,
+      "notes": "Weekend bonus: extra rewards in Interception and the Simulation Room (Saturday 05:00 to Monday 04:59).",
+      "sourceKey": "seed:nikke:full-burst-day-2026-12-19"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "FULL BURST DAY",
+      "type": "event",
+      "start": "2026-12-26 05:00",
+      "end": "2026-12-28 04:59",
+      "passive": true,
+      "notes": "Weekend bonus: extra rewards in Interception and the Simulation Room (Saturday 05:00 to Monday 04:59).",
+      "sourceKey": "seed:nikke:full-burst-day-2026-12-26"
+    },
+    {
+      "game": "nikke",
+      "timezone": "UTC+9",
+      "name": "EX Raid",
+      "type": "cycle",
+      "start": "2026-12-31 00:00",
+      "end": "2027-01-27 23:59",
+      "dateOnly": true,
+      "notify": false,
+      "notes": "Press report only (ThisIsGame via mgoddess, Nov 29): \"EX Raid runs Dec 31, 2026 to Jan 27, 2027; solo/union raids suspended.\" No official notice and no times yet.",
+      "sourceKey": "seed:nikke:ex-raid-2026-12"
     },
     {
       "game": "nte",
@@ -1497,16 +1416,6 @@
     },
     {
       "game": "nte",
-      "name": "Pixel Surge",
-      "type": "event",
-      "start": "2026-11-16 05:00",
-      "end": "2026-11-23 04:59",
-      "dailyTouch": true,
-      "notes": "Double rewards on up to 120 Character Pixels spent a day; unused allowance carries over, up to 840 for the event.",
-      "sourceKey": "seed:nte:1.5-pixel-surge"
-    },
-    {
-      "game": "nte",
       "name": "Beyond the Rails",
       "type": "cycle",
       "start": "2026-11-19 05:00",
@@ -1545,6 +1454,80 @@
     },
     {
       "game": "nte",
+      "name": "December 2 update maintenance",
+      "type": "maintenance",
+      "start": "2026-12-02 06:00",
+      "end": "2026-12-02 11:00",
+      "timezone": "UTC+8",
+      "reward": 300,
+      "notes": "Official notice. 300 Annulith compensation by mail. Pink Paws Heist closed from 05:30.",
+      "sourceKey": "seed:nte:1.5-dec2-maint"
+    },
+    {
+      "game": "nte",
+      "name": "Forsaken Path — Chaos rerun",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-02 11:00",
+      "end": "2026-12-23 05:59",
+      "timezone": "UTC+8",
+      "notes": "Limited Board rerun. A-Class: Haniel, Aurelia, Skia.",
+      "sourceKey": "seed:nte:1.5-chaos"
+    },
+    {
+      "game": "nte",
+      "name": "Encryption Special — Dotted Horizon",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-02 11:00",
+      "end": "2026-12-23 05:59",
+      "timezone": "UTC+8",
+      "notes": "New limited S-Class Arc (Exe’s).",
+      "sourceKey": "seed:nte:1.5-encryption-special"
+    },
+    {
+      "game": "nte",
+      "name": "Offline Equations — Exe",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-02 11:00",
+      "end": "2026-12-23 05:59",
+      "timezone": "UTC+8",
+      "notes": "New limited S-Class. A-Class: Haniel, Aurelia, Skia. Unlocks after the prologue quest “Head to Eibon Antique Shop”.",
+      "sourceKey": "seed:nte:1.5-exe"
+    },
+    {
+      "game": "nte",
+      "name": "Pursuit Special — What’s Desired rerun",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-02 11:00",
+      "end": "2026-12-23 05:59",
+      "timezone": "UTC+8",
+      "notes": "S-Class Arc rerun.",
+      "sourceKey": "seed:nte:1.5-pursuit-special"
+    },
+    {
+      "game": "nte",
+      "name": "Tycoon’s Deck",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "end": "2026-12-23 05:59",
+      "timezone": "UTC+8",
+      "notes": "",
+      "sourceKey": "seed:nte:1.5-tycoons-deck"
+    },
+    {
+      "game": "nte",
+      "name": "Fons Rush",
+      "type": "event",
+      "start": "2026-12-07 05:00",
+      "end": "2026-12-14 04:59",
+      "notes": "",
+      "sourceKey": "seed:nte:1.5-fons-rush"
+    },
+    {
+      "game": "nte",
       "name": "NTE 1.6 Preview Special Program — predicted window",
       "type": "livestream",
       "start": "2026-12-09 11:30",
@@ -1552,6 +1535,16 @@
       "timezone": "UTC",
       "notes": "Not announced yet. The 1.5 program aired Oct 28 at 20:30 JST, 14 days before release.",
       "sourceKey": "seed:nte:1.6-livestream"
+    },
+    {
+      "game": "nte",
+      "name": "Magic Lucky Flip",
+      "type": "event",
+      "start": "2026-12-10 05:00",
+      "end": "2026-12-23 05:59",
+      "endTimezone": "UTC+8",
+      "notes": "",
+      "sourceKey": "seed:nte:1.5-magic-lucky-flip"
     },
     {
       "game": "nte",
@@ -1578,84 +1571,6 @@
     },
     {
       "game": "uma",
-      "name": "New Year Login Bonus",
-      "type": "event",
-      "start": "2026-10-23 15:00",
-      "end": "2026-11-22 14:59",
-      "timezone": "UTC",
-      "dailyTouch": true,
-      "reward": 4200,
-      "notify": false,
-      "notes": "1,500 Carats on the first login, then 300 a day for 9 more logins. Logins do not have to be consecutive. Game8 gives the dates (Oct 23 – Nov 22). The start follows the Year-End Countdown, which closed at 14:59. The 14:59 end is inferred from the 15:00 daily reset.",
-      "sourceKey": "seed:uma:new-year-login-2026"
-    },
-    {
-      "game": "uma",
-      "name": "Hopeful Stakes — limited missions",
-      "type": "event",
-      "start": "2026-11-05 15:00",
-      "end": "2026-11-12 14:59",
-      "timezone": "UTC",
-      "notes": "",
-      "sourceKey": "seed:uma:fall-g1-hopeful-2026"
-    },
-    {
-      "game": "uma",
-      "name": "Spotlight Scout — Valentine Ines Fujin / Valentine Mejiro Ryan",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-11-09 22:00",
-      "end": "2026-11-23 21:59",
-      "timezone": "UTC",
-      "notes": "Two new 3★ alts. Times are from the official November 2026 schedule (@umamusume_eng, 2026-11-01).",
-      "sourceKey": "seed:uma:2026-11-09-scout"
-    },
-    {
-      "game": "uma",
-      "name": "Spotlight Support Card Scout — Marvelous Sunday (Speed SSR) / Biko Pegasus (Power SSR)",
-      "type": "banner",
-      "bannerKind": "support",
-      "start": "2026-11-09 22:00",
-      "end": "2026-11-23 21:59",
-      "timezone": "UTC",
-      "notes": "Two new SSRs. Times are from the official November 2026 schedule.",
-      "sourceKey": "seed:uma:2026-11-09-scout:supports"
-    },
-    {
-      "game": "uma",
-      "name": "Sweet Memories Teatime (story event)",
-      "type": "event",
-      "start": "2026-11-09 22:00",
-      "end": "2026-11-23 21:59",
-      "timezone": "UTC",
-      "dailyTouch": false,
-      "notes": "Story event. The free event card is Hishi Akebono (Wit SSR). Times are from the official November 2026 schedule. A post-event reward-claim window has not been announced.",
-      "sourceKey": "seed:uma:story-event-22"
-    },
-    {
-      "game": "uma",
-      "name": "Tokyo Daishoten — limited missions",
-      "type": "event",
-      "start": "2026-11-10 15:00",
-      "end": "2026-11-17 14:59",
-      "timezone": "UTC",
-      "notify": false,
-      "notes": "Carried over from the existing feed. Round 2 could not confirm it in an official or Game8 source, so keep it silent until it is checked in game.",
-      "sourceKey": "seed:uma:fall-g1-tokyo-daishoten-2026"
-    },
-    {
-      "game": "uma",
-      "name": "Champions Meeting",
-      "type": "cycle",
-      "start": "2026-11-17 22:00",
-      "end": "2026-11-27 21:59",
-      "timezone": "UTC",
-      "dailyTouch": true,
-      "notes": "Aquarius Cup (CM22), the last Champions Meeting on the Grand Concert scenario. Tokyo Dirt 1600m (Mile), Left, Winter, Snowy, Soft. Times are from the official November 2026 schedule. The round-by-round dates (registration, Round 1, Round 2, Finals) are not on the schedule.",
-      "sourceKey": "seed:uma:cm-aquarius-2026-11"
-    },
-    {
-      "game": "uma",
       "name": "Spotlight Scout — Shinko Windy",
       "type": "banner",
       "bannerKind": "character",
@@ -1678,27 +1593,197 @@
     },
     {
       "game": "uma",
-      "name": "2nd Anniversary Celebration Part 1",
+      "timezone": "UTC",
+      "name": "2nd Anniversary bonuses — half-cost Career TP / 2x Career rewards",
       "type": "event",
       "start": "2026-11-21 22:00",
-      "end": "2026-12-02 21:59",
+      "end": "2027-01-06 21:59",
+      "passive": true,
+      "notify": false,
+      "notes": "Half TP opened with Part 1; the 2x Career reward start is not stated separately. Also: 3 extra Daily Race tickets a day and half-off Legacy borrows until Jan 7 14:59 UTC.",
+      "sourceKey": "seed:uma:2nd-anniv-bonuses"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary Missions (Parts 1–3)",
+      "type": "event",
+      "start": "2026-11-21 22:00",
+      "end": "2027-01-06 14:59",
+      "reward": 1500,
+      "notes": "Three mission sets, 500 Carats each, plus tickets, Symboli Kris S copies, crystal shards and (Part 3) the 2nd Anniversary SSR Voucher. Part 1 opened with the celebration, Part 2 on Dec 1; Part 3 has no stated date (the official schedule opens \"Part 3\" of the celebration on Dec 14). UmaMoe closes them \"6 January 2027 at 17:59\" Moscow (= 14:59 UTC).",
+      "sourceKey": "seed:uma:2nd-anniv-missions",
+      "notify": false
+    },
+    {
+      "game": "uma",
+      "name": "2nd Anniversary Celebration Part 1 — countdown login + free daily scouts",
+      "type": "event",
+      "start": "2026-11-21 22:00",
+      "end": "2026-12-01 21:59",
       "timezone": "UTC",
       "dailyTouch": true,
-      "reward": 2000,
+      "reward": 1500,
       "notify": false,
-      "notes": "Includes a countdown login bonus (150 Carats a day, up to 1,500), one free pull a day for 10 days (5 trainee pulls, then 5 support pulls), Part 1 anniversary missions (500 Carats for clearing all of them), an anniversary shop paid in Monies and Friend Points, half-cost Career TP, extra Daily Races and cheaper borrows. Only the start is official (\"Begins 10:00 p.m., Nov 21 (UTC)\"). The end is a placeholder copied from the Shinko Windy scout close until Part 2 is announced.",
+      "notes": "Countdown login bonus (150 Carats a day for 10 days, 1,500 total) and one free pull a day for 10 days (5 trainee, then 5 support). Start is official (\"Begins 10:00 p.m., Nov 21 (UTC)\"). The end is now sourced, no longer a placeholder: GameTora lists \"1 Dec 2026, 21:59: Last free single scout on the support banner\" and Part 2 opening 1 Dec 22:00 UTC. The Part 1 missions, shop and half-cost Career TP outlive this row and have their own rows (the 500-Carat Part 1 mission reward moved to the missions row).",
       "sourceKey": "seed:uma:2nd-anniv-part-1"
     },
     {
-      "game": "wuwa",
-      "name": "v3.8 update maintenance",
-      "type": "maintenance",
-      "start": "2026-11-12 04:00",
-      "end": "2026-11-12 11:00",
-      "timezone": "UTC+8",
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary Shop",
+      "type": "event",
+      "start": "2026-11-21 22:00",
+      "end": "2027-01-05 21:59",
       "notify": false,
-      "notes": "300 Astrite and 2 Crystal Solvent compensation.",
-      "sourceKey": "seed:wuwa:3.8-maint"
+      "notes": "Exchange shop paid in Monies and Friend Points. GameTora closes it 5 Jan 2027 21:59 UTC (UmaMoe agrees); the official notice mentions an earlier Jan 4 date for one exchange item.",
+      "sourceKey": "seed:uma:2nd-anniv-shop"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary Spotlight Scout — Mr. C.B. / Twin Turbo",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-01 22:00",
+      "end": "2026-12-25 21:59",
+      "notes": "Mr. C.B. [Clear Bliss] (3★) and Twin Turbo [Turbo Engine! Full Throttle!] (1★). Official December schedule: 1 Dec 22:00 UTC, \"until 25 December\"; UmaMoe gives 26 Dec 00:59 Moscow (= 25 Dec 21:59 UTC).",
+      "sourceKey": "seed:uma:2026-12-01-scout"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary Support Card Scout — Mejiro Ramonu (Wit SSR) / Progenitors and Guides (SSR)",
+      "type": "banner",
+      "bannerKind": "support",
+      "start": "2026-12-01 22:00",
+      "end": "2026-12-25 21:59",
+      "notes": "Global-exclusive merged banner: [Radiant] Mejiro Ramonu and [Chasing Eternal Glory] Progenitors and Guides, with five SRs. Same window as the trainee scout.",
+      "sourceKey": "seed:uma:2026-12-01-scout:supports"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary — free daily 10x Support Card Scout",
+      "type": "event",
+      "start": "2026-12-01 22:00",
+      "end": "2026-12-13 14:59",
+      "dailyTouch": true,
+      "notes": "One free 10-pull a day on the anniversary support banner (120 pulls total). Official notice (mirrored on umamusume.gg): until \"2:59 p.m., Dec 13, 2026 (UTC)\"; UmaMoe agrees.",
+      "sourceKey": "seed:uma:2nd-anniv-free-10x"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "2nd Anniversary Celebration Part 2 — Login Bonus",
+      "type": "event",
+      "start": "2026-12-01 22:00",
+      "end": "2027-01-04 14:59",
+      "dailyTouch": true,
+      "reward": 3000,
+      "notes": "300 Carats a day (3,000 total) plus SSR Symboli Kris S (Guts) on days 1 and 3. Start is official (Part 2 opens 22:00 UTC Dec 1). The end comes from UmaMoe (\"4 January 2027 at 17:59\" Moscow = 14:59 UTC). A separate 150-a-day, 15-day login bonus is promised \"later in the celebration\" with no date.",
+      "sourceKey": "seed:uma:2nd-anniv-part-2-login",
+      "notify": false
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Leap into a New World! (story event)",
+      "type": "event",
+      "start": "2026-12-01 22:00",
+      "end": "2026-12-15 21:59",
+      "notes": "Anniversary story event; the free event card is Katsuragi Ace (Speed SSR). Official schedule: \"until 15 December\"; GameTora lists the end as \"15 Dec 2026, 21:59\".",
+      "sourceKey": "seed:uma:story-event-23"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Spotlight Scout — Daiichi Ruby",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-14 22:00",
+      "end": "2026-12-24 21:59",
+      "notes": "Daiichi Ruby [Opulent Gem] (3★). Official schedule: 14 Dec 22:00 UTC, \"until 24 December\"; UmaMoe \"15 December 2026 at 01:00 — 25 December 2026 at 00:59\" Moscow.",
+      "sourceKey": "seed:uma:2026-12-14-scout"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Spotlight Support Card Scout — Sirius Symboli / Oguri Cap",
+      "type": "banner",
+      "bannerKind": "support",
+      "start": "2026-12-14 22:00",
+      "end": "2026-12-24 21:59",
+      "notes": "Sirius Symboli [Escorte Étoile] and Oguri Cap [Run Forth! Dash On! Ever Forward!]; rarity and type not confirmed in the fetched sources.",
+      "sourceKey": "seed:uma:2026-12-14-scout:supports"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Champions Meeting",
+      "type": "cycle",
+      "start": "2026-12-14 22:00",
+      "end": "2026-12-24 21:59",
+      "dailyTouch": true,
+      "notes": "Pisces Cup (CM23), the first Grand Masters Champions Meeting. Nakayama Turf 2000m (Medium), Right / Inner, Spring, Sunny, Firm. Official: League Selection opens 10:00 p.m. UTC Dec 14, Round 1 opens 10:00 p.m. UTC Dec 18. The Dec 24 close is from UmaMoe/Game8 (dates only), so the 21:59 boundary is inferred.",
+      "sourceKey": "seed:uma:cm-pisces-2026-12",
+      "notify": false
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Spotlight Scout — Symboli Kris S",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-20 22:00",
+      "end": "2026-12-29 21:59",
+      "notes": "Symboli Kris S [Onyx Soldier] (3★). Official schedule: 20 Dec 22:00 UTC, \"until 29 December\"; UmaMoe \"21 December 2026 at 01:00 — 30 December 2026 at 00:59\" Moscow.",
+      "sourceKey": "seed:uma:2026-12-20-scout"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Agnes Tachyon's Sparks for Science",
+      "type": "event",
+      "start": "2026-12-20 22:00",
+      "end": "2026-12-29 21:59",
+      "notify": false,
+      "notes": "Spend Research Reports to upgrade veteran Sparks. Official schedule: 20 Dec 22:00 UTC, \"until 29 December\"; the 21:59 close is inferred. UmaMoe calls it \"Agnes Tachyon's Factor Research\".",
+      "sourceKey": "seed:uma:2026-12-tachyon-sparks"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Spotlight Scout — Ballroom Sakura Chiyono O / Ballroom Mejiro Ardan",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-27 22:00",
+      "end": "2027-01-08 21:59",
+      "notes": "Sakura Chiyono O [Fleur Enneigée] and Mejiro Ardan [Neige Émeraude] (3★). UmaMoe: \"28 December 2026 at 01:00 — 9 January 2027 at 00:59\" Moscow.",
+      "sourceKey": "seed:uma:2026-12-27-scout"
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Spotlight Support Card Scout — Nice Nature (Power SSR) / Mejiro McQueen (Stamina SSR)",
+      "type": "banner",
+      "bannerKind": "support",
+      "start": "2026-12-27 22:00",
+      "end": "2027-01-08 21:59",
+      "notes": "Nice Nature [Don't Close Your Eyes Now] and Mejiro McQueen [Heart Aflutter in the Evening Breeze]. Same window as the trainee scout (UmaMoe only).",
+      "sourceKey": "seed:uma:2026-12-27-scout:supports",
+      "notify": false
+    },
+    {
+      "game": "uma",
+      "timezone": "UTC",
+      "name": "Why Your Blossom Blooms Brightest (story event)",
+      "type": "event",
+      "start": "2026-12-27 22:00",
+      "end": "2027-01-08 21:59",
+      "notify": false,
+      "notes": "Story event. Official schedule: 27 Dec 22:00 UTC, \"until 8 January\"; the 21:59 close is inferred. The free event card is not named yet.",
+      "sourceKey": "seed:uma:story-event-24"
     },
     {
       "game": "wuwa",
@@ -1859,8 +1944,18 @@
       "start": "2026-12-03 10:00",
       "end": "2026-12-21 03:59",
       "notify": false,
-      "notes": "Voices on Azure Feathers / Blessings From Dewy Winds / Thousand Futures Mirrored in Snow. Server-time dates from the wiki, citing update notice 5736 (image). No text convene notice yet; the 03:59 close is unusual for a convene, so recheck it when the phase II notice appears.",
+      "notes": "Voices on Azure Feathers / Blessings From Dewy Winds / Thousand Futures Mirrored in Snow. 4★: Danjin, Baizhi, Yuanwu. Opened 12-03 10:00 server time. The 03:59 close is from the wiki and is unconfirmed — convenes usually close at 11:59.",
       "sourceKey": "seed:wuwa:3.8-p2"
+    },
+    {
+      "game": "wuwa",
+      "name": "Character trials — Yangyang: Xuanling, Suisui, Hiyuki",
+      "type": "event",
+      "start": "2026-12-03 10:00",
+      "end": "2026-12-21 03:59",
+      "notify": false,
+      "notes": "Rate-up Resonators are Trial Resonators in Ascendant Aces; clear their challenges before the convene ends. The Astrite amount and the close time are not confirmed.",
+      "sourceKey": "seed:wuwa:3.8-p2-trials"
     },
     {
       "game": "wuwa",
@@ -1870,7 +1965,7 @@
       "start": "2026-12-03 10:00",
       "end": "2026-12-21 03:59",
       "notify": false,
-      "notes": "Phase II weapon reruns per the wiki's 3.8 page. No text convene notice yet.",
+      "notes": "Signature weapon reruns for Yangyang: Xuanling, Suisui and Hiyuki. Close time unconfirmed, as for the phase 2 Resonator convenes.",
       "sourceKey": "seed:wuwa:3.8-p2-weapons"
     },
     {
@@ -1885,45 +1980,35 @@
     },
     {
       "game": "wuwa",
-      "name": "WuWa next-version Special Broadcast — predicted window",
+      "name": "WuWa 4.0 Preview Special Broadcast",
       "type": "livestream",
-      "start": "2026-12-08 12:00",
-      "end": "2026-12-12 13:00",
-      "timezone": "UTC+1",
-      "notes": "Not announced. WuWa broadcasts have aired 6–14 days before release, on Fridays around 12:00 Europe time. The next version should open around 12-22 (UTC+8), so Fri 12-11 is the likeliest day in this window. Re-derive it when the broadcast is announced.",
+      "start": "2026-12-11 19:00",
+      "end": "2026-12-11 20:00",
+      "timezone": "UTC+8",
+      "notes": "\"Embers of the Everbright — Chapter of the Year Unveiled\", on YouTube and Twitch. The one-hour length is an estimate. Redemption codes are usually shown during the broadcast and expire within a few days.",
       "sourceKey": "seed:wuwa:next-livestream"
     },
     {
       "game": "wuwa",
-      "name": "Next version update maintenance",
+      "name": "Chord Cleansing — double Echo drops",
+      "type": "event",
+      "start": "2026-12-14 04:00",
+      "end": "2026-12-21 03:59",
+      "notify": false,
+      "passive": true,
+      "notes": "Double rewards from Tacet Suppression for Waveplates spent, up to 3 claims a day. Dates announced; the 04:00/03:59 clock times are estimated.",
+      "sourceKey": "seed:wuwa:3.8-chord-cleansing"
+    },
+    {
+      "game": "wuwa",
+      "name": "v4.0 update maintenance",
       "type": "maintenance",
       "start": "2026-12-22 04:00",
       "end": "2026-12-22 11:00",
       "timezone": "UTC+8",
       "notify": false,
-      "notes": "The start follows the official 3.8 conclusion (12-22 03:59 UTC+8). The 7-hour length is copied from 3.8's 04:00–11:00, and the version number is not announced.",
+      "notes": "Version 4.0 \"Embers of the Everbright\" releases 12-22 (UTC+8). Estimated hours: the start follows the official 3.8 conclusion, and the length is copied from 3.8.",
       "sourceKey": "seed:wuwa:3.8-end-maint"
-    },
-    {
-      "game": "zzz",
-      "name": "Angels Support Operation",
-      "type": "event",
-      "start": "2026-09-09 03:00",
-      "end": "2026-11-30 03:59",
-      "startTimezone": "UTC",
-      "notes": "Spans 3.2–3.3. Pick one Angels of Delusion outfit; unclaimed rewards are not reissued after the end (ann 239). Clearing every Spooky Funhouse Tales Mission Mode stage completes the 3.3 mission.",
-      "sourceKey": "seed:zzz:3.2-angels-support"
-    },
-    {
-      "game": "zzz",
-      "name": "v3.3 update maintenance",
-      "type": "maintenance",
-      "start": "2026-10-21 06:00",
-      "end": "2026-10-21 11:00",
-      "timezone": "UTC+8",
-      "notify": false,
-      "notes": "Estimated dates.",
-      "sourceKey": "seed:zzz:3.3-maint"
     },
     {
       "game": "zzz",
@@ -1938,53 +2023,6 @@
     },
     {
       "game": "zzz",
-      "name": "New Eridu City Fund",
-      "type": "event",
-      "start": "2026-10-21 11:00",
-      "end": "2026-11-30 03:59",
-      "startTimezone": "UTC+8",
-      "dailyTouch": true,
-      "notes": "3.3 season. Plan purchases close 11-30 02:59 (server time); tasks and claims run to the end (ann 1331).",
-      "sourceKey": "seed:zzz:3.3-city-fund"
-    },
-    {
-      "game": "zzz",
-      "name": "Issue-fix compensation — claim by",
-      "type": "event",
-      "start": "2026-10-21 11:00",
-      "end": "2026-11-20 23:59",
-      "startTimezone": "UTC+8",
-      "endTimezone": "UTC+8",
-      "reward": 300,
-      "notes": "Polychrome ×300 for Inter-Knot Lv. 4+ accounts; log in and claim before 11-20 23:59 (UTC+8) or it is lost. The separate 300-Polychrome update compensation is claimable until the end of 3.3 (ann 1327).",
-      "sourceKey": "seed:zzz:3.3-issue-comp"
-    },
-    {
-      "game": "zzz",
-      "name": "Phoenix — Into the Flames of Life (phase 1)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-10-21 11:00",
-      "end": "2026-11-11 11:59",
-      "startTimezone": "UTC+8",
-      "notify": false,
-      "notes": "New S-Rank. Estimated end.",
-      "sourceKey": "seed:zzz:3.3-phoenix"
-    },
-    {
-      "game": "zzz",
-      "name": "Plume of Rebirth — W-Engine (phase 1)",
-      "type": "banner",
-      "bannerKind": "weapon",
-      "start": "2026-10-21 11:00",
-      "end": "2026-11-11 11:59",
-      "startTimezone": "UTC+8",
-      "notify": false,
-      "notes": "Estimated end.",
-      "sourceKey": "seed:zzz:3.3-plume-of-rebirth"
-    },
-    {
-      "game": "zzz",
       "name": "Enigma of the Labyrinth: Spooky Trial — Limited Spookies",
       "type": "event",
       "start": "2026-10-21 11:00",
@@ -1996,59 +2034,6 @@
     },
     {
       "game": "zzz",
-      "name": "Velina rerun (phase 1)",
-      "type": "banner",
-      "bannerKind": "character",
-      "start": "2026-10-21 11:00",
-      "end": "2026-11-11 11:59",
-      "startTimezone": "UTC+8",
-      "notify": false,
-      "notes": "Estimated dates.",
-      "sourceKey": "seed:zzz:3.3-velina"
-    },
-    {
-      "game": "zzz",
-      "name": "Spooky Funhouse Tales",
-      "type": "event",
-      "start": "2026-10-22 10:00",
-      "end": "2026-11-30 03:59",
-      "notes": "Flagship event: free A-Rank W-Engine Candlelit Scheme, Polychromes (ann 254).",
-      "sourceKey": "seed:zzz:3.3-spooky-funhouse",
-      "flagship": true
-    },
-    {
-      "game": "zzz",
-      "name": "Cyber Miracle Healer, on Duty!",
-      "type": "event",
-      "start": "2026-10-28 10:00",
-      "end": "2026-11-16 03:59",
-      "notes": "",
-      "sourceKey": "seed:zzz:3.3-miracle-healer"
-    },
-    {
-      "game": "zzz",
-      "name": "Advanced Bounty: Area Patrol",
-      "type": "event",
-      "start": "2026-11-04 04:00",
-      "end": "2026-11-09 03:59",
-      "dailyTouch": true,
-      "notes": "Double Area Patrol rewards.",
-      "sourceKey": "seed:zzz:3.3-area-patrol",
-      "family": "zzz:area-patrol"
-    },
-    {
-      "game": "zzz",
-      "name": "Deadly Assault",
-      "type": "cycle",
-      "start": "2026-11-06 04:00",
-      "end": "2026-11-20 03:59",
-      "notify": false,
-      "notes": "3.3 season 2 by the wiki's rotation history. The hour comes from the 14-day Friday cadence; there is no official schedule notice.",
-      "sourceKey": "seed:zzz:da-2026-11-06",
-      "family": "zzz:deadly-assault"
-    },
-    {
-      "game": "zzz",
       "name": "\"En-Nah\" Into Your Lap",
       "type": "event",
       "start": "2026-11-11 10:00",
@@ -2057,16 +2042,6 @@
       "notes": "Log in 7 days in total for Boopon ×10 (ann 1344).",
       "sourceKey": "seed:zzz:3.3-en-nah",
       "family": "zzz:en-nah-into-your-lap"
-    },
-    {
-      "game": "zzz",
-      "name": "Trails of the Hobbling Crow",
-      "type": "event",
-      "start": "2026-11-11 10:00",
-      "end": "2026-11-30 03:59",
-      "notes": "5 commission incidents that unlock over time; Tuning Calibrator and Polychromes (ann 1345).",
-      "sourceKey": "seed:zzz:3.3-hobbling-crow",
-      "family": "zzz:hobbling-crow"
     },
     {
       "game": "zzz",
@@ -2120,55 +2095,15 @@
     },
     {
       "game": "zzz",
-      "name": "Shiyu Defense: Critical",
-      "type": "cycle",
-      "start": "2026-11-13 04:00",
-      "end": "2026-11-27 03:59",
-      "notify": false,
-      "notes": "Follows the 10-30 → 11-13 season on the wiki's rotation history (14-day Friday cadence). No official schedule notice.",
-      "sourceKey": "seed:zzz:shiyu-2026-11-13",
-      "family": "zzz:shiyu-defense"
-    },
-    {
-      "game": "zzz",
-      "name": "Repair! Drifting Art",
-      "type": "event",
-      "start": "2026-11-16 10:00",
-      "end": "2026-11-30 03:59",
-      "notes": "5 puzzle sets that unlock one after another; Polychromes and Boopons (ann 1346).",
-      "sourceKey": "seed:zzz:3.3-drifting-art"
-    },
-    {
-      "game": "zzz",
       "name": "Deadly Assault",
       "type": "cycle",
       "start": "2026-11-20 04:00",
-      "end": "2026-12-04 03:59",
+      "end": "2026-12-02 06:00",
       "notify": false,
-      "notes": "Cadence only (14 days, Fridays). No official schedule notice.",
+      "notes": "Cut short by the 3.4 update, which brought in a new season.",
       "sourceKey": "seed:zzz:da-2026-11-20",
-      "family": "zzz:deadly-assault"
-    },
-    {
-      "game": "zzz",
-      "name": "ZZZ 3.4 Special Program",
-      "type": "livestream",
-      "start": "2026-11-20 18:30",
-      "end": "2026-11-20 19:30",
-      "timezone": "UTC+8",
-      "notes": "\"The Finality of the Day\": officially announced for 11-20 18:30 (UTC+8). The one-hour length is an estimate. A redemption code is given out during the broadcast.",
-      "sourceKey": "seed:zzz:3.4-livestream"
-    },
-    {
-      "game": "zzz",
-      "name": "Data Bounty: Combat Simulation",
-      "type": "event",
-      "start": "2026-11-25 04:00",
-      "end": "2026-11-30 03:59",
-      "dailyTouch": true,
-      "notes": "Double Combat Simulation rewards (ann 1327).",
-      "sourceKey": "seed:zzz:3.3-data-bounty",
-      "family": "zzz:data-bounty"
+      "family": "zzz:deadly-assault",
+      "endTimezone": "UTC+8"
     },
     {
       "game": "zzz",
@@ -2177,7 +2112,7 @@
       "start": "2026-11-27 04:00",
       "end": "2026-12-11 03:59",
       "notify": false,
-      "notes": "Cadence only (14 days, Fridays). The 12-02 version update could change it.",
+      "notes": "Cadence only (14 days, Fridays). No official schedule notice.",
       "sourceKey": "seed:zzz:shiyu-2026-11-27",
       "family": "zzz:shiyu-defense"
     },
@@ -2189,19 +2124,317 @@
       "end": "2026-12-02 11:00",
       "timezone": "UTC+8",
       "notify": false,
-      "notes": "The start is official: 3.3 ends 12-02 06:00 (UTC+8) (ann 1327). The 5-hour length is estimated from 3.3's.",
+      "notes": "Starts 12-02 06:00 (UTC+8) per the 3.3 and 3.4 notices; 300 Polychrome compensation, claimable until the end of 3.4. The 5-hour length is estimated.",
       "sourceKey": "seed:zzz:3.4-maint"
+    },
+    {
+      "game": "zzz",
+      "name": "All-New Program — 7-day login",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 03:59",
+      "dailyTouch": true,
+      "notes": "Log in 7 days in total for Encrypted Master Tape ×10.",
+      "sourceKey": "seed:zzz:3.4-all-new-program"
+    },
+    {
+      "game": "zzz",
+      "name": "Enigma of the Labyrinth: Auction Tycoon",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-13 05:59",
+      "endTimezone": "UTC+8",
+      "notes": "Auction Tycoon, Processing Gold and Research Center Investigation for Polychromes and the \"Who Else But Snake\" accessory. Auction Tycoon closes for good at the end. Inter-Knot Lv. 40+.",
+      "sourceKey": "seed:zzz:3.4-auction-tycoon"
+    },
+    {
+      "game": "zzz",
+      "name": "New Eridu City Fund",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-11 03:59",
+      "dailyTouch": true,
+      "notes": "3.4 season. Plan purchases close 01-11 02:59 (server time); tasks and claims run to the end.",
+      "sourceKey": "seed:zzz:3.4-city-fund"
+    },
+    {
+      "game": "zzz",
+      "name": "Dragonfire Mirage — W-Engine",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 14:59",
+      "notes": "Sunbringer's S-Rank W-Engine.",
+      "sourceKey": "seed:zzz:3.4-dragonfire-mirage"
+    },
+    {
+      "game": "zzz",
+      "name": "Iridescent Starsong — W-Engine",
+      "type": "banner",
+      "bannerKind": "weapon",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 14:59",
+      "notes": "Robin's S-Rank W-Engine.",
+      "sourceKey": "seed:zzz:3.4-iridescent-starsong"
+    },
+    {
+      "game": "zzz",
+      "name": "Issue-fix compensation — claim by",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-01 23:59",
+      "endTimezone": "UTC+8",
+      "reward": 300,
+      "notes": "Polychrome ×300 for Inter-Knot Lv. 4+ accounts; log in and claim before 01-01 23:59 (UTC+8). The separate 300-Polychrome update compensation is claimable until the end of 3.4.",
+      "sourceKey": "seed:zzz:3.4-issue-comp"
+    },
+    {
+      "game": "zzz",
+      "name": "Opening Act: Enter the Knight",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-13 05:59",
+      "endTimezone": "UTC+8",
+      "notes": "Four-act commission mode with trial Agents; Inter-Knot Lv. 45+.",
+      "sourceKey": "seed:zzz:3.4-opening-act"
+    },
+    {
+      "game": "zzz",
+      "name": "Robin — Radiant Timbre",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 14:59",
+      "notes": "Limited S-Rank (Ether - Defense) from the Honkai: Star Rail collab. Runs the whole of 3.4.",
+      "sourceKey": "seed:zzz:3.4-robin"
+    },
+    {
+      "game": "zzz",
+      "name": "Special Visitor — free Robin",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-02-24 05:59",
+      "endTimezone": "UTC+8",
+      "notes": "Log in to get the limited S-Rank Agent Robin, upgrade supplies to Lv. 40 and Yunkui Tales 2-pc / Bunny in Wonderland 4-pc Drive Discs. Inter-Knot Lv. 5+.",
+      "sourceKey": "seed:zzz:3.4-special-visitor"
+    },
+    {
+      "game": "zzz",
+      "name": "Sunbringer — Burning Night Into Day",
+      "type": "banner",
+      "bannerKind": "character",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 14:59",
+      "notes": "New limited S-Rank (Genesis Flare - Armorer). Runs the whole of 3.4.",
+      "sourceKey": "seed:zzz:3.4-sunbringer"
+    },
+    {
+      "game": "zzz",
+      "name": "Lost in a Theatrical Dream",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 03:59",
+      "notes": "Honkai: Star Rail collab event: Bangboo Pom-Pom, Hamster Cage Pass, title \"The Hunt Begins\" and Polychromes. Inter-Knot Lv. 20+.",
+      "sourceKey": "seed:zzz:3.4-theatrical-dream",
+      "flagship": true
+    },
+    {
+      "game": "zzz",
+      "name": "Character trials — Sunbringer, Robin",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-12 14:59",
+      "reward": 40,
+      "notes": "The Final Callback audition stages; the first clear of each pays its reward on the results screen. Inter-Knot Lv. 8+.",
+      "sourceKey": "seed:zzz:3.4-trials"
     },
     {
       "game": "zzz",
       "name": "Deadly Assault",
       "type": "cycle",
-      "start": "2026-12-04 04:00",
+      "start": "2026-12-02 11:00",
       "end": "2026-12-18 03:59",
       "notify": false,
-      "notes": "Cadence only (14 days, Fridays), the first season after the 3.4 update. No official schedule notice.",
+      "notes": "3.4 Phase I. Trial: Newborn Chain, Phaethon of the Scorched Horizon, Etheric Other - Truvia; Adversity: Integrated - Kusarikku. Opened with the 3.4 update; the 12-18 close is the Friday cadence, not an official date.",
       "sourceKey": "seed:zzz:da-2026-12-04",
-      "family": "zzz:deadly-assault"
+      "family": "zzz:deadly-assault",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "zzz",
+      "name": "Potential Hypothesis: Thundering Feather",
+      "type": "event",
+      "start": "2026-12-02 11:00",
+      "startTimezone": "UTC+8",
+      "end": "2027-01-13 05:59",
+      "endTimezone": "UTC+8",
+      "notes": "First clear of the trial stage pays its reward on the results screen. Requires Ridu Weekly.",
+      "sourceKey": "zzz:1366"
+    },
+    {
+      "game": "zzz",
+      "name": "Speak Your Mind Tea Party!",
+      "type": "event",
+      "start": "2026-12-09 10:00",
+      "end": "2027-01-04 03:59",
+      "notes": "Event commissions for the \"Tea Party Master\" namecard and Polychromes. Inter-Knot Lv. 20+.",
+      "sourceKey": "seed:zzz:3.4-tea-party"
+    },
+    {
+      "game": "zzz",
+      "name": "Shiyu Defense: Critical",
+      "type": "cycle",
+      "start": "2026-12-11 04:00",
+      "end": "2026-12-25 03:59",
+      "notify": false,
+      "notes": "Cadence only (14 days, Fridays). No official schedule notice.",
+      "sourceKey": "seed:zzz:shiyu-2026-12-11",
+      "family": "zzz:shiyu-defense"
+    },
+    {
+      "game": "zzz",
+      "name": "Advanced Bounty: Area Patrol",
+      "type": "event",
+      "start": "2026-12-14 04:00",
+      "end": "2026-12-19 03:59",
+      "dailyTouch": true,
+      "notes": "Double Area Patrol rewards.",
+      "sourceKey": "seed:zzz:3.4-area-patrol",
+      "family": "zzz:area-patrol"
+    },
+    {
+      "game": "zzz",
+      "name": "Unbelievable Heart!",
+      "type": "event",
+      "start": "2026-12-16 10:00",
+      "end": "2027-01-04 03:59",
+      "notes": "Read the love notes for Polychromes and Boopons. Inter-Knot Lv. 20+.",
+      "sourceKey": "seed:zzz:3.4-unbelievable-heart"
+    },
+    {
+      "game": "zzz",
+      "name": "\"En-Nah\" Into Your Lap",
+      "type": "event",
+      "start": "2026-12-23 10:00",
+      "end": "2027-01-12 03:59",
+      "dailyTouch": true,
+      "notes": "Log in 7 days in total for Boopon ×10.",
+      "sourceKey": "seed:zzz:3.4-en-nah",
+      "family": "zzz:en-nah-into-your-lap"
+    },
+    {
+      "game": "zzz",
+      "name": "Operation Maximum Decibels",
+      "type": "event",
+      "start": "2026-12-23 10:00",
+      "end": "2027-01-12 03:59",
+      "notes": "Polychromes, Boopons and upgrade materials. Inter-Knot Lv. 20+.",
+      "sourceKey": "seed:zzz:3.4-max-decibels"
+    },
+    {
+      "game": "zzz",
+      "name": "Starbound Rendezvous — 7-day login",
+      "type": "event",
+      "start": "2026-12-23 10:00",
+      "end": "2027-01-12 03:59",
+      "dailyTouch": true,
+      "reward": 240,
+      "notes": "Log in 7 days in total for Polychrome ×240 and the \"Pom-Pom Plush\" accessory.",
+      "sourceKey": "seed:zzz:3.4-starbound-rendezvous"
+    },
+    {
+      "game": "zzz",
+      "name": "ZZZ 3.5 Special Program — predicted window",
+      "type": "livestream",
+      "start": "2026-12-31 18:30",
+      "end": "2027-01-02 19:30",
+      "timezone": "UTC+8",
+      "notes": "Not announced yet.",
+      "sourceKey": "seed:zzz:3.5-livestream"
+    },
+    {
+      "game": "zzz",
+      "name": "Snap! Tracking Hot Topics!",
+      "type": "event",
+      "start": "2027-01-01 10:00",
+      "end": "2027-01-12 03:59",
+      "notes": "Event series with a Tuning Calibrator, Polychromes and Boopons. Inter-Knot Lv. 20+.",
+      "sourceKey": "seed:zzz:3.4-snap"
+    },
+    {
+      "game": "zzz",
+      "name": "Surprises Are on the Way — 7-day login",
+      "type": "event",
+      "start": "2027-01-01 10:00",
+      "end": "2027-01-12 03:59",
+      "dailyTouch": true,
+      "reward": 1600,
+      "notes": "Log in 7 days in total for Polychrome ×1,600.",
+      "sourceKey": "seed:zzz:3.4-surprises"
+    },
+    {
+      "game": "zzz",
+      "name": "Data Bounty: Combat Simulation",
+      "type": "event",
+      "start": "2027-01-07 04:00",
+      "end": "2027-01-12 03:59",
+      "dailyTouch": true,
+      "notes": "Double Combat Simulation rewards.",
+      "sourceKey": "seed:zzz:3.4-data-bounty",
+      "family": "zzz:data-bounty"
+    },
+    {
+      "game": "zzz",
+      "name": "v3.5 update maintenance",
+      "type": "maintenance",
+      "start": "2027-01-13 06:00",
+      "end": "2027-01-13 11:00",
+      "timezone": "UTC+8",
+      "notify": false,
+      "notes": "Version 3.4 ends 01-13 06:00 (UTC+8). The 5-hour length is estimated.",
+      "sourceKey": "seed:zzz:3.5-maint"
+    }
+  ],
+  "codes": [
+    {
+      "game": "genshin",
+      "code": "THEWORLDSHELOVES",
+      "rewards": "100 Primogems + 10 Mystic Enhancement Ore",
+      "expiresAt": "2026-12-07T00:00:00-04:00",
+      "redeemUrl": "https://genshin.hoyoverse.com/en/gift?code=THEWORLDSHELOVES"
+    },
+    {
+      "game": "genshin",
+      "code": "CRYOARCHONAFS",
+      "rewards": "100 Primogems + 5 Hero's Wit",
+      "expiresAt": "2026-12-07T00:00:00-04:00",
+      "redeemUrl": "https://genshin.hoyoverse.com/en/gift?code=CRYOARCHONAFS"
+    },
+    {
+      "game": "genshin",
+      "code": "THEHEADMAID",
+      "rewards": "100 Primogems + 50,000 Mora",
+      "expiresAt": "2026-12-07T00:00:00-04:00",
+      "redeemUrl": "https://genshin.hoyoverse.com/en/gift?code=THEHEADMAID"
+    },
+    {
+      "game": "uma",
+      "code": "Grandmasters1201",
+      "rewards": "Toughness 30 ×5, Rare Book of Hints ×8, Dream Glimmer ×20",
+      "expiresAt": "2026-12-07T01:00:00Z",
+      "redeemUrl": "https://webstore.cygames.com/en/umamusume_en/"
     }
   ]
 }
