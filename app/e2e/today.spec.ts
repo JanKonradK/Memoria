@@ -262,6 +262,8 @@ test.describe('Steps', () => {
     if (await todayOptionsButton(page).isVisible()) {
       await page.keyboard.press('Escape');
       await expect(page.getByRole('dialog', { name: 'Today options' })).toHaveCount(0);
+      // The sheet's controls fade out after the dialog closes; axe would read their blended contrast.
+      await expect(page.locator('[data-layer=sheet]')).toHaveCount(0);
     }
     expect(await seriousViolations(page)).toEqual([]);
     await page.screenshot({ path: info.outputPath('steps-dark.png'), fullPage: true });

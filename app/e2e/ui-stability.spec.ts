@@ -362,9 +362,18 @@ test('upright, the rail is a dock along the bottom with 44px targets that tracks
     expect(Math.abs(dock.x - (viewport.width - dock.x - dock.width))).toBeLessThanOrEqual(1);
     expect(viewport.height - (dock.y + dock.height)).toBeGreaterThanOrEqual(6);
     expect(viewport.height - (dock.y + dock.height)).toBeLessThanOrEqual(40);
-    // The page's own bar sticks to the top, clear of the dock.
-    const bar = await page.locator('header.page-bar').evaluate((node) => node.getBoundingClientRect());
-    expect(bar.top).toBeCloseTo(0, 0);
+    // The page's own bar sticks to the top, clear of the dock. A bar with a views row tucks its
+    // title row above the edge (--bar-title-h) so only the views stay pinned.
+    const bar = await page.locator('header.page-bar').evaluate((node) => {
+      const rect = node.getBoundingClientRect();
+      const views = node.querySelector(':scope > .page-bar-views');
+      const grid = views !== null && getComputedStyle(node).display === 'grid';
+      const tucked = grid ? Number.parseFloat(node.style.getPropertyValue('--bar-title-h')) || 0 : 0;
+      const pinned = grid ? views.getBoundingClientRect().top : rect.top;
+      return { top: rect.top, bottom: rect.bottom, tucked, pinned, scrolled: window.scrollY };
+    });
+    expect(bar.top).toBeCloseTo(-Math.min(bar.scrolled, bar.tucked), 0);
+    expect(bar.pinned).toBeGreaterThanOrEqual(0);
     expect(bar.bottom).toBeLessThanOrEqual(dock.y);
     // The page's end scrolls clear of the dock.
     await page.evaluate(() => window.scrollTo({ top: document.documentElement.scrollHeight, behavior: 'instant' }));
