@@ -5,7 +5,6 @@ pub mod app;
 pub mod chrome;
 pub mod shell_strip;
 pub mod snip;
-pub mod today_steps;
 
 /// Wall-clock milliseconds, the unit every deadline is in.
 pub fn now_ms() -> i64 {

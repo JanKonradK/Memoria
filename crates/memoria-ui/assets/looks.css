@@ -96,7 +96,8 @@
 [data-look='hud'] .today-step[data-tone='warn'],
 [data-look='hud'] .today-step[data-tone='danger'],
 [data-look='hud'] .cal-row[data-phase='ending-soon'] {
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--step-ink, var(--row-ink)) 45%, transparent),
+  box-shadow:
+    0 0 0 1px color-mix(in srgb, var(--step-ink, var(--row-ink)) 45%, transparent),
     0 0 18px -4px color-mix(in srgb, var(--step-ink, var(--row-ink)) 55%, transparent);
 }
 
@@ -116,14 +117,19 @@
 [data-look='clean'] .cal-row,
 [data-look='clean'] .roster-row {
   border-color: transparent;
-  background: color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink, var(--color-accent)))) 12%, var(--color-surface-1));
+  background: color-mix(
+    in srgb,
+    var(--step-ink, var(--card-ink, var(--row-ink, var(--color-accent)))) 12%,
+    var(--color-surface-1)
+  );
 }
 
 /* Glass: frosted panels over the games' colours. */
 [data-look='glass'] {
   --radius-ui-md: 22px;
   --dock-radius: 30px;
-  --ground-image: radial-gradient(60% 50% at 10% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent),
+  --ground-image:
+    radial-gradient(60% 50% at 10% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent),
     radial-gradient(50% 40% at 100% 100%, color-mix(in srgb, var(--color-tag-banner) 14%, transparent), transparent);
   --dock-blur: blur(28px) saturate(1.8);
 }
@@ -211,7 +217,8 @@
 [data-look='neon'] .cal-row {
   border-color: var(--step-ink, var(--card-ink, var(--row-ink)));
   background: var(--color-surface-0);
-  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 60%, transparent),
+  box-shadow:
+    0 0 12px -2px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 60%, transparent),
     inset 0 0 10px -4px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 50%, transparent);
 }
 

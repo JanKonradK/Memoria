@@ -1,19 +1,18 @@
 [package]
 name = "memoria-catalogs"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.85"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "Memoria's bundled catalogs (app/src/data), typed and validated as the app's loaders read them."
-license = "UNLICENSED"
-publish = false
-
-# Its own workspace for now, so this crate builds and tests on its own until the
-# integration step adds it to crates/Cargo.toml.
-[workspace]
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
 # JS string semantics, zone lookup and calendar helpers.
-memoria-core = { path = "../memoria-core" }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+memoria-core.workspace = true
+serde.workspace = true
+serde_json.workspace = true
 thiserror = "2"
+
+[lints]
+workspace = true

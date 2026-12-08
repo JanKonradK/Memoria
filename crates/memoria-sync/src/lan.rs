@@ -278,7 +278,7 @@ fn stored_config(config: &Config, vault: &dyn DeviceVault) -> Option<Value> {
     match vault.protect(config.secret.as_bytes()) {
         Some(blob) => {
             let object = value.as_object_mut()?;
-            object.remove("secret");
+            object.shift_remove("secret");
             object.insert("protectedSecret".into(), Value::String(STANDARD.encode(blob)));
         }
         None if vault.allows_plaintext() => {}

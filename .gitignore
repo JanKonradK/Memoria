@@ -33,3 +33,8 @@ desktop/.verify-appdata/
 
 # npm run shots: every screen at every size, to look at.
 app/build/shots/
+
+# Rust build output of the Dioxus port's workspace (crates/Cargo.toml).
+crates/target/
+crates/**/target/
+apps/*/target/

@@ -1,21 +1,20 @@
 [package]
 name = "memoria-core"
-version = "0.1.0"
-edition = "2024"
-rust-version = "1.85"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
 description = "Memoria's domain logic: clocks, resets, energy, merge and Today Steps, ported from shared/src."
-license = "UNLICENSED"
-publish = false
-
-# Its own workspace for now, so this crate builds and tests on its own until the
-# integration step adds it to crates/Cargo.toml.
-[workspace]
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
 # Only the time zone database is used: luxon's arithmetic is reproduced in
 # `time.rs`. The bundled tzdb gives every platform (Windows, Android, iOS, WASM)
 # the same zone rules instead of whatever the host happens to ship.
 jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde.workspace = true
+serde_json.workspace = true
 thiserror = "2"
+
+[lints]
+workspace = true

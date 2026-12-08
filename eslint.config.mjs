@@ -20,6 +20,9 @@ export default [
       'android/**',
       'desktop/tauri/target/**',
       'desktop/tauri/gen/**',
+      'crates/target/**',
+      'crates/*/target/**',
+      'apps/*/target/**',
       // Vendored AI-harness tooling (impeccable, agent configs). Third-party
       // source we do not own and must not gate our own lint run on.
       '.claude/**',

@@ -102,7 +102,9 @@
   font-weight: 600;
   letter-spacing: var(--label-tracking, normal);
   text-transform: var(--label-case, none);
-  transition: background var(--dur-2), color var(--dur-2);
+  transition:
+    background var(--dur-2),
+    color var(--dur-2);
 }
 
 .nav-item:hover {

@@ -1,0 +1,79 @@
+/* The snip overlay window: a dimmed screen and a drag rectangle. */
+
+:root[data-surface='snip'],
+:root[data-surface='snip'] body {
+  height: 100%;
+  overflow: hidden;
+  background: transparent;
+  cursor: crosshair;
+  user-select: none;
+}
+.snip-root {
+  position: fixed;
+  inset: 0;
+  outline: none;
+}
+.snip-dim {
+  position: fixed;
+  inset: 0;
+  background: rgb(6 7 10 / 0.42);
+  pointer-events: none;
+}
+.snip-box {
+  position: fixed;
+  outline: 2px solid #8ab4ff;
+  box-shadow: 0 0 0 100vmax rgb(6 7 10 / 0.42);
+  pointer-events: none;
+}
+.snip-size {
+  position: absolute;
+  top: -26px;
+  left: -2px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 6px;
+  background: #8ab4ff;
+  color: #0b1220;
+  font-size: 13px;
+  font-weight: 700;
+  line-height: 22px;
+  white-space: nowrap;
+}
+.snip-bar {
+  position: fixed;
+  top: 20px;
+  left: 50%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 32px);
+  padding: 6px 6px 6px 16px;
+  transform: translateX(-50%);
+  border-radius: 999px;
+  background: rgb(16 17 20 / 0.92);
+  box-shadow: 0 6px 24px rgb(0 0 0 / 0.45);
+  color: #f2f3f5;
+  font-size: 14px;
+  cursor: default;
+}
+.snip-root[data-dragging] .snip-bar {
+  opacity: 0.15;
+  pointer-events: none;
+}
+.snip-bar span {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.snip-bar button {
+  height: 32px;
+  padding: 0 14px;
+  border: 1px solid rgb(242 243 245 / 0.18);
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.snip-bar button:hover {
+  background: rgb(242 243 245 / 0.12);
+}

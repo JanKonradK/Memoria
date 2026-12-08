@@ -256,10 +256,10 @@ pub fn sleep_check(state: &AppState, game: &Game, sleep_hours: f64, now: f64) ->
         } else {
             projection.full_at
         };
-        if let Some(at) = at.filter(|at| *at <= horizon) {
-            if full_at.is_none_or(|earliest| at < earliest) {
-                full_at = Some(at);
-            }
+        if let Some(at) = at.filter(|at| *at <= horizon)
+            && full_at.is_none_or(|earliest| at < earliest)
+        {
+            full_at = Some(at);
         }
     }
     SleepCheck {

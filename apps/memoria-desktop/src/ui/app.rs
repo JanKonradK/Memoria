@@ -1,6 +1,6 @@
 //! The main window's root. Owns the shell state and applies its effects to
-//! the real windows: the tray, the global shortcut, the snip overlay, the
-//! title bar and the look.
+//! the real windows (the tray, the global shortcut, the snip overlay, the
+//! title bar), and hosts memoria-ui's five places over the Rust backend.
 
 use std::rc::Rc;
 use std::time::Duration;
@@ -15,20 +15,23 @@ use dioxus::prelude::*;
 use futures_channel::mpsc::{UnboundedSender, unbounded};
 use futures_util::StreamExt;
 
+use dioxus::desktop::tao::window::Theme as WindowTheme;
+use memoria_ui::{ActionsHandle, MemoriaActions, MemoriaApp, Theme};
+
 use crate::assets;
-use crate::energy::hhmmss;
+use crate::backend::Backend;
 use crate::env::RuntimeEnv;
 use crate::hotkey;
-use crate::look::Look;
 use crate::shell::{Command, Effect, ScreenRect, ShellState, SnipEvent};
-use crate::today::Today;
 use crate::tray::Tray;
 use crate::ui::chrome::{ResizeEdges, WindowChrome};
 use crate::ui::now_ms;
 use crate::ui::shell_strip::ShellStrip;
 use crate::ui::snip::{SnipOverlay, SnipProps};
-use crate::ui::today_steps::TodaySteps;
 use crate::window::{close_behaviour, snip_config};
+
+/// How often the snapshot is rebuilt from the backend: countdowns read minutes.
+const REFRESH: Duration = Duration::from_secs(30);
 
 fn describe(error: &ShortcutRegistryError) -> String {
     match error {
@@ -62,20 +65,39 @@ pub fn App() -> Element {
     let env = use_context::<RuntimeEnv>();
     let desktop = use_window();
     let mut shell = use_signal(ShellState::default);
-    let mut look = use_signal(Look::default);
-    let today = use_signal(|| Today::sample(now_ms()));
-    let mut now = use_signal(now_ms);
+    let backend = use_hook({
+        let env = env.clone();
+        move || Rc::new(Backend::open(env.default_data_dir(), env.seed_file().as_deref()))
+    });
+    let initial_ui = use_hook({
+        let backend = backend.clone();
+        move || backend.prefs().ui
+    });
+    let actions = use_hook({
+        let backend = backend.clone();
+        move || ActionsHandle::from_rc(backend as Rc<dyn MemoriaActions>)
+    });
+    let mut snapshot = use_signal({
+        let backend = backend.clone();
+        move || backend.snapshot(now_ms())
+    });
     let mut maximized = use_signal(|| desktop.is_maximized());
     let mut focused = use_signal(|| true);
     let mut snip_window = use_signal(|| None::<WeakDesktopContext>);
     let mut shortcut = use_signal(|| None::<ShortcutHandle>);
-    let zone = use_hook(jiff::tz::TimeZone::system);
+    let mut system_theme = use_signal(|| theme_of(desktop.theme()));
 
-    // The live tick every countdown reads.
-    use_future(move || async move {
-        loop {
-            tokio::time::sleep(Duration::from_secs(1)).await;
-            now.set(now_ms());
+    // Projections move with the clock: rebuild the snapshot every so often.
+    use_future({
+        let backend = backend.clone();
+        move || {
+            let backend = backend.clone();
+            async move {
+                loop {
+                    tokio::time::sleep(REFRESH).await;
+                    snapshot.set(backend.snapshot(now_ms()));
+                }
+            }
         }
     });
 
@@ -205,16 +227,22 @@ pub fn App() -> Element {
         }
         match event {
             WindowEvent::Resized(_) => maximized.set(tracked.is_maximized()),
-            WindowEvent::Focused(on) => focused.set(*on),
+            WindowEvent::Focused(on) => {
+                focused.set(*on);
+                // Back from elsewhere: show what the clock has moved since.
+                if *on {
+                    snapshot.set(backend.snapshot(now_ms()));
+                }
+            }
+            WindowEvent::ThemeChanged(theme) => system_theme.set(theme_of(*theme)),
             _ => {}
         }
     });
 
-    // The look lives on <html>, where the app's selectors read it. The page title
-    // names the CDP target (document::Title sets only the native window's).
+    // The page title names the CDP target (document::Title sets only the native window's).
     let page_title = env.title();
     use_effect(move || {
-        document::eval(&format!("{}document.title={:?};", look().script(), page_title));
+        document::eval(&format!("document.title={page_title:?};"));
     });
 
     let minimize = {
@@ -240,56 +268,57 @@ pub fn App() -> Element {
     };
     let state = shell.read();
     let title = env.title();
+    let checks = env.instance.is_some();
+    let titlebar = rsx! {
+        WindowChrome {
+            title: title.clone(),
+            maximized: maximized(),
+            focused: focused(),
+            on_minimize: minimize.clone(),
+            on_toggle_maximize: toggle_maximize.clone(),
+            on_close: close.clone(),
+        }
+    };
 
     rsx! {
         div {
-            class: "memoria-root",
-            // Not `data-look`: any element carrying it roots a look scope.
-            "data-look-preset": look().id(),
+            class: "desktop-root",
             "data-close-to-tray": "{state.close_to_tray}",
             "data-quiet": "{state.quiet}",
             "data-hotkey": state.hotkey.data(),
             "data-snip": state.snip.data(),
             "data-captures": "{state.captures}",
             "data-maximized": "{maximized()}",
-            WindowChrome {
-                title: title.clone(),
-                maximized: maximized(),
-                focused: focused(),
-                on_minimize: minimize.clone(),
-                on_toggle_maximize: toggle_maximize.clone(),
-                on_close: close.clone(),
+            MemoriaApp {
+                snapshot,
+                initial_ui,
+                actions,
+                system_theme: system_theme(),
+                titlebar,
+                // The window's <head> already carries the stylesheet.
+                include_styles: false,
             }
             if !maximized() { ResizeEdges {} }
-            main { class: "app-body",
-                header { class: "page-head",
-                    h1 { "Today" }
-                    div { class: "page-head-end",
-                        span { class: "page-clock numeral", "data-tick": "{now()}", "{hhmmss(now(), &zone)}" }
-                        div { class: "view-switch", role: "group", aria_label: "Look",
-                            for option in Look::ALL {
-                                button {
-                                    key: "{option.id()}",
-                                    r#type: "button",
-                                    "data-look-option": option.id(),
-                                    aria_pressed: if look() == option { "true" } else { "false" },
-                                    onclick: move |_| look.set(option),
-                                    "{option.name()}"
-                                }
-                            }
-                        }
+            // A named check instance shows every shell capability for CDP to press.
+            if checks {
+                div { class: "shell-dock",
+                    ShellStrip {
+                        shell,
+                        on_command: dispatch,
+                        on_test_hotkey: on_hotkey,
+                        on_minimize: minimize,
+                        on_toggle_maximize: toggle_maximize,
+                        on_close: close,
                     }
                 }
-                ShellStrip {
-                    shell,
-                    on_command: dispatch,
-                    on_test_hotkey: on_hotkey,
-                    on_minimize: minimize,
-                    on_toggle_maximize: toggle_maximize,
-                    on_close: close,
-                }
-                TodaySteps { today, now, look }
             }
         }
+    }
+}
+
+fn theme_of(theme: WindowTheme) -> Theme {
+    match theme {
+        WindowTheme::Light => Theme::Light,
+        _ => Theme::Dark,
     }
 }

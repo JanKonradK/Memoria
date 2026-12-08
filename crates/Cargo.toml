@@ -1,16 +1,38 @@
-# The shared Rust foundation of the Dioxus port. The shipping Tauri app keeps
-# its own manifest (desktop/tauri), so release packaging is unaffected.
+# The Rust foundation of the Dioxus port, as one workspace: one Cargo.lock and
+# one target/ (crates/target). The shipping Tauri app keeps its own manifest
+# (desktop/tauri) outside this workspace, so release packaging and
+# desktop/tauri/target/release/Memoria.exe are unaffected.
 [workspace]
 resolver = "3"
-members = ["memoria-model", "memoria-crypto", "memoria-platform"]
+members = [
+  "memoria-model",
+  "memoria-crypto",
+  "memoria-platform",
+  "memoria-core",
+  "memoria-catalogs",
+  "memoria-connectors",
+  "memoria-sync",
+  "memoria-host",
+  "memoria-engine",
+  "memoria-ui",
+  "../apps/memoria-desktop",
+]
 
 [workspace.package]
 version = "0.9.3"
 edition = "2024"
+rust-version = "1.89"
+license = "UNLICENSED"
 publish = false
 
 [workspace.dependencies]
 memoria-model = { path = "memoria-model" }
+memoria-core = { path = "memoria-core" }
+memoria-catalogs = { path = "memoria-catalogs" }
+memoria-sync = { path = "memoria-sync" }
+memoria-host = { path = "memoria-host" }
+memoria-engine = { path = "memoria-engine" }
+memoria-ui = { path = "memoria-ui" }
 serde = { version = "1", features = ["derive"] }
 # preserve_order keeps JS insertion order; float_roundtrip parses numbers exactly like JSON.parse.
 serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
@@ -23,5 +45,14 @@ chacha20poly1305 = "0.11"
 hkdf = "0.13"
 rand = "0.10"
 
+# memoria-host and the desktop app call Win32, so they keep their own lints.
 [workspace.lints.rust]
 unsafe_code = "forbid"
+
+# The desktop app's release exe: small, one codegen unit, no unwinding.
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

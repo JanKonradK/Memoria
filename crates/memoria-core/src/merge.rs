@@ -316,8 +316,9 @@ pub fn merge_achievement_ledgers(a: &[Value], b: &[Value]) -> Vec<Value> {
     merged
 }
 
+/// `shift_remove`, so the rest keep their order (`const { e, ...rest } = row`) when serde_json is insertion-ordered.
 fn take_entries(row: &mut Value) -> Map<String, Value> {
-    match row.as_object_mut().and_then(|record| record.remove("e")) {
+    match row.as_object_mut().and_then(|record| record.shift_remove("e")) {
         Some(Value::Object(entries)) => entries,
         _ => Map::new(),
     }
@@ -414,7 +415,7 @@ pub fn merge_settings(a: &Value, b: &Value) -> Value {
     }
     match merge_catch_up_seen(a.get("catchUpSeen"), b.get("catchUpSeen")) {
         Some(seen) => record.insert("catchUpSeen".into(), seen),
-        None => record.remove("catchUpSeen"),
+        None => record.shift_remove("catchUpSeen"),
     };
     merged
 }

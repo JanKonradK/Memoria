@@ -715,7 +715,7 @@ mod properties {
     fn write(collection: &str, id: &str, clock: (u64, u64, &str), legacy: bool, slim: bool) -> Value {
         let (wall, counter, device) = clock;
         let tag = format!("{id}@{wall}.{counter}.{device}");
-        let deleted = (wall + counter + device.len() as u64) % 3 == 0;
+        let deleted = (wall + counter + device.len() as u64).is_multiple_of(3);
         let mut row = json!({ "id": id, "deleted": deleted, "updatedAt": wall, "deviceId": device });
         if !legacy {
             row["hlc"] = hlc(clock);
@@ -781,7 +781,13 @@ mod properties {
             match field {
                 "localTz" => settings[field] = json!(["UTC", "Europe/Warsaw", "Asia/Tokyo"][pick % 3]),
                 "sleepHours" => settings[field] = json!(6 + pick % 4),
-                "quietStart" => settings[field] = if pick % 2 == 0 { Value::Null } else { json!(pick % 1440) },
+                "quietStart" => {
+                    settings[field] = if pick.is_multiple_of(2) {
+                        Value::Null
+                    } else {
+                        json!(pick % 1440)
+                    }
+                }
                 _ => {}
             }
         }
@@ -854,15 +860,12 @@ mod properties {
         for round in 0..300 {
             let [x, y, z] = [0, 1, 2].map(|_| with_ledgers(random_ledgers(&mut rng)));
             let xy = merged(&x, &y);
-            let text = |value: &Value| serde_json::to_string(value).expect("json");
-            assert_eq!(text(&merged(&y, &x)), text(&xy), "round {round}");
-            assert_eq!(
-                text(&merged(&xy, &z)),
-                text(&merged(&x, &merged(&y, &z))),
-                "round {round}"
-            );
-            assert_eq!(text(&merged(&xy, &xy)), text(&xy), "round {round}");
-            assert_eq!(text(&merged(&xy, &x)), text(&xy), "round {round}");
+            // Compared as values: key order is the serializer's job (memoria-model
+            // writes the JS bytes), and serde_json's map here keeps insertion order.
+            assert_eq!(merged(&y, &x), xy, "round {round}");
+            assert_eq!(merged(&xy, &z), merged(&x, &merged(&y, &z)), "round {round}");
+            assert_eq!(merged(&xy, &xy), xy, "round {round}");
+            assert_eq!(merged(&xy, &x), xy, "round {round}");
             assert_eq!(
                 merged(&x, &x)["achievementLedgers"],
                 x["achievementLedgers"],

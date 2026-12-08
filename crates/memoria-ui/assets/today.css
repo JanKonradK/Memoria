@@ -185,7 +185,9 @@
   background:
     radial-gradient(120% 140% at 0% 0%, color-mix(in srgb, var(--step-ink) 14%, transparent), transparent 60%),
     var(--color-surface-1);
-  transition: opacity var(--dur-3), border-color var(--dur-3);
+  transition:
+    opacity var(--dur-3),
+    border-color var(--dur-3);
 }
 
 .today-step[data-done] {

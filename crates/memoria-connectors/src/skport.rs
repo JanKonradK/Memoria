@@ -657,9 +657,11 @@ mod tests {
         assert_eq!(secrets, Secrets::new(Some("ACCT"), "C", "T").unwrap());
         assert_eq!(user.as_deref(), Some("42"));
         let sent = script.sent.lock().unwrap();
+        // Key order follows serde_json's map, which the workspace builds insertion-ordered.
+        let grant: serde_json::Value = serde_json::from_str(sent[0].body.as_deref().unwrap()).unwrap();
         assert_eq!(
-            sent[0].body.as_deref(),
-            Some(r#"{"appCode":"6eb76d4e13aa36e6","token":"ACCT","type":0}"#)
+            grant,
+            json!({ "appCode": "6eb76d4e13aa36e6", "token": "ACCT", "type": 0 })
         );
         assert_eq!(sent[1].body.as_deref(), Some(r#"{"code":"ONE-TIME","kind":1}"#));
         drop(sent);

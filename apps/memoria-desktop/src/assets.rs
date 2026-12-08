@@ -1,17 +1,19 @@
 //! Stylesheets, faces and the icon, compiled into the binary. The CSS goes
 //! into each window's `<head>` so the first paint is already Memoria's; the
 //! DM Sans faces are served from memory under `/fonts/` (no dx bundling).
+//!
+//! The main window takes memoria-ui's layered stylesheet (tokens, the eight
+//! looks, the eleven palettes, every place) plus the title bar and the
+//! desktop's own pieces. The snip overlay has no app in it: the base tokens
+//! and its own rules are enough.
 
 use dioxus::desktop::wry::http::{Response, StatusCode};
 use dioxus::desktop::{AssetRequest, use_asset_handler};
 
-use crate::look::Look;
-
 pub const TOKENS: &str = include_str!("../assets/tokens.css");
-pub const LOOKS: &str = include_str!("../assets/looks.css");
-pub const TODAY_STEPS: &str = include_str!("../assets/today-steps.css");
 pub const CHROME: &str = include_str!("../assets/chrome.css");
-pub const SHELL: &str = include_str!("../assets/shell.css");
+pub const DESKTOP: &str = include_str!("../assets/desktop.css");
+pub const SNIP: &str = include_str!("../assets/snip.css");
 pub const ICON: &[u8] = include_bytes!("../assets/memoria.ico");
 
 /// The weights the app loads (main.tsx), latin only.
@@ -66,19 +68,24 @@ fn font_faces() -> String {
         .collect()
 }
 
-/// The `<head>` both windows open with. The script sets the theme and look on
-/// `<html>` before the first paint, where the app's selectors expect them.
+/// The `<head>` each window opens with. The main window's look, theme and
+/// palette live on memoria-ui's root element, not on `<html>`.
 pub fn head(surface: Surface) -> String {
-    let look = Look::default();
-    format!(
-        "<meta name=\"color-scheme\" content=\"dark light\">\
-         <script>(function(r){{r.dataset.surface='{surface}';r.dataset.theme='{theme}';r.dataset.look='{look}';}})(document.documentElement)</script>\
-         <style>{faces}\n{TOKENS}\n{LOOKS}\n{CHROME}\n{TODAY_STEPS}\n{SHELL}</style>",
-        surface = surface.data(),
-        theme = look.theme(),
-        look = look.look(),
-        faces = font_faces(),
-    )
+    let faces = font_faces();
+    match surface {
+        Surface::Main => format!(
+            "<meta name=\"color-scheme\" content=\"dark light\">             <script>document.documentElement.dataset.surface='main'</script>             <style>{faces}
+{ui}
+{CHROME}
+{DESKTOP}</style>",
+            ui = memoria_ui::stylesheet(),
+        ),
+        Surface::Snip => format!(
+            "<meta name=\"color-scheme\" content=\"dark light\">             <script>(function(r){{r.dataset.surface='snip';r.dataset.theme='dark';}})(document.documentElement)</script>             <style>{faces}
+{TOKENS}
+{SNIP}</style>"
+        ),
+    }
 }
 
 /// The bytes for `/fonts/<file>`, if it is one of ours.
@@ -153,42 +160,65 @@ mod tests {
     }
 
     #[test]
-    fn the_head_carries_every_stylesheet_and_face() {
+    fn the_main_head_carries_memoria_ui_the_chrome_and_the_faces() {
         let head = head(Surface::Main);
         for (name, css) in [
-            ("tokens", TOKENS),
-            ("looks", LOOKS),
-            ("today", TODAY_STEPS),
+            ("ui", memoria_ui::stylesheet()),
             ("chrome", CHROME),
-            ("shell", SHELL),
+            ("desktop", DESKTOP),
         ] {
             assert!(head.contains(css), "{name} missing from <head>");
         }
+        assert!(
+            !head.contains(TOKENS),
+            "the spike's unlayered tokens would beat memoria-ui's layers"
+        );
         assert!(head.contains("dataset.surface='main'"));
-        assert!(head.contains("dataset.theme='dark'") && head.contains("dataset.look='classic'"));
+        assert!(
+            !head.contains("dataset.look"),
+            "a look on <html> would root a second look scope"
+        );
         assert_eq!(head.matches("@font-face").count(), 4);
         assert!(head.contains("url('/fonts/dm-sans-latin-600-normal.woff2')"));
-        assert!(super::head(Surface::Snip).contains("dataset.surface='snip'"));
         assert!(!head.contains("</style><style>"), "one stylesheet, one parse");
     }
 
     #[test]
-    fn stylesheets_keep_balanced_braces_and_the_app_selectors() {
-        for css in [TOKENS, LOOKS, TODAY_STEPS, CHROME, SHELL] {
+    fn the_snip_head_is_tokens_and_its_own_rules() {
+        let head = head(Surface::Snip);
+        assert!(head.contains("dataset.surface='snip'"));
+        assert!(head.contains(TOKENS) && head.contains(SNIP));
+        assert!(!head.contains(memoria_ui::stylesheet()));
+    }
+
+    #[test]
+    fn stylesheets_keep_balanced_braces_and_their_selectors() {
+        for css in [TOKENS, CHROME, DESKTOP, SNIP] {
             assert_eq!(css.matches('{').count(), css.matches('}').count());
         }
-        for selector in [
-            ".today-step-when-pill",
-            ".today-step-tile",
-            ".today-step-bank-tube",
-            ".today-steps-done-toggle",
-        ] {
-            assert!(TODAY_STEPS.contains(selector), "{selector}");
-        }
-        assert!(LOOKS.contains("@scope ([data-look='glass'])"));
-        assert!(LOOKS.contains("--look-bar-blur: blur(18px) saturate(1.4)"));
-        assert!(SHELL.contains("backdrop-filter: var(--look-bar-blur)"));
         assert!(CHROME.contains("app-region: drag"));
+        for selector in [
+            ".shell-strip",
+            ".resize-edge.n",
+            "[data-look='glass'] .window-chrome",
+            "--titlebar-h: 32px",
+        ] {
+            assert!(DESKTOP.contains(selector), "{selector}");
+        }
+        assert!(SNIP.contains(".snip-box") && SNIP.contains(":root[data-surface='snip']"));
+        // Custom properties and desktop-only classes: no element resets over memoria-ui.
+        for reset in [
+            "
+button {",
+            "
+input {",
+            "
+body {",
+            "
+* {",
+        ] {
+            assert!(!DESKTOP.contains(reset), "{reset}");
+        }
     }
 
     #[test]

@@ -93,10 +93,9 @@ fn event_matches_task(task: &Task, event: &GameEvent) -> bool {
         .timeline_match
         .as_deref()
         .map(|k| crate::js::js_trim(k).to_lowercase())
+        && !keyword.is_empty()
     {
-        if !keyword.is_empty() {
-            return event.name.to_lowercase().contains(&keyword);
-        }
+        return event.name.to_lowercase().contains(&keyword);
     }
     let event_tokens = match_tokens(&event.name);
     if match_tokens(&task.name)

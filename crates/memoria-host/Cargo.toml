@@ -1,24 +1,23 @@
 [package]
 name = "memoria-host"
 description = "Memoria host services: data folder, secrets, single instance, reminders, signed updates and the loopback server, free of any app shell"
-version = "0.9.3"
-edition = "2024"
-publish = false
-
-# Standalone until the crates/ workspace takes it in.
-[workspace]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
-memoria-sync = { path = "../memoria-sync" }
+memoria-sync.workspace = true
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
 base64 = "0.23"
-hex = "0.4"
+hex.workspace = true
 notify = { version = "8", default-features = false }
-rand = "0.10"
+rand.workspace = true
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.11"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
 tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 
@@ -36,3 +35,7 @@ windows-sys = { version = "0.61", features = [
 [dev-dependencies]
 ed25519-dalek = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time", "io-util"] }
+
+# Calls Win32, so unsafe stays allowed (no workspace forbid); each unsafe op still needs its own block.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

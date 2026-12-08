@@ -1,32 +1,49 @@
 # memoria-desktop
 
-Memoria on Dioxus, Phase 0. This spike proves the Windows shell the Tauri app
-relies on, and adds one real surface, Today Steps, rendered in RSX with
-Memoria's own CSS.
+Memoria on Dioxus: the Windows shell the Tauri app relies on (frameless
+window, tray, global shortcut, snip overlay, WebView2 profiles and CDP),
+around memoria-ui's five places, over a backend built on the Rust crates in
+`crates/`. It runs beside 0.9.x and does not replace it yet.
 
-It builds on its own: `Cargo.toml` has an empty `[workspace]`, so the build
-goes into `apps/memoria-desktop/target/` and never touches
-`desktop/tauri/target/release/Memoria.exe`.
+| Part                                                                      | From                        |
+| ------------------------------------------------------------------------- | --------------------------- |
+| Today, Calendar, Games, Backlog, Settings; 8 looks, 11 palettes           | `memoria-ui` (`MemoriaApp`) |
+| Today Steps, energy projections, checklists, resets                       | `memoria-core`              |
+| Actions (energy, ticks, marks, codes), migrations, presets, event rewards | `memoria-engine`            |
+| Backlog quests                                                            | `memoria-catalogs`          |
+| Validation and the exact `JSON.stringify` bytes on disk                   | `memoria-model`             |
+| Data folder reads and atomic writes, opening links                        | `memoria-host`              |
+
+`src/backend.rs` holds the document, builds the `Snapshot` every place reads,
+and carries out each `Intent` through `memoria_engine::actions::apply_action`.
+It keeps its own copy at `%LOCALAPPDATA%/Memoria/dioxus/data/state.json`
+(`prefs.json` beside it for the look, palette, filters and reminders). A first
+run seeds that copy from 0.9.x's `%APPDATA%/memoria/state.json`, which it only
+reads. A named instance starts empty. Device sync, backups and connectors
+answer "not in the Dioxus preview yet".
+
+The crate is a member of the `crates/Cargo.toml` workspace and builds into
+`crates/target/`, never `desktop/tauri/target/release/Memoria.exe`.
 
 ## Commands
 
 ```sh
 # from the repo root
-cargo check --all-targets --manifest-path apps/memoria-desktop/Cargo.toml
-cargo test --manifest-path apps/memoria-desktop/Cargo.toml
-cargo clippy --all-targets --manifest-path apps/memoria-desktop/Cargo.toml
-cargo run --manifest-path apps/memoria-desktop/Cargo.toml
+cargo test --manifest-path crates/Cargo.toml -p memoria-desktop
+cargo clippy --manifest-path crates/Cargo.toml -p memoria-desktop --all-targets -- -D warnings
+cargo build --manifest-path crates/Cargo.toml --release -p memoria-desktop
+cargo run --manifest-path crates/Cargo.toml -p memoria-desktop
 
 # a second, isolated instance with CDP (both variables are needed)
-MEMORIA_INSTANCE=spike MEMORIA_CDP_PORT=9333 cargo run --manifest-path apps/memoria-desktop/Cargo.toml
+MEMORIA_INSTANCE=spike MEMORIA_CDP_PORT=9333 cargo run --manifest-path crates/Cargo.toml -p memoria-desktop
 curl http://127.0.0.1:9333/json/list
 ```
 
-| Variable | Effect |
-| --- | --- |
-| `MEMORIA_INSTANCE` | Gives the instance its own WebView2 profile at `%LOCALAPPDATA%/Memoria/dioxus/instances/<name>/webview` and the title `Memoria (<name>)`. Up to 32 ASCII letters or digits. |
-| `MEMORIA_CDP_PORT` (or `MEMORIA_DEBUG_PORT`) | Adds `--remote-debugging-port`. It only works when `MEMORIA_INSTANCE` is set too, the same gating as Tauri. |
-| `MEMORIA_SNIP_SHORTCUT` | Asks for a different global shortcut, such as `Ctrl+Alt+K`. |
+| Variable                                     | Effect                                                                                                                                                                                                                            |
+| -------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `MEMORIA_INSTANCE`                           | Gives the instance its own WebView2 profile and data at `%LOCALAPPDATA%/Memoria/dioxus/instances/<name>/`, an empty document, the shell controls in a corner, and the title `Memoria (<name>)`. Up to 32 ASCII letters or digits. |
+| `MEMORIA_CDP_PORT` (or `MEMORIA_DEBUG_PORT`) | Adds `--remote-debugging-port`. It only works when `MEMORIA_INSTANCE` is set too, the same gating as Tauri.                                                                                                                       |
+| `MEMORIA_SNIP_SHORTCUT`                      | Asks for a different global shortcut, such as `Ctrl+Alt+K`.                                                                                                                                                                       |
 
 Without an instance, the profile lives at `%LOCALAPPDATA%/Memoria/dioxus/webview`.
 That keeps it away from the Tauri app's `EBWebView`.
@@ -37,17 +54,18 @@ installers.
 
 ## Versions
 
-| Crate | Version |
-| --- | --- |
+| Crate                  | Version                     |
+| ---------------------- | --------------------------- |
 | dioxus, dioxus-desktop | 0.7.10 (0.8 is still alpha) |
-| tao / wry | 0.34.8 / 0.53.5 |
-| tray-icon / muda | 0.21.3 / 0.17.2 |
-| global-hotkey | 0.7.0 |
-| webview2-com | 0.38.2 |
-| jiff / tokio | 1.1.0 / 1.54.1 |
+| tao / wry              | 0.34.8 / 0.53.5             |
+| tray-icon / muda       | 0.21.3 / 0.17.2             |
+| global-hotkey          | 0.7.0                       |
+| webview2-com           | 0.38.2                      |
+| jiff / tokio           | 1.1.0 / 1.54.1              |
 
-Built with rustc 1.100.0 on WebView2 Edg/158. The release exe is 4.5 MB
-(`opt-level = "z"`, LTO, stripped). Fonts and CSS are compiled into it.
+Built with rustc 1.100.0 on WebView2 Edg/158. The release profile
+(`opt-level = "z"`, LTO, one codegen unit, stripped) is the workspace's. Fonts,
+CSS and the bundled catalogs are compiled into the exe.
 
 ## What it proves
 
@@ -69,20 +87,17 @@ Win32 calls, except those under "Built, not yet driven by hand".
 - **WebView2 setup.** Memoria's browser args, a custom data dir, and CDP per
   instance. DevTools and the context menu are on in debug builds and when CDP
   is set.
-- **Today Steps.** Ported from `today-steps.tsx` with its markup, its classes
-  and today-steps.css copied verbatim. It covers hour, reset and later groups,
-  Other bars, the Done fold, a one-second countdown tick, inline energy edits
-  (± steppers, A/S/D/F, Enter and Escape), +20 and Full, and task ticks.
-- **Looks.** Default Dark, Default Light and Glass. Glass's `backdrop-filter`
-  blur, its aurora ground and `@scope` rules all render in WebView2.
-  `tokens_still_match_the_app` fails the tests if a `--color-*` token drifts
-  from `app/src/index.css`.
+- **Looks.** The Phase 0 spike rendered Default Dark, Default Light and Glass
+  in WebView2, including Glass's `backdrop-filter` blur and `@scope` rules.
+  The app now takes memoria-ui's layered stylesheet; `tokens.css` stays for the
+  snip overlay, and `tokens_still_match_the_app` fails the tests if a
+  `--color-*` token drifts from `app/src/index.css`.
 
 Built, not yet driven by hand:
 
 - **Tray menu.** Show / hide, Capture game screenshot, and two checks (Keep
   running when closed, Quiet mode) followed by Quit. The menu uses the same
-  `Command` ids as the in-app chips, so a click runs the tested path, and
+  `Command` ids as the shell controls, so a click runs the tested path, and
   `Tray::sync` keeps the checks in line. Nothing clicked the tray menu itself.
 - **Window gestures.** A real mouse drag on the title bar, a double press to
   maximize (`drag_window` fallback), and resizing from the edges
@@ -119,8 +134,11 @@ Dioxus 0.7 desktop:
 
 Memoria's CSS:
 
-- Any element with `data-look` roots a look scope. Put the look on `<html>`,
-  as the app does, never on a wrapper, or the rows lose their background.
+- Any element with `data-look` roots a look scope. memoria-ui puts it on its
+  own root, so nothing else (not `<html>`) may carry it.
+- memoria-ui's stylesheet is in `@layer`s. Unlayered CSS beats every layer,
+  so `desktop.css` sets only custom properties and desktop-only classes, and
+  the spike's element resets (`tokens.css`) stay out of the main window.
 
 Undecorated tao windows:
 
@@ -131,6 +149,10 @@ Undecorated tao windows:
   window is hidden. Ask the window, not the page.
 
 ## Next
+
+- Wire device sync (`memoria-sync`), backups and connectors
+  (`memoria-connectors`) into the backend, and stamp HLC clocks on the rows
+  each action writes, so the copy can sync with 0.9.x devices.
 
 - Run on macOS and Linux. The tray and global hotkey are desktop-only:
   global-hotkey works on X11 only on Linux, and macOS needs an app menu. Gate

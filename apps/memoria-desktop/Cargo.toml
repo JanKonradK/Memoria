@@ -1,13 +1,14 @@
 [package]
 name = "memoria-desktop"
-version = "0.0.1"
-description = "Memoria on Dioxus: Phase 0 desktop shell spike and the Today Steps slice"
-edition = "2024"
-publish = false
-
-# Its own root: never joins a parent workspace, so it builds into its own
-# target/ and leaves desktop/tauri/target/release/Memoria.exe where it is.
-[workspace]
+description = "Memoria on Dioxus: the desktop shell (frameless window, tray, global shortcut, snip overlay) around memoria-ui, backed by the Rust core"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+# A member of crates/Cargo.toml: it builds into crates/target and leaves
+# desktop/tauri/target/release/Memoria.exe where it is.
+workspace = "../../crates"
 
 [lib]
 name = "memoria_desktop"
@@ -18,7 +19,17 @@ name = "memoria-desktop"
 path = "src/main.rs"
 
 [dependencies]
-dioxus = { version = "0.7", features = ["desktop"] }
+# The five places, the looks and palettes, and the bridge this app implements.
+memoria-ui.workspace = true
+# The backend: the document's rules, actions, catalogs, schema and files.
+memoria-core.workspace = true
+memoria-engine.workspace = true
+memoria-catalogs.workspace = true
+memoria-model.workspace = true
+memoria-host.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+dioxus = { version = "0.7.10", features = ["desktop"] }
 # Must stay on the minor dioxus-desktop links, so `HotKey` is the type its
 # shortcut registry takes (dioxus-desktop 0.7 does not re-export it).
 global-hotkey = "0.7"
@@ -31,9 +42,7 @@ tokio = { version = "1", features = ["time"] }
 # Renders RSX to HTML in unit tests, no window needed.
 dioxus-ssr = "0.7"
 
-[profile.release]
-opt-level = "z"
-lto = true
-codegen-units = 1
-panic = "abort"
-strip = true
+
+# Calls Win32, so unsafe stays allowed (no workspace forbid); each unsafe op still needs its own block.
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"

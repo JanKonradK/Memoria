@@ -75,7 +75,9 @@
   background: var(--color-fill-2);
   font-size: var(--text-meta);
   font-weight: 600;
-  transition: background var(--dur-2), border-color var(--dur-2);
+  transition:
+    background var(--dur-2),
+    border-color var(--dur-2);
 }
 
 .btn:hover {
@@ -418,7 +420,9 @@
 .segmented-option[aria-selected='true'] {
   background: var(--color-surface-1);
   color: var(--color-fg);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25), inset 0 0 0 1px var(--color-line-edge);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px var(--color-line-edge);
 }
 
 /* Meters */
@@ -538,7 +542,9 @@
   border: 2px solid color-mix(in srgb, var(--tick-ink, var(--color-accent)) 70%, var(--color-line-edge));
   border-radius: 999px;
   color: var(--color-fg-invert);
-  transition: background var(--dur-2), border-color var(--dur-2);
+  transition:
+    background var(--dur-2),
+    border-color var(--dur-2);
 }
 
 .tick-face svg {

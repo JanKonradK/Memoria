@@ -1,14 +1,12 @@
-//! Memoria on Dioxus: the Phase 0 desktop shell (frameless window, tray,
-//! global shortcut, snip overlay, WebView2 profile and CDP) and the Today
-//! Steps slice that proves Memoria's looks carry over.
+//! Memoria on Dioxus: the desktop shell (frameless window, tray, global
+//! shortcut, snip overlay, WebView2 profile and CDP) around memoria-ui's five
+//! places, over a backend built on the Rust core ([`backend`]).
 
 pub mod assets;
-pub mod energy;
+pub mod backend;
 pub mod env;
 pub mod hotkey;
-pub mod look;
 pub mod shell;
-pub mod today;
 pub mod tray;
 pub mod ui;
 pub mod window;

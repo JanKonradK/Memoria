@@ -52,24 +52,50 @@ impl RuntimeEnv {
         }
     }
 
-    /// Never the Tauri app's `%APPDATA%\memoria\webview`: a running copy there
-    /// holds that profile with its own arguments.
-    pub fn webview_dir(&self, local_app_data: &Path) -> PathBuf {
+    /// This copy's folder: `Memoria/dioxus`, or one per named instance.
+    fn base_dir(&self, local_app_data: &Path) -> PathBuf {
         let base = local_app_data.join("Memoria").join("dioxus");
         match &self.instance {
-            Some(name) => base.join("instances").join(name).join("webview"),
-            None => base.join("webview"),
+            Some(name) => base.join("instances").join(name),
+            None => base,
         }
     }
 
+    /// Never the Tauri app's `%APPDATA%\memoria\webview`: a running copy there
+    /// holds that profile with its own arguments.
+    pub fn webview_dir(&self, local_app_data: &Path) -> PathBuf {
+        self.base_dir(local_app_data).join("webview")
+    }
+
+    /// Where this copy keeps its document and preferences, beside its profile
+    /// and never in 0.9.x's `%APPDATA%\memoria`.
+    pub fn data_dir(&self, local_app_data: &Path) -> PathBuf {
+        self.base_dir(local_app_data).join("data")
+    }
+
+    /// The 0.9.x document a first run copies from. A named instance starts
+    /// empty, so a check run never reads the player's data.
+    pub fn seed_file(&self) -> Option<PathBuf> {
+        self.instance
+            .is_none()
+            .then(|| memoria_host::store::data_dir().join("state.json"))
+    }
+
     /// `%LOCALAPPDATA%` on Windows, the platform's data folder elsewhere.
-    pub fn default_webview_dir(&self) -> PathBuf {
-        let root = std::env::var_os("LOCALAPPDATA")
+    pub fn local_app_data() -> PathBuf {
+        std::env::var_os("LOCALAPPDATA")
             .or_else(|| std::env::var_os("XDG_DATA_HOME"))
             .map(PathBuf::from)
             .or_else(|| std::env::var_os("HOME").map(|home| PathBuf::from(home).join(".local").join("share")))
-            .unwrap_or_else(|| PathBuf::from("."));
-        self.webview_dir(&root)
+            .unwrap_or_else(|| PathBuf::from("."))
+    }
+
+    pub fn default_webview_dir(&self) -> PathBuf {
+        self.webview_dir(&Self::local_app_data())
+    }
+
+    pub fn default_data_dir(&self) -> PathBuf {
+        self.data_dir(&Self::local_app_data())
     }
 
     pub fn title(&self) -> String {
@@ -138,6 +164,23 @@ mod tests {
         assert_eq!(check, root.join("Memoria/dioxus/instances/nativecheck/webview"));
         assert_ne!(main, check);
         assert!(!main.to_string_lossy().to_lowercase().contains("roaming"));
+    }
+
+    #[test]
+    fn data_sits_beside_the_profile_and_only_the_main_copy_seeds() {
+        let root = Path::new("C:/Local");
+        let main = env(&[]);
+        let check = env(&[("MEMORIA_INSTANCE", "nativecheck")]);
+        assert_eq!(main.data_dir(root), root.join("Memoria/dioxus/data"));
+        assert_eq!(
+            check.data_dir(root),
+            root.join("Memoria/dioxus/instances/nativecheck/data")
+        );
+        assert!(
+            main.seed_file()
+                .is_some_and(|file| file.ends_with("memoria/state.json"))
+        );
+        assert_eq!(check.seed_file(), None, "a check run never reads the player's data");
     }
 
     #[test]

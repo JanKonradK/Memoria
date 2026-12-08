@@ -883,9 +883,7 @@
   width: 7rem;
   height: 7rem;
   border-radius: var(--radius-ui-sm);
-  background:
-    repeating-linear-gradient(90deg, var(--color-fill-4) 0 6px, transparent 6px 12px),
-    var(--color-fill-1);
+  background: repeating-linear-gradient(90deg, var(--color-fill-4) 0 6px, transparent 6px 12px), var(--color-fill-1);
 }
 
 .pairing-qr svg {

@@ -1,20 +1,18 @@
 [package]
 name = "memoria-connectors"
-version = "0.9.3"
+version.workspace = true
 description = "Windowless account connectors and screenshot OCR matching for Memoria"
-edition = "2024"
-rust-version = "1.88"
-publish = false
-
-# Standalone until the crates workspace takes it in.
-[workspace]
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
 
 [dependencies]
-serde = { version = "1", features = ["derive"] }
-serde_json = "1"
-sha2 = "0.11"
-rand = "0.10"
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+rand.workspace = true
 url = "2"
 
-[lints.rust]
-unsafe_code = "forbid"
+[lints]
+workspace = true
