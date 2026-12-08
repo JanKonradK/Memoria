@@ -1298,8 +1298,7 @@ describe('HoYoLAB daily check-in claiming', () => {
       </TooltipProvider>,
     );
 
-    const more = screen.queryByRole('button', { name: /Show \d+ more/ });
-    if (more) fireEvent.click(more);
+    for (const more of screen.queryAllByRole('button', { name: /Show \d+ more/ })) fireEvent.click(more);
 
     checkin.mockResolvedValueOnce({
       ok: false,
