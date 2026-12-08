@@ -173,17 +173,17 @@ test('a Today game is edited on its own page, at every width', async ({ page }) 
 test('browser Back restores a scrolled Today roster', async ({ page }, info) => {
   test.skip(info.project.name === 'desktop', 'A desktop grid holds the whole roster without scrolling');
   const state = emptyState();
-  state.games = Array.from({ length: 12 }, (_, index) =>
+  state.games = Array.from({ length: 18 }, (_, index) =>
     makeGame({ id: `today-${index}`, name: `Today game ${index}`, sort: index }),
   );
   await merge(page, state);
   await showTodayGames(page);
-  const priority = page.getByRole('button', { name: 'Open Today game 11', exact: true });
+  const priority = page.getByRole('button', { name: 'Open Today game 17', exact: true });
   await priority.scrollIntoViewIfNeeded();
   const position = await page.evaluate(() => scrollY);
   expect(position).toBeGreaterThan(0);
   await priority.click();
-  await expect(page.getByRole('heading', { name: 'Today game 11', exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Today game 17', exact: true })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => scrollY)).toBeCloseTo(position, 0);

@@ -62,7 +62,7 @@ describe('game presets', () => {
 
     expect(genshin.tasks.find((task) => task.key === 'genshin-crystalfly')).toEqual({
       key: 'genshin-crystalfly',
-      name: 'Crystalfly Trap (Crystal Cores)',
+      name: 'Crystalfly Trap',
       cadence: 'custom',
       intervalDays: 7,
       mode: 'timer',

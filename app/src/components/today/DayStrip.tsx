@@ -276,8 +276,8 @@ export function DayStrip({
             <div className="pin-pulse-top">
               <ProgressBar
                 variant="ring"
-                size={phone && !inSheet ? 38 : 54}
-                stroke={phone && !inSheet ? 4 : 5}
+                size={phone && !inSheet ? 32 : 54}
+                stroke={phone && !inSheet ? 3.5 : 5}
                 value={ratio}
                 color={allDone ? 'var(--color-ok)' : 'var(--color-accent)'}
               >
@@ -290,15 +290,19 @@ export function DayStrip({
                 )}
               </ProgressBar>
               <div className="today-deck-pulse-copy">
-                <div className="today-deck-stat numeral">
-                  {plan.total === 0 ? 'All clear' : allDone ? 'All done' : `${plan.open} steps left`}
-                </div>
+                {(!phone || inSheet) && (
+                  <div className="today-deck-stat numeral">
+                    {plan.total === 0 ? 'All clear' : allDone ? 'All done' : `${plan.open} steps left`}
+                  </div>
+                )}
                 <div className="today-deck-meta numeral">
                   {firstMark
-                    ? `Next deadline ${hhmm(firstMark.at, zone)} · ${countdown(firstMark.at - now)}`
+                    ? phone && !inSheet
+                      ? `Next ${hhmm(firstMark.at, zone)} · ${countdown(firstMark.at - now)}`
+                      : `Next deadline ${hhmm(firstMark.at, zone)} · ${countdown(firstMark.at - now)}`
                     : showQuiet && quiet
                       ? `Quiet ${hhmm(quiet.start, zone)}–${hhmm(quiet.end, zone)}`
-                      : 'No deadlines due in the next 24h'}
+                      : 'No deadlines in 24h'}
                 </div>
               </div>
             </div>

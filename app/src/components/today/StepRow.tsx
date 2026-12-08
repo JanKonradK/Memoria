@@ -698,24 +698,34 @@ export function StepRow({
     >
       <div className="today-step-head">
         <span className="today-step-brand" aria-hidden>
-          <GameLogo game={game.logo} size={compact ? 28 : 38} />
+          <GameLogo game={game.logo} size={compact ? 24 : 36} />
           <span className="today-step-brand-copy">
             <span className="today-step-brand-name">{compact ? game.game.short : game.game.name}</span>
             {game.account && <span className="today-step-brand-account">{game.account}</span>}
           </span>
         </span>
-        <span id={whenId} className="today-step-when numeral" data-tone={tone}>
+        <span
+          id={whenId}
+          className="today-step-when numeral"
+          data-tone={tone}
+          data-past={(!step.done && left <= 0) || undefined}
+        >
           {unmeasured ? (
             // A bar never read has no cap to count down to; it asks for a reading.
-            <b className="today-step-ask">Enter reading</b>
+            <span className="today-step-when-pill today-step-when-ask">
+              <b className="today-step-ask">Enter reading</b>
+            </span>
           ) : (
             <>
-              <b>{step.done ? 'Done' : countdown(left)}</b>
-              <span>
-                {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
-                  <NightMark at={step.at} tz={zone} />
-                )}
-                {!step.done && left <= 0 ? `since ${hhmm(step.at, zone)}` : hhmm(step.at, zone)}
+              {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
+                <NightMark at={step.at} tz={zone} />
+              )}
+              <span className="today-step-when-pill">
+                <b className="today-step-when-left">{step.done ? 'Done' : countdown(left)}</b>
+                <span className="today-step-when-clock">
+                  {!step.done && left <= 0 && <span className="sr-only">since </span>}
+                  {hhmm(step.at, zone)}
+                </span>
               </span>
             </>
           )}

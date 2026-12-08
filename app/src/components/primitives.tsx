@@ -38,16 +38,18 @@ export function Pill({
   children,
   variant = 'neutral',
   size = 'sm',
+  caps = true,
   className = '',
 }: {
   children: ReactNode;
   variant?: PillVariant;
   size?: 'sm' | 'md';
+  caps?: boolean;
   className?: string;
 }) {
   return (
     <span
-      className={`shrink-0 rounded-ui-sm font-black uppercase tracking-wider ${
+      className={`shrink-0 rounded-ui-sm font-black ${caps ? 'uppercase tracking-wider' : 'font-semibold'} ${
         size === 'sm' ? 'px-1 text-caption' : 'px-2 py-0.5 text-caption'
       } ${PILL_VARIANTS[variant]} ${className}`}
     >

@@ -116,7 +116,9 @@ function StoryItemRow({ row, several, now }: { row: StoryRow; several: boolean; 
         }
         trailing={
           left != null && left > 0 ? (
-            <Pill variant={left < 86_400_000 ? 'danger' : 'warn'}>{fmtDur(left)}</Pill>
+            <Pill variant={left < 86_400_000 ? 'danger' : 'warn'} caps={false} className="numeral">
+              {fmtDur(left)}
+            </Pill>
           ) : undefined
         }
         {...menu}

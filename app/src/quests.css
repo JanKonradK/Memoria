@@ -4,11 +4,20 @@
   margin-left: 0;
 }
 
+.quests-subhead-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
 .quests-subhead {
   margin: 1.5rem 0 0.5rem;
   color: var(--color-muted);
   font-size: var(--text-meta);
   font-weight: 600;
+}
+.quests-subhead-row .quests-subhead {
+  margin-bottom: 0;
 }
 
 .quests-empty {
@@ -76,38 +85,16 @@
 .quests-search {
   flex: 1 1 14rem;
   min-width: 0;
+  border-radius: var(--radius-ui-full);
 }
-@media (max-width: 767px) {
-  .quests-summary {
-    padding-bottom: 0.5rem;
-  }
-  .quests-subhead {
-    margin: 0.75rem 0 0.375rem;
-  }
-  .quests-tools {
-    flex-wrap: nowrap;
-    gap: 0.375rem;
-    margin-top: 0.75rem;
-  }
-  .quests-search {
-    flex: 1 1 0;
-  }
-  .quests-row-title {
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: center;
-    gap: 0.125rem;
-    padding: 0.3125rem 0.5rem 0.3125rem 0;
-  }
-  .quests-row-title > span:first-child {
-    line-height: 1.25;
-  }
+.quests-tools .btn-ui {
+  border-radius: var(--radius-ui-full);
 }
 .quests-live-more {
   display: inline-flex;
   min-height: 44px;
   align-items: center;
-  padding: 0 8px 0 48px;
+  padding: 0 4px;
   color: var(--color-accent-fg, var(--color-accent));
   font-size: var(--text-caption);
   font-weight: 600;
@@ -265,4 +252,60 @@ button.quests-row-title:hover > span:first-child {
   gap: 0.75rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid var(--color-line);
+}
+@media (max-width: 767px) {
+  .quests-summary {
+    padding-bottom: 0.5rem;
+  }
+  .quests-subhead {
+    margin: 0.75rem 0 0.375rem;
+  }
+  .quests-subhead-row {
+    margin: 0.5rem 0 0.125rem;
+  }
+  .quests-subhead-row .quests-subhead {
+    margin: 0;
+  }
+  .quests-chips > li {
+    width: 100%;
+  }
+  .quests-chip {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    width: 100%;
+    gap: 0.25rem 0.75rem;
+    padding: 0.375rem 0.75rem;
+  }
+  .quests-chip-stack {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 1px;
+  }
+  .quests-chip-title {
+    min-width: 0;
+    font-size: var(--text-meta);
+    line-height: 1.25;
+  }
+  .quests-chip-meta {
+    font-size: var(--text-caption);
+    font-weight: 500;
+    line-height: 1.25;
+  }
+  .quests-tools {
+    flex-wrap: nowrap;
+    gap: 0.375rem;
+    margin-top: 0.75rem;
+  }
+  .quests-search {
+    flex: 1 1 0;
+  }
+  .quests-row-title {
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 0.125rem;
+    padding: 0.25rem 0.5rem 0.25rem 0;
+  }
+  .quests-row-title > span:first-child {
+    line-height: 1.25;
+  }
 }

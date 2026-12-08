@@ -272,14 +272,20 @@
   min-width: 0;
   min-height: 44px;
 }
-.backlog-phone-lane {
-  flex: 0 1 auto;
-  min-height: 44px;
-  max-width: 6.5rem;
-}
 .backlog-phone-filter-btn {
   flex: none;
+  border-radius: var(--radius-ui-full);
   white-space: nowrap;
+}
+@media (pointer: coarse) {
+  .backlog-phone-tools .btn-ui {
+    min-height: 44px;
+    border-radius: var(--radius-ui-full);
+  }
+  .backlog-phone-tools .btn-ui::before {
+    inset: 0;
+    border-radius: var(--radius-ui-full);
+  }
 }
 .backlog-filter-sheet {
   display: flex;
@@ -301,13 +307,10 @@
   width: 100%;
   min-height: 44px;
 }
-.backlog-start-compact {
-  flex-direction: row;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 48px;
-  padding: 2px 6px 2px 12px;
+.backlog-game > .ws-section-head .ws-section-title {
+  color: var(--color-fg);
+  font-size: var(--text-body);
+  font-weight: 650;
 }
 @media (max-width: 767px) {
   .backlog,
@@ -315,32 +318,11 @@
     gap: 8px;
   }
   .backlog-bar {
-    margin-bottom: 6px;
+    margin-bottom: 2px;
   }
-}
-.backlog-start-compact .backlog-start-title {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-meta);
-}
-.backlog-start-compact-end {
-  display: inline-flex;
-  flex: none;
-  align-items: center;
-  gap: 2px;
-}
-.backlog-start-dismiss {
-  display: inline-grid;
-  width: 44px;
-  height: 44px;
-  place-items: center;
-  border-radius: var(--radius-ui-md);
-  color: var(--color-muted);
-}
-.backlog-start-dismiss:active {
-  background: var(--color-fill-2);
+  .backlog-game > .ws-section-head {
+    min-height: 28px;
+  }
 }
 
 /* Done through its quest: the hollow tick names where from, and opens the ways to say otherwise. */

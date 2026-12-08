@@ -249,7 +249,7 @@ export const PRESETS: GamePreset[] = [
       { key: 'genshin-condensed', name: 'Craft Condensed Resin', cadence: 'daily' },
       {
         key: 'genshin-expeditions',
-        name: 'Expeditions (collect + resend)',
+        name: 'Expeditions',
         cadence: 'daily',
         mode: 'timer',
         timerDurationMinutes: 20 * 60,
@@ -292,7 +292,7 @@ export const PRESETS: GamePreset[] = [
       // Produces 15 Crystal Cores per 7-day cycle; the cooldown starts on harvest, not on the weekly reset.
       {
         key: 'genshin-crystalfly',
-        name: 'Crystalfly Trap (Crystal Cores)',
+        name: 'Crystalfly Trap',
         cadence: 'custom',
         intervalDays: 7,
         mode: 'timer',
@@ -347,7 +347,7 @@ export const PRESETS: GamePreset[] = [
         // Since 4.0 assignments keep farming for up to 30 hours with nothing to
         // resend; collecting is the only step.
         key: 'hsr-assignments',
-        name: 'Assignments (collect)',
+        name: 'Assignments',
         cadence: 'daily',
         mode: 'timer',
         timerDurationMinutes: 30 * 60,
@@ -362,10 +362,10 @@ export const PRESETS: GamePreset[] = [
       },
       // The largest repeatable Jade block outside the endgame modes.
       // Divergent Universe and Currency Wars both pay weekly point rewards, reset Monday 04:00.
-      { key: 'hsr-universe', name: 'Weekly points: Divergent Universe / Currency Wars', cadence: 'weekly', core: true },
+      { key: 'hsr-universe', name: 'Currency Wars / DU points', cadence: 'weekly', core: true },
       { key: 'hsr-echo-of-war', name: 'Echo of War ×3', cadence: 'weekly', mode: 'count', countTarget: 3 },
       // Restocks on the 1st; Passes left unbought are gone when the month turns.
-      { key: 'hsr-embers-exchange', name: 'Embers Exchange: Passes for Undying Embers', cadence: 'monthly' },
+      { key: 'hsr-embers-exchange', name: 'Embers Exchange', cadence: 'monthly' },
     ],
     notes:
       'Reserved Trailblaze Power fills at 1 per 18 min while Trailblaze Power is capped (up to 2,400; withdraw it in game). Europe server (UTC+1, no summer time).',
@@ -411,7 +411,7 @@ export const PRESETS: GamePreset[] = [
       // Coffee Shop: +80 Battery (the Tin Master Special, once you are a
       // Certified Proxy) on top of the 240 cap, once a day — free energy the cap
       // cannot hold, so it is genuinely lost if you skip it.
-      { key: 'zzz-coffee', name: 'Coffee (+80 Battery)', cadence: 'daily' },
+      { key: 'zzz-coffee', name: 'Coffee', cadence: 'daily' },
       // Same off-client claim as the other two HoYo games — Polychrome and mats
       // from the HoYoLAB site, on a streak that resets on the 1st.
       {
@@ -422,14 +422,14 @@ export const PRESETS: GamePreset[] = [
       },
       // The track runs to 2100 points since v2.5, but all four Polychrome tiers
       // are paid by 800 — past that you are farming Denny, not pulls.
-      { key: 'zzz-ridu', name: 'Ridu Weekly (800 points)', cadence: 'weekly', core: true },
+      { key: 'zzz-ridu', name: 'Ridu Weekly (800)', cadence: 'weekly', core: true },
       { key: 'zzz-notorious-hunt', name: 'Notorious Hunt ×3', cadence: 'weekly', mode: 'count', countTarget: 3 },
       // The largest weekly Polychrome source: 8,000 Shadow Crystal Data in the
       // Hollow Zero bounty pays 160 Polychrome, refreshing Monday 04:00. Any
       // Lost Void mode counts, Operation Matrix included, so it is one row.
       {
         key: 'zzz-hollow-zero',
-        name: 'Hollow Zero bounties (8,000 Shadow Crystal Data)',
+        name: 'Hollow Zero bounties',
         cadence: 'weekly',
         core: true,
       },
@@ -438,7 +438,7 @@ export const PRESETS: GamePreset[] = [
       // unlimited, so they are not the thing to remember.
       {
         key: 'zzz-residual-signal',
-        name: 'Signal Shop: 5 Encrypted Master Tapes for Fading Signal',
+        name: 'Signal Shop: Master Tapes',
         cadence: 'monthly',
       },
     ],
@@ -486,7 +486,7 @@ export const PRESETS: GamePreset[] = [
       // tiers, and the points reset on Monday whether you ran it or not.
       {
         key: 'wuwa-roguelike',
-        name: 'Thousand Gateways / Phantasma Dreamland (160 Astrite)',
+        name: 'Thousand Gateways / Dreamland',
         cadence: 'weekly',
         core: true,
       },
@@ -499,7 +499,7 @@ export const PRESETS: GamePreset[] = [
       // Timeline: the token match would chase unrelated events.
       {
         key: 'wuwa-souvenir-store',
-        name: 'Item Exchange: Tides for Oscillated Coral (×7 each)',
+        name: 'Coral Exchange ×7',
         cadence: 'custom',
         intervalDays: 42,
         timelineLinked: false,
@@ -558,7 +558,7 @@ export const PRESETS: GamePreset[] = [
       },
     ],
     tasks: [
-      { key: 'nte-daily-quests', name: 'Daily quests / 100 Participation', cadence: 'daily', core: true },
+      { key: 'nte-daily-quests', name: 'Daily quests (100)', cadence: 'daily', core: true },
       // "Make a Sincere Wish" every day — the Mhm! Coins path to a free S-Rank Arc.
       { key: 'nte-nacupeda', name: "Nacupeda's Pool wish", cadence: 'daily' },
       // Capped at three attempts a week and the only Esper upgrade source — the
@@ -572,12 +572,12 @@ export const PRESETS: GamePreset[] = [
       },
       { key: 'nte-ebisu', name: "Ebisu's Auction", cadence: 'weekly' },
       { key: 'nte-realm-of-greed', name: 'Realm of Greed', cadence: 'weekly' },
-      { key: 'nte-special-commissions', name: 'Special Delivery Commission (Old Mailbox)', cadence: 'weekly' },
+      { key: 'nte-special-commissions', name: 'Special Delivery', cadence: 'weekly' },
       // Back because City Stamina has no reserve: Monday's refill wipes the
       // leftover. A new key: the 1.5 migration deleted the old routine
       // ('nte-city-stamina') everywhere, and deleted routines stay deleted — by
       // key and by name, so the name differs from the old one too.
-      { key: 'nte-city-stamina-spend', name: 'City Stamina before the Monday refill', cadence: 'weekly' },
+      { key: 'nte-city-stamina-spend', name: 'City Stamina weekly', cadence: 'weekly' },
       // Tycoon Incentive Fund — 1,000,000 Fons per 14-day period. v1.3 turned
       // what was Pink Paws Heist's own payout into one shared pool: Pink Paws
       // Heist, Volley Star's Weekly Match and the Going, Going, Gone! display
@@ -591,7 +591,7 @@ export const PRESETS: GamePreset[] = [
       // on, the token match would chase any event with "Fons" in the name.
       {
         key: 'nte-tycoon-fund',
-        name: 'Tycoon Incentive Fund (1M Fons)',
+        name: 'Tycoon Incentive Fund',
         cadence: 'custom',
         intervalDays: 14,
         timelineLinked: false,
@@ -638,20 +638,20 @@ export const PRESETS: GamePreset[] = [
       // this is the clearest "costs you something" daily in the game.
       {
         key: 'lads-supply-claims',
-        name: 'Supply claims (noon + night)',
+        name: 'Supply claims',
         cadence: 'daily',
         mode: 'count',
         countTarget: 2,
       },
-      { key: 'lads-friend-stamina', name: 'Friend Stamina (send + claim)', cadence: 'daily' },
-      { key: 'lads-galaxy-explorer', name: 'Galaxy Explorer (collect + resend)', cadence: 'daily' },
+      { key: 'lads-friend-stamina', name: 'Friend Stamina', cadence: 'daily' },
+      { key: 'lads-galaxy-explorer', name: 'Galaxy Explorer', cadence: 'daily' },
       // Two free claims that sit outside the Agenda, so finishing the Agenda
       // does not finish them: the Check-In calendar (its page resets monthly,
       // and the 25-day mark is where the Diamonds are) and the shop's one free
       // pack a day, which can roll wish tickets.
       { key: 'lads-check-in-calendar', name: 'Check-In calendar claim', cadence: 'daily' },
       { key: 'lads-shop-pack', name: 'Free daily shop pack', cadence: 'daily' },
-      { key: 'lads-weekly-agenda', name: 'Weekly Agenda (all tiers)', cadence: 'weekly', core: true },
+      { key: 'lads-weekly-agenda', name: 'Weekly Agenda', cadence: 'weekly', core: true },
       { key: 'lads-home-weekly', name: 'Home weekly tasks', cadence: 'weekly' },
       { key: 'lads-playtime', name: 'Playtime free attempts', cadence: 'weekly' },
       // LADS' answer to NTE's Tycoon fund: a permanent operation (v4.0) on
@@ -706,7 +706,7 @@ export const PRESETS: GamePreset[] = [
         intervalDays: 1,
         timelineLinked: false,
       },
-      { key: 'uma-daily-missions', name: 'Daily Missions (30 Carats)', cadence: 'daily', core: true },
+      { key: 'uma-daily-missions', name: 'Daily Missions', cadence: 'daily', core: true },
       { key: 'uma-daily-race', name: 'Daily Race tickets ×3', cadence: 'daily', mode: 'count', countTarget: 3 },
       // Five borrows a day, and they do not carry over — the quietest loss in
       // the daily loop.
@@ -752,7 +752,7 @@ export const PRESETS: GamePreset[] = [
       // 24 hours of storage since November 2023; past the cap it keeps filling
       // at 15% speed, which is the loss worth the warning.
       {
-        name: 'Outpost Defense (hours stored)',
+        name: 'Outpost Defense',
         cap: 24,
         regenMinutes: 60,
         reserveCap: 0,
@@ -760,7 +760,7 @@ export const PRESETS: GamePreset[] = [
       },
     ],
     tasks: [
-      { key: 'nikke-daily-missions', name: 'Daily Missions (100 points)', cadence: 'daily', core: true },
+      { key: 'nikke-daily-missions', name: 'Daily Missions (100)', cadence: 'daily', core: true },
       { key: 'nikke-outpost-defense', name: 'Outpost Defense claim', cadence: 'daily' },
       // Daily free allowances that are simply lost when unused.
       { key: 'nikke-free-wipe-out', name: 'Free Wipe Out', cadence: 'daily' },
@@ -776,9 +776,9 @@ export const PRESETS: GamePreset[] = [
         countTarget: 3,
       },
       { key: 'nikke-interception', name: 'Interception ×3', cadence: 'daily', mode: 'count', countTarget: 3 },
-      { key: 'nikke-social-points', name: 'Social Points (send + claim)', cadence: 'daily' },
+      { key: 'nikke-social-points', name: 'Social Points', cadence: 'daily' },
       { key: 'nikke-bulletin-board', name: 'Bulletin Board dispatch', cadence: 'daily' },
-      { key: 'nikke-weekly-missions', name: 'Weekly Missions (100 points)', cadence: 'weekly', core: true },
+      { key: 'nikke-weekly-missions', name: 'Weekly Missions (100)', cadence: 'weekly', core: true },
     ],
     notes:
       'All regions run on UTC+9; reset 05:00. Outpost Defense stores 24 hours, then fills at 15% speed. Manufacturer Towers: Elysion Mon/Tue/Fri, Missilis Mon/Wed/Sat, Tetra Mon/Thu/Sun. Simulation Room Overclock rewards reset every other Tuesday 05:00.',
@@ -813,9 +813,9 @@ export const PRESETS: GamePreset[] = [
       { key: 'endfield-daily-activity', name: 'Daily Activity (100)', cadence: 'daily', core: true },
       // The factory is the game's real daily: full stores and stalled queues
       // stop producing, and nothing tells you they have.
-      { key: 'endfield-dijiang', name: 'Dijiang cabins (collect + restock)', cadence: 'daily' },
+      { key: 'endfield-dijiang', name: 'Dijiang cabins', cadence: 'daily' },
       { key: 'endfield-reception-room', name: 'Reception Room clue', cadence: 'daily' },
-      { key: 'endfield-outpost-trade', name: 'Outpost trade before Stock Bills cap', cadence: 'daily' },
+      { key: 'endfield-outpost-trade', name: 'Stock Bills outpost trade', cadence: 'daily' },
       // GRYPHLINE's equivalent of the HoYoLAB check-in: the SKPORT community
       // sign-in pays Oroberyl, T-Creds and Combat Records for a click on a site
       // the game never mentions.
@@ -824,15 +824,15 @@ export const PRESETS: GamePreset[] = [
       // since 2026-06-12). They pay Wuling Stock Bills, they do not stack, and
       // the mode sits far enough off the daily route to be missed for weeks.
       { key: 'endfield-swordmancy', name: 'Trial of Swordmancy ×3', cadence: 'daily', mode: 'count', countTarget: 3 },
-      { key: 'endfield-weekly-routine', name: 'Weekly Routine (10 points)', cadence: 'weekly', core: true },
+      { key: 'endfield-weekly-routine', name: 'Weekly Routine (10)', cadence: 'weekly', core: true },
       {
         key: 'endfield-etchspace',
-        name: 'Etchspace Salvage focus commissions ×3',
+        name: 'Etchspace Salvage ×3',
         cadence: 'weekly',
         mode: 'count',
         countTarget: 3,
       },
-      { key: 'endfield-stock-redistribution', name: 'Stock Redistribution weekly goods', cadence: 'weekly' },
+      { key: 'endfield-stock-redistribution', name: 'Stock Redistribution', cadence: 'weekly' },
     ],
     notes:
       'Americas and Europe share one UTC-5 server (Asia is UTC+8). Sanity cap depends on Authority Level (125 at 1, 360 at 60) — set your own. Since 1.6, expiring limited Sanity Meds turn into Sanity, and any excess into Sanity Essence. Echoes of War cycles change Thursdays 04:00 and run in the Timeline; versions end at a 17:00 (UTC-5) maintenance.',
@@ -863,7 +863,7 @@ export const PRESETS: GamePreset[] = [
     resources: [
       // Idle rewards bank for 8 hours at first; Sweet Blessing, the Gnome
       // Laboratory and packs raise the cap, and anything past it is lost.
-      { name: 'Auto Hunt (hours banked)', cap: 8, regenMinutes: 60, reserveCap: 0, kind: 'regen', promptCap: true },
+      { name: 'Auto Hunt', cap: 8, regenMinutes: 60, reserveCap: 0, kind: 'regen', promptCap: true },
     ],
     tasks: [
       // 200 Crystals a day directly, and Mission Level milestones in Crystals.
@@ -887,7 +887,7 @@ export const PRESETS: GamePreset[] = [
       // 1,600 Crystals a week.
       { key: 'crumble-weekly-missions', name: 'Weekly Missions', cadence: 'weekly', core: true },
       // The weekly guild boss window closes Monday 12:00 KST.
-      { key: 'crumble-guild-conquest', name: 'Guild Conquest hits before Monday 12:00', cadence: 'weekly' },
+      { key: 'crumble-guild-conquest', name: 'Guild Conquest hits', cadence: 'weekly' },
     ],
     notes:
       'One worldwide service on Korean time (UTC+9); daily reset at midnight. Updates and banners change every other Thursday after the 12:00–13:00 maintenance. The Auto Hunt cap starts at 8 hours and grows with upgrades — set your own. Arena (two-week) and Guild Conquest (weekly) seasons run in the Timeline.',

@@ -232,14 +232,14 @@
 .calendar-tool {
   position: relative;
   display: inline-flex;
-  min-height: 38px;
-  min-width: 38px;
+  min-height: var(--control-h);
+  min-width: var(--control-h);
   align-items: center;
   justify-content: center;
   gap: 8px;
   padding: 0 14px;
   border: 1px solid var(--color-line-edge);
-  border-radius: var(--radius-ui-md);
+  border-radius: var(--radius-ui-full);
   background: var(--color-fill-1);
   color: var(--color-fg);
   font-size: var(--text-meta);
@@ -279,7 +279,7 @@
   scale: 0.96;
 }
 @media (pointer: coarse) {
-  /* Real 44px touch box with a compact centered visual pill so buttons feel airy, not oversized. */
+  /* Real 44px touch box with a sculpted 34px pill/circle visual face matching Today's header controls. */
   .calendar-tool {
     min-height: 44px;
     min-width: 44px;
@@ -290,17 +290,22 @@
   .calendar-tool::before {
     content: '';
     position: absolute;
-    inset-block: 6px;
-    inset-inline: 2px;
+    inset: 4px 0;
     z-index: -1;
     border: 1px solid var(--color-line-edge);
-    border-radius: var(--radius-ui-md);
+    border-radius: var(--radius-ui-full);
     background: var(--color-fill-1);
+    box-shadow: inset 0 1px 0 var(--rim-hi);
+    pointer-events: none;
   }
-  .calendar-tool[data-icon-only]::before,
+  .calendar-tool[data-icon-only]::before {
+    inset: 4px;
+  }
+  .calendar-caption-tools .calendar-tool[data-icon-only]::before,
   .calendar-tool[data-current]::before {
     border-color: transparent;
     background: transparent;
+    box-shadow: none;
   }
   .calendar-tool[data-current] {
     color: var(--color-muted);
@@ -371,14 +376,14 @@
 /* ---------- Board ---------- */
 .tl-board {
   --tl-label: 220px;
-  --tl-row: 32px;
-  --tl-head: 40px;
+  --tl-row: 28px;
+  --tl-head: 38px;
   position: relative;
   margin: 0 calc(-1 * var(--page-gutter)) 32px;
   touch-action: pan-y;
 }
 .tl-board[data-grouping='ending']:not([data-compact]) {
-  --tl-label: 168px;
+  --tl-label: 140px;
 }
 @media (max-width: 1399px) {
   .tl-board:not([data-grouping='ending']):not([data-compact]) {
@@ -387,7 +392,7 @@
 }
 @media (max-width: 1199px) {
   .tl-board:not([data-grouping='ending']):not([data-compact]) {
-    --tl-label: 184px;
+    --tl-label: 204px;
   }
 }
 @media (max-width: 1023px) {
@@ -435,7 +440,7 @@
   border-bottom: 1px solid var(--color-line-hairline);
 }
 .tl-ruler .tl-track {
-  height: 55px;
+  height: 50px;
 }
 .tl-days {
   position: absolute;
@@ -473,7 +478,8 @@
 .tl-month {
   position: absolute;
   top: 2px;
-  left: 4px;
+  left: 50%;
+  translate: -50% 0;
   color: var(--color-fg-soft);
   font-size: 0.6875rem;
   font-weight: 700;
@@ -527,8 +533,8 @@
   width: 100%;
   min-height: var(--tl-head);
   align-items: center;
-  gap: 10px;
-  padding: 0 12px 0 calc(var(--page-gutter) - 4px);
+  gap: 8px;
+  padding: 0 6px 0 calc(var(--page-gutter) - 4px);
   border-radius: var(--radius-ui-md);
   text-align: left;
 }
@@ -563,8 +569,8 @@
   white-space: nowrap;
 }
 .tl-chevron {
-  width: 16px;
-  height: 16px;
+  width: 14px;
+  height: 14px;
   flex-shrink: 0;
   margin-left: auto;
   color: var(--color-muted);
@@ -607,7 +613,7 @@
 /* ---------- Bars ---------- */
 .tl-bar {
   position: absolute;
-  top: 4px;
+  top: 2px;
   height: 24px;
 }
 /* A finger needs a 44px bar: rows grow, the bars with them. */
@@ -747,6 +753,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+.tl-flat-game[data-repeat] {
+  opacity: 0.65;
 }
 @media (hover: hover) {
   .tl-flat-game:hover {
@@ -1109,7 +1118,7 @@
 .tl-phone-row {
   display: block;
   min-height: 0;
-  padding: 2px 0 4px;
+  padding: 1px 0 3px;
   border-top: 1px solid var(--color-line-hairline);
 }
 .tl-phone-row:first-child {
@@ -1306,7 +1315,7 @@
 .tl-phone-bar-track {
   position: relative;
   height: 11px;
-  margin-top: 1px;
+  margin-top: 0;
   pointer-events: none;
 }
 .tl-phone-row[data-multi] .tl-phone-bar-track {

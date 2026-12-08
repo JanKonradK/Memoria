@@ -182,7 +182,7 @@ test('game dashboard and editor remain usable at narrow widths', async ({ page }
   if (await openControls.isVisible()) await openControls.click();
   await expect(page.getByRole('button', { name: /Domain -20/ })).toBeVisible();
   await expect(page.getByRole('button', { name: /Ley line -20/ })).toBeVisible();
-  const timer = page.getByRole('button', { name: 'Crystalfly Trap (Crystal Cores): mark collected and resent' });
+  const timer = page.getByRole('button', { name: 'Crystalfly Trap: mark collected and resent' });
   await timer.scrollIntoViewIfNeeded();
   await expect(timer).toBeVisible();
 

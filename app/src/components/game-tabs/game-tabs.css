@@ -4,26 +4,6 @@
   padding-top: 24px;
   padding-bottom: 40px;
 }
-@media (max-width: 767px) {
-  .game-tab-panel {
-    padding-top: 6px;
-  }
-  .game-track-grid {
-    row-gap: 16px;
-  }
-  .game-track-energy > [data-section='resources'] {
-    margin-top: 6px;
-  }
-  .game-track-energy .energy-value-box {
-    padding-inline: 8px;
-  }
-  .game-track-energy .energy-value-cap {
-    min-width: 4.5ch;
-  }
-  .game-track-tasks > :first-child {
-    margin-top: 0;
-  }
-}
 
 /* Track: energy, tasks, then events above the notes. On a wide screen energy
    stacks above tasks in the first column and events fill the second; one
@@ -70,6 +50,30 @@
 /* Tasks begin at the top of their own column, level with the energy. */
 .game-track-grid[data-cols='3'] .game-track-tasks > :first-child {
   margin-top: 0;
+}
+@media (max-width: 767px) {
+  .game-tab-panel {
+    padding-top: 6px;
+  }
+  .game-track-grid {
+    row-gap: 16px;
+  }
+  .game-track-energy > [data-section='resources'] {
+    margin-top: 6px;
+  }
+  .game-track-energy .energy-bank {
+    margin-top: 6px;
+    padding: 4px 0 0 8px;
+  }
+  .game-track-energy .energy-value-box {
+    padding-inline: 8px;
+  }
+  .game-track-energy .energy-value-cap {
+    min-width: 4.5ch;
+  }
+  .game-track-tasks > :first-child {
+    margin-top: 0;
+  }
 }
 
 /* Codes: a single readable column, not the full page width. */

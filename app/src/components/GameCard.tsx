@@ -769,7 +769,9 @@ export function QuickSpendControls({
                 className="flex min-h-11 items-center justify-between gap-1 rounded-ui-lg bg-fill-2 px-3 py-2 text-meta font-semibold text-fg-soft ring-1 ring-line-hairline transition hover:bg-fill-3 hover:text-fg sm:inline-flex sm:justify-center fine:min-h-8 fine:py-1"
               >
                 <span className="truncate">{chip.label}</span>{' '}
-                <span className="shrink-0 tabular-nums text-dim">{chip.delta > 0 ? `+${chip.delta}` : chip.delta}</span>
+                <span className="shrink-0 tabular-nums text-muted">
+                  {chip.delta > 0 ? `+${chip.delta}` : chip.delta}
+                </span>
               </button>
             </Tooltip>
           ))}
@@ -1052,6 +1054,7 @@ function ChecklistControls({
         <section
           key={group.cadence}
           data-cadence={group.cadence}
+          className="mt-3 first:mt-0"
           aria-label={`${CADENCE_LABEL[group.cadence]} tasks for ${game.name}`}
         >
           <ChecklistGroupRule

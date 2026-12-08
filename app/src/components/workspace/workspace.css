@@ -239,18 +239,20 @@
 /* Scope chip */
 .ws-scope {
   display: inline-flex;
-  min-height: var(--control-h-sm);
+  min-height: var(--control-h);
   max-width: 16rem;
   align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: 1px solid var(--color-line-hairline);
+  gap: 5px;
+  padding: 0 12px;
+  border: 1px solid var(--color-line-edge);
   border-radius: var(--radius-ui-full);
+  background: var(--color-fill-1);
   color: var(--color-fg-soft);
   font-size: var(--text-meta);
   font-weight: 600;
   transition:
     background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
 }
 .ws-scope:hover,
@@ -277,11 +279,12 @@
   .ws-scope::before {
     content: '';
     position: absolute;
-    inset: 6px 0;
+    inset: 4px 0;
     z-index: -1;
     border-radius: var(--radius-ui-full);
-    border: 1px solid var(--color-line-hairline);
+    border: 1px solid var(--color-line-edge);
     background: var(--color-fill-1);
+    box-shadow: inset 0 1px 0 var(--rim-hi);
     pointer-events: none;
   }
   .ws-scope[data-state='open']::before,
@@ -446,6 +449,14 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.ws-active-chip > .ws-active-chip-left {
+  flex: none;
+  overflow: visible;
+  color: var(--color-muted);
+}
+.ws-active-chip > .ws-active-chip-left::before {
+  content: '· ';
+}
 .ws-tree-viewport {
   position: relative;
   min-height: 0;
@@ -468,8 +479,9 @@
 }
 .ws-tree-item[data-phone-row] {
   gap: 4px;
+  padding-block: 2px;
   padding-inline: 2px;
-  padding-inline-start: calc(2px + var(--ws-indent, 0px) * 0.5);
+  padding-inline-start: calc(2px + var(--ws-indent, 0px));
 }
 .ws-tree-item[data-phone-row] .ws-row-leading {
   gap: 0;

@@ -232,14 +232,26 @@ export function TodaySteps({
             });
             const headingId = `today-group-${group.key}`;
             const allDaily = hidden.every((step) => step.kind === 'task' && step.item.cadence === 'daily');
+            const quietHeading = group.kind === 'hour' || group.kind === 'later' || group.kind === 'evening';
             return (
-              <section key={group.key} className="today-steps-group" aria-labelledby={headingId}>
-                <div className="today-steps-rule">
-                  <h2 id={headingId} data-tone={groupTone(group)}>
+              <section
+                key={group.key}
+                className="today-steps-group"
+                data-quiet={quietHeading || undefined}
+                aria-labelledby={headingId}
+              >
+                {quietHeading ? (
+                  <h2 id={headingId} className="sr-only">
                     {title}
                   </h2>
-                  {sub && <span>{sub}</span>}
-                </div>
+                ) : (
+                  <div className="today-steps-rule">
+                    <h2 id={headingId} data-tone={groupTone(group)}>
+                      {title}
+                    </h2>
+                    {sub && <span>{sub}</span>}
+                  </div>
+                )}
                 <ol start={start} className="today-steps-list">
                   {rows}
                 </ol>

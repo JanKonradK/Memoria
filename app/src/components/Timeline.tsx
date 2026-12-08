@@ -170,7 +170,7 @@ function phoneScheduleLine(
   if (ev.type === 'livestream') return start.toFormat('ccc d LLL · HH:mm');
   if (ev.start > now) return `Starts ${start.toFormat('ccc d LLL · HH:mm')}`;
   const overnight = shownEnd(ev.end, now, localTz, morning) < ev.end;
-  if (overnight) return `Ends overnight · ${end.toFormat('ccc d · HH:mm')}`;
+  if (overnight) return `Ends ${end.toFormat('ccc d · HH:mm')}`;
   if (!cutStart && !cutEnd) return `${start.toFormat('ccc d')} – ${end.toFormat('ccc d LLL · HH:mm')}`;
   return `Ends ${end.toFormat('ccc d LLL · HH:mm')}`;
 }
@@ -1124,6 +1124,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
   const addButton = (
     <Btn
       className="inline-flex items-center gap-1.5"
+      data-icon-only={compact || undefined}
       aria-label="Add an event"
       onClick={() => openSheet({ kind: 'event' })}
     >
@@ -1351,38 +1352,46 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
                   </div>
                 ) : (
                   <div className="tl-rows">
-                    {flatRows.map(({ ev, game, ink, nameInk }) => (
-                      <div key={ev.id} className="tl-row tl-flat-row">
-                        {!compact && (
-                          <div className="tl-label tl-flat-label">
-                            <button type="button" className="tl-flat-game" onClick={() => openGame(game.id)}>
-                              <GameLogo game={game} size={20} pulse={false} />
-                              <span style={{ color: nameInk }}>{game.short || game.name}</span>
-                            </button>
+                    {flatRows.map(({ ev, game, ink, nameInk }, idx) => {
+                      const repeat = idx > 0 && flatRows[idx - 1]!.game.id === game.id;
+                      return (
+                        <div key={ev.id} className="tl-row tl-flat-row">
+                          {!compact && (
+                            <div className="tl-label tl-flat-label">
+                              <button
+                                type="button"
+                                className="tl-flat-game"
+                                data-repeat={repeat || undefined}
+                                onClick={() => openGame(game.id)}
+                              >
+                                <GameLogo game={game} size={20} pulse={false} />
+                                <span style={{ color: nameInk }}>{game.short || game.name}</span>
+                              </button>
+                            </div>
+                          )}
+                          <div className="tl-track">
+                            <TimelineBar
+                              ev={ev}
+                              game={game}
+                              ink={ink}
+                              flat
+                              now={minuteNow}
+                              ws={ws}
+                              we={we}
+                              trackPx={trackPx}
+                              localTz={localTz}
+                              morning={morning}
+                              compact={compact}
+                              phone={phone}
+                              nowInView={nowInView}
+                              nowLeft={nowLeft}
+                              onOpenEvent={openEvent}
+                              onToggleEvent={toggleEvent}
+                            />
                           </div>
-                        )}
-                        <div className="tl-track">
-                          <TimelineBar
-                            ev={ev}
-                            game={game}
-                            ink={ink}
-                            flat
-                            now={minuteNow}
-                            ws={ws}
-                            we={we}
-                            trackPx={trackPx}
-                            localTz={localTz}
-                            morning={morning}
-                            compact={compact}
-                            phone={phone}
-                            nowInView={nowInView}
-                            nowLeft={nowLeft}
-                            onOpenEvent={openEvent}
-                            onToggleEvent={toggleEvent}
-                          />
                         </div>
-                      </div>
-                    ))}
+                      );
+                    })}
                   </div>
                 )}
               </section>

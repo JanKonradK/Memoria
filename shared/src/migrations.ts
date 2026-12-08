@@ -452,7 +452,204 @@ export const MIGRATIONS: Readonly<Record<number, StateMigration>> = {
  *   them. Anything the player edited is theirs and is left alone, and a
  *   tombstone is never revived.
  */
-export const CONTENT_NORMALIZERS: readonly StateMigration[] = [];
+const SHORT_PRESET_RESOURCES: readonly { preset: string; oldName: string; nextName: string }[] = [
+  { preset: 'nikke', oldName: 'Outpost Defense (hours stored)', nextName: 'Outpost Defense' },
+  { preset: 'crumble', oldName: 'Auto Hunt (hours banked)', nextName: 'Auto Hunt' },
+];
+
+const SHORT_PRESET_TASKS: readonly { preset: string; key: string; oldName: string; nextName: string }[] = [
+  { preset: 'genshin', key: 'genshin-expeditions', oldName: 'Expeditions (collect + resend)', nextName: 'Expeditions' },
+  {
+    preset: 'genshin',
+    key: 'genshin-crystalfly',
+    oldName: 'Crystalfly Trap (Crystal Cores)',
+    nextName: 'Crystalfly Trap',
+  },
+  { preset: 'hsr', key: 'hsr-assignments', oldName: 'Assignments (collect)', nextName: 'Assignments' },
+  {
+    preset: 'hsr',
+    key: 'hsr-universe',
+    oldName: 'Weekly points: Divergent Universe / Currency Wars',
+    nextName: 'Currency Wars / DU points',
+  },
+  {
+    preset: 'hsr',
+    key: 'hsr-embers-exchange',
+    oldName: 'Embers Exchange: Passes for Undying Embers',
+    nextName: 'Embers Exchange',
+  },
+  { preset: 'zzz', key: 'zzz-coffee', oldName: 'Coffee (+80 Battery)', nextName: 'Coffee' },
+  { preset: 'zzz', key: 'zzz-ridu', oldName: 'Ridu Weekly (800 points)', nextName: 'Ridu Weekly (800)' },
+  {
+    preset: 'zzz',
+    key: 'zzz-hollow-zero',
+    oldName: 'Hollow Zero bounties (8,000 Shadow Crystal Data)',
+    nextName: 'Hollow Zero bounties',
+  },
+  {
+    preset: 'zzz',
+    key: 'zzz-residual-signal',
+    oldName: 'Signal Shop: 5 Encrypted Master Tapes for Fading Signal',
+    nextName: 'Signal Shop: Master Tapes',
+  },
+  {
+    preset: 'wuwa',
+    key: 'wuwa-roguelike',
+    oldName: 'Thousand Gateways / Phantasma Dreamland (160 Astrite)',
+    nextName: 'Thousand Gateways / Dreamland',
+  },
+  {
+    preset: 'wuwa',
+    key: 'wuwa-souvenir-store',
+    oldName: 'Item Exchange: Tides for Oscillated Coral (×7 each)',
+    nextName: 'Coral Exchange ×7',
+  },
+  {
+    preset: 'nte',
+    key: 'nte-daily-quests',
+    oldName: 'Daily quests / 100 Participation',
+    nextName: 'Daily quests (100)',
+  },
+  {
+    preset: 'nte',
+    key: 'nte-special-commissions',
+    oldName: 'Special Delivery Commission (Old Mailbox)',
+    nextName: 'Special Delivery',
+  },
+  {
+    preset: 'nte',
+    key: 'nte-city-stamina-spend',
+    oldName: 'City Stamina before the Monday refill',
+    nextName: 'City Stamina weekly',
+  },
+  {
+    preset: 'nte',
+    key: 'nte-tycoon-fund',
+    oldName: 'Tycoon Incentive Fund (1M Fons)',
+    nextName: 'Tycoon Incentive Fund',
+  },
+  { preset: 'lads', key: 'lads-supply-claims', oldName: 'Supply claims (noon + night)', nextName: 'Supply claims' },
+  { preset: 'lads', key: 'lads-friend-stamina', oldName: 'Friend Stamina (send + claim)', nextName: 'Friend Stamina' },
+  {
+    preset: 'lads',
+    key: 'lads-galaxy-explorer',
+    oldName: 'Galaxy Explorer (collect + resend)',
+    nextName: 'Galaxy Explorer',
+  },
+  { preset: 'lads', key: 'lads-weekly-agenda', oldName: 'Weekly Agenda (all tiers)', nextName: 'Weekly Agenda' },
+  { preset: 'uma', key: 'uma-daily-missions', oldName: 'Daily Missions (30 Carats)', nextName: 'Daily Missions' },
+  {
+    preset: 'nikke',
+    key: 'nikke-daily-missions',
+    oldName: 'Daily Missions (100 points)',
+    nextName: 'Daily Missions (100)',
+  },
+  { preset: 'nikke', key: 'nikke-social-points', oldName: 'Social Points (send + claim)', nextName: 'Social Points' },
+  {
+    preset: 'nikke',
+    key: 'nikke-weekly-missions',
+    oldName: 'Weekly Missions (100 points)',
+    nextName: 'Weekly Missions (100)',
+  },
+  {
+    preset: 'endfield',
+    key: 'endfield-dijiang',
+    oldName: 'Dijiang cabins (collect + restock)',
+    nextName: 'Dijiang cabins',
+  },
+  {
+    preset: 'endfield',
+    key: 'endfield-outpost-trade',
+    oldName: 'Outpost trade before Stock Bills cap',
+    nextName: 'Stock Bills outpost trade',
+  },
+  {
+    preset: 'endfield',
+    key: 'endfield-weekly-routine',
+    oldName: 'Weekly Routine (10 points)',
+    nextName: 'Weekly Routine (10)',
+  },
+  {
+    preset: 'endfield',
+    key: 'endfield-etchspace',
+    oldName: 'Etchspace Salvage focus commissions ×3',
+    nextName: 'Etchspace Salvage ×3',
+  },
+  {
+    preset: 'endfield',
+    key: 'endfield-stock-redistribution',
+    oldName: 'Stock Redistribution weekly goods',
+    nextName: 'Stock Redistribution',
+  },
+  {
+    preset: 'crumble',
+    key: 'crumble-guild-conquest',
+    oldName: 'Guild Conquest hits before Monday 12:00',
+    nextName: 'Guild Conquest hits',
+  },
+];
+
+/** Shortens verbose preset-shipped resource and task names without touching user edits or tombstones. */
+function shortenPresetCopy(raw: unknown): unknown {
+  const state = objectRecord(raw);
+  if (!state || !Array.isArray(state.games)) return raw;
+  const presetByGame = new Map<unknown, string>();
+  for (const rawGame of state.games) {
+    const game = objectRecord(rawGame);
+    if (!game || game.deleted) continue;
+    const key = presetKeyOf(game);
+    if (key) presetByGame.set(game.id, key);
+  }
+  if (presetByGame.size === 0) return raw;
+
+  let changed = false;
+  let nextResources = state.resources;
+  if (Array.isArray(state.resources)) {
+    let resChanged = false;
+    const mapped = state.resources.map((rawRow) => {
+      const row = objectRecord(rawRow);
+      if (!row || row.deleted || typeof row.name !== 'string') return rawRow;
+      const preset = presetByGame.get(row.gameId);
+      if (!preset) return rawRow;
+      const rule = SHORT_PRESET_RESOURCES.find((item) => item.preset === preset && item.oldName === row.name);
+      if (!rule) return rawRow;
+      resChanged = true;
+      return { ...row, name: rule.nextName, ...bumpRow(row) };
+    });
+    if (resChanged) {
+      nextResources = mapped;
+      changed = true;
+    }
+  }
+
+  let nextTasks = state.tasks;
+  if (Array.isArray(state.tasks)) {
+    let taskChanged = false;
+    const mapped = state.tasks.map((rawRow) => {
+      const row = objectRecord(rawRow);
+      if (!row || row.deleted || typeof row.name !== 'string') return rawRow;
+      const preset = presetByGame.get(row.gameId);
+      if (!preset) return rawRow;
+      const rule = SHORT_PRESET_TASKS.find(
+        (item) =>
+          item.preset === preset &&
+          item.oldName === row.name &&
+          (row.presetTaskKey === undefined || row.presetTaskKey === item.key),
+      );
+      if (!rule) return rawRow;
+      taskChanged = true;
+      return { ...row, name: rule.nextName, ...bumpRow(row) };
+    });
+    if (taskChanged) {
+      nextTasks = mapped;
+      changed = true;
+    }
+  }
+
+  return changed ? { ...state, resources: nextResources, tasks: nextTasks } : raw;
+}
+
+export const CONTENT_NORMALIZERS: readonly StateMigration[] = [shortenPresetCopy];
 
 /** Applies every content normalizer in order. Returns `raw` itself when none applies. */
 export function normalizeContent(raw: unknown, normalizers: readonly StateMigration[] = CONTENT_NORMALIZERS): unknown {

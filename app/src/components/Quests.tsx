@@ -162,7 +162,8 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
             variant="ring"
             value={totals.parts ? totals.partsDone / totals.parts : 0}
             color={ink}
-            size={48}
+            size={phone ? 38 : 48}
+            stroke={phone ? 3.5 : 4}
             role="img"
             aria-label={`${Math.round((totals.parts ? totals.partsDone / totals.parts : 0) * 100)}% of parts done`}
           >
@@ -191,8 +192,8 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
                 {started.slice(0, 6).map((line) => (
                   <li key={line.id}>
                     <button type="button" className="quests-chip" onClick={() => reveal(line.id)}>
-                      {line.title}
-                      <span className="tabular-nums text-muted">
+                      <span className="quests-chip-title">{line.title}</span>
+                      <span className="quests-chip-meta tabular-nums text-muted">
                         {questProgress(line, game.id, index).done}/{line.parts.length}
                       </span>
                     </button>
@@ -207,9 +208,9 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
               <ul className="quests-chips">
                 {next.map((line) => (
                   <li key={line.id}>
-                    <button type="button" className="quests-chip" onClick={() => reveal(line.id)}>
-                      {line.title}
-                      {line.region && <span className="text-muted">{line.region}</span>}
+                    <button type="button" className="quests-chip quests-chip-stack" onClick={() => reveal(line.id)}>
+                      <span className="quests-chip-title">{line.title}</span>
+                      {line.region && <span className="quests-chip-meta text-muted">{line.region}</span>}
                     </button>
                   </li>
                 ))}
@@ -573,7 +574,14 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
   const hiddenCount = live.length - shown.length;
   return (
     <section className="quests-group" aria-label="Events running now">
-      <h2 className="quests-subhead">Events running now</h2>
+      <div className="quests-subhead-row">
+        <h2 className="quests-subhead">Events running now</h2>
+        {hiddenCount > 0 && (
+          <button type="button" className="quests-live-more" onClick={() => setShowAllLive(true)}>
+            Show {hiddenCount} more
+          </button>
+        )}
+      </div>
       <ul className="quests-list">
         {shown.map((event) => {
           const parts = event.parts ?? 0;
@@ -640,11 +648,6 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
           );
         })}
       </ul>
-      {hiddenCount > 0 && (
-        <button type="button" className="quests-live-more" onClick={() => setShowAllLive(true)}>
-          Show {hiddenCount} more
-        </button>
-      )}
     </section>
   );
 }

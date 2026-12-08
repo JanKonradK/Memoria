@@ -266,7 +266,7 @@ describe('Today QoL', () => {
   it('starts on Full with no budget, and switches pace from the mode control', () => {
     render(<ModeControl state={useApp.getState().state} now={NOW} games={[genshin]} />);
     const trigger = screen.getByRole('button', { name: /Full/ });
-    expect(trigger).toHaveTextContent('Full ▾ · Away…');
+    expect(trigger).toHaveTextContent('Full · Away…');
     expect(useUI.getState().todayBudgetMinutes).toBeNull();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('radio', { name: 'Balanced' }));

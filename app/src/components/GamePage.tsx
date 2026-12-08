@@ -318,6 +318,7 @@ export function GamePage({ now }: { now: number }) {
             <Tooltip content={`Edit ${game.name}`}>
               <Btn
                 className="inline-flex shrink-0 items-center"
+                data-icon-only
                 aria-label={`Edit ${game.name}`}
                 onClick={() => openSheet({ kind: 'game', gameId: game.id })}
               >

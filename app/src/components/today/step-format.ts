@@ -54,14 +54,8 @@ export function listNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} and ${names.at(-1)}`;
 }
 
-/** A step's countdown: "13h", "6h 36m", "45m", "1d 4h". Whole hours drop their minutes. */
+/** A step's countdown: "1h 00m", "6h 36m", "45m", "1d 4h". Keeps minutes on hours so pills align. */
 export function countdown(ms: number): string {
   if (ms <= 0) return 'Now';
-  const minutes = Math.floor(ms / 60_000);
-  const days = Math.floor(minutes / 1440);
-  const hours = Math.floor((minutes % 1440) / 60);
-  const rest = minutes % 60;
-  if (days > 0) return `${days}d ${hours}h`;
-  if (hours > 0) return rest ? `${hours}h ${rest}m` : `${hours}h`;
-  return rest > 0 ? `${rest}m` : '<1m';
+  return fmtDur(ms);
 }

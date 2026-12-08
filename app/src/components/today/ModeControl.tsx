@@ -4,7 +4,7 @@ import { preTripBurnList, type AppState, type Game, type TodayPace } from '@memo
 import { useUI } from '../../ui-store';
 import { openGame } from '../../workspace-navigation';
 import { fmtDur } from '../../util';
-import { Popover } from '../primitives';
+import { Chevron, Popover } from '../primitives';
 import { Btn, Segmented } from '../ui';
 
 const PACE_LABELS: Record<Exclude<TodayPace, 'focus'>, string> = {
@@ -70,7 +70,8 @@ export function ModeControl({ state, now, games }: { state: AppState; now: numbe
       className="today-mode-panel"
       trigger={(props) => (
         <button type="button" className="today-mode" data-pace={pace} data-away={away || undefined} {...props}>
-          {paceLabel(pace, focus)} <span aria-hidden>▾</span>
+          <span>{paceLabel(pace, focus)}</span>
+          <Chevron open={false} className="ws-scope-chevron text-muted" />
           <span className="today-mode-away"> · {awayLabel(awayUntil, now, zone)}</span>
         </button>
       )}

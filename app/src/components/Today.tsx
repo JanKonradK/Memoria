@@ -64,9 +64,9 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
   const stale =
     source?.kind === 'estimate' ||
     (snap != null && now - (snap.provenance?.observedAt ?? snap.takenAt) > STALE_READING_MS);
-  // The bar already is the main energy, so its own cap needs no words; anything else does.
+  // The bar already is the main energy, so its own cap/full state needs no words; anything else does.
   const what =
-    next && resource && next.label === `${resource.name} caps`
+    next && resource && (next.label === `${resource.name} caps` || next.label === `${resource.name} full`)
       ? ''
       : (next?.label ?? (resource && !known ? `Enter ${resource.name}` : ''));
   const dailies = (derived.checklistByGame.get(game.id) ?? []).filter((item) => item.cadence === 'daily');
@@ -77,7 +77,7 @@ function PriorityRow({ entry, derived }: { entry: GameUrgency; derived: Derived 
   const tone = left == null ? 'idle' : left <= 0 ? 'danger' : actLeft! < URGENT_MS ? 'warn' : 'calm';
   const compact = useMediaQuery('(max-width: 479px)');
   // The dailies ring matches the logo, so both ends of the row carry the same weight.
-  const badge = compact ? 36 : 60;
+  const badge = compact ? 34 : 60;
   const descriptionId = `today-priority-${encodeURIComponent(game.id)}`;
   const summary = [
     game.paused && 'Paused',

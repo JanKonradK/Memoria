@@ -148,8 +148,9 @@
     flex-wrap: nowrap;
     overflow-x: auto;
     scroll-snap-type: x mandatory;
+    scroll-padding-inline: var(--page-gutter);
     scrollbar-width: none;
-    gap: 10px;
+    gap: 8px;
     margin: 0 calc(-1 * var(--page-gutter)) 6px;
     padding: 0 var(--page-gutter) 2px;
   }
@@ -159,22 +160,51 @@
   .today-pinboard > .pin-widget {
     position: relative;
     flex: 0 0 min(78vw, 276px);
-    max-height: 98px;
+    max-height: 64px;
     overflow: hidden;
     scroll-snap-align: start;
-    padding: 7px 11px;
-    gap: 4px;
+    padding: 6px 10px;
+    gap: 2px;
     border-radius: var(--radius-ui-lg);
     cursor: default;
   }
+  .today-pinboard > .pin-pulse {
+    display: grid;
+    grid-template:
+      'ring title close' auto
+      'ring meta close' auto / 32px minmax(0, 1fr) auto;
+    align-items: center;
+    align-content: center;
+    column-gap: 10px;
+    row-gap: 0;
+  }
+  .today-pinboard > .pin-pulse :is(.pin-head, .pin-pulse-top, .today-deck-pulse-copy) {
+    display: contents;
+  }
+  .today-pinboard > .pin-pulse .pin-title-btn {
+    grid-area: title;
+    justify-self: start;
+  }
+  .today-pinboard > .pin-pulse .pin-head-end {
+    grid-area: close;
+  }
+  .today-pinboard > .pin-pulse .pin-pulse-top > :first-child {
+    grid-area: ring;
+  }
+  .today-pinboard > .pin-pulse .today-deck-meta {
+    grid-area: meta;
+  }
   .today-pinboard > .pin-widget .pin-head {
-    min-height: 26px;
+    min-height: 22px;
+  }
+  .today-pinboard > .pin-widget .pin-pulse-top {
+    gap: 8px;
   }
   .today-pinboard > .pin-widget .pin-pulse-games {
     display: none;
   }
   .today-pinboard > .pin-widget .today-deck-pct {
-    font-size: var(--text-caption);
+    font-size: 0.6875rem;
   }
   .today-deck-mark {
     flex-basis: 100%;
@@ -755,11 +785,17 @@
 
 /* Bounded serene entrance: first three groups settle smoothly inside 260ms. */
 .today-steps-group {
-  margin-top: 22px;
+  margin-top: 18px;
   animation: orrery-arrive var(--dur-2) var(--ease-enter) both;
 }
 .today-steps-group:first-child {
-  margin-top: 10px;
+  margin-top: 6px;
+}
+.today-steps-group[data-quiet] {
+  margin-top: 12px;
+}
+.today-steps-group[data-quiet]:first-child {
+  margin-top: 4px;
 }
 .today-steps-group:nth-child(2) {
   animation-delay: var(--stagger);
@@ -899,14 +935,14 @@
     0 1px 0 0 var(--ledge);
 }
 
-/* Top header strip on the pastel outer shell: portrait coin + game name + time chip */
+/* Top header strip on the pastel outer shell: portrait coin + game name + split time pill */
 .today-step-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  padding: 1px 3px 0;
+  padding: 2px 5px 0;
 }
 .today-step-brand {
   display: flex;
@@ -936,48 +972,78 @@
   color: var(--color-fg-soft);
 }
 
-/* Crisp countdown badge + tabular clock time on the pastel header */
+/* Unified fixed-width split capsule: countdown/status on the left, aligned clock on the right */
 .today-step-when {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   flex: none;
-  line-height: 1.2;
+  line-height: 1;
 }
-.today-step-when b {
-  white-space: nowrap;
-  padding: 3px 9px;
+.today-step-when-pill {
+  position: relative;
+  display: inline-grid;
+  grid-template-columns: 7.4ch 5.8ch;
+  align-items: stretch;
+  height: 24px;
   border-radius: var(--radius-ui-full);
   background: var(--tile);
+  overflow: hidden;
+}
+.today-step-when-pill::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
   box-shadow: inset 0 0 0 1px var(--color-line-hairline);
-  font-size: var(--text-label);
+  pointer-events: none;
+}
+.today-step-when-ask {
+  grid-template-columns: 13.2ch;
+}
+.today-step-when-left {
+  display: grid;
+  place-items: center;
+  padding-inline: 7px;
+  font-size: var(--text-caption);
   font-weight: 700;
   color: var(--color-fg);
+  white-space: nowrap;
 }
-.today-step-when span {
-  font-size: var(--text-label);
+.today-step-when-clock {
+  display: grid;
+  place-items: center;
+  padding-inline: 6px;
+  border-left: 1px solid var(--color-line-hairline);
+  font-size: var(--text-caption);
   font-weight: 600;
   color: var(--color-fg-soft);
+  white-space: nowrap;
 }
-.today-step-when[data-tone='danger'] b {
+.today-step-when[data-tone='danger'] .today-step-when-left {
   background: var(--color-danger-bg);
-  box-shadow: none;
   color: var(--color-danger-fg);
 }
-.today-step-when[data-tone='rose'] b {
-  background: color-mix(in oklab, var(--color-rose) 12%, var(--tile));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-rose) 28%, transparent);
+.today-step-when[data-past] .today-step-when-clock {
+  color: var(--color-danger-fg);
+}
+.today-step-when[data-tone='rose'] .today-step-when-left {
+  background: color-mix(in oklab, var(--color-rose) 14%, var(--tile));
   color: var(--color-rose);
 }
-.today-step-when[data-tone='warn'] b {
+.today-step-when[data-tone='rose'][data-past] .today-step-when-clock {
+  color: var(--color-rose);
+}
+.today-step-when[data-tone='warn'] .today-step-when-left {
   background: var(--color-warn-bg);
-  box-shadow: none;
   color: var(--color-warn-fg);
 }
-.today-step[data-done] .today-step-when b {
-  background: color-mix(in oklab, var(--color-ok) 12%, var(--tile));
-  box-shadow: none;
+.today-step[data-done] .today-step-when-left {
+  background: color-mix(in oklab, var(--color-ok) 14%, var(--tile));
   color: var(--color-ok-fg);
+}
+.today-step[data-done] .today-step-when-clock {
+  color: var(--color-muted);
 }
 
 /* Inner crisp white (light) / obsidian (dark) inset tile nested inside the pastel shell */
@@ -1332,11 +1398,19 @@
   }
 }
 
-/* Phone: single-column nested pastel cards, tighter spacing, touch-friendly controls */
+/* Phone: single-column nested pastel cards, concentric corners, tighter rhythm */
 @media (max-width: 767px) {
-  .today-steps-group,
+  .today-steps-group {
+    margin-top: 12px;
+  }
   .today-steps-group:first-child {
-    margin-top: 10px;
+    margin-top: 4px;
+  }
+  .today-steps-group[data-quiet] {
+    margin-top: 6px;
+  }
+  .today-steps-group[data-quiet]:first-child {
+    margin-top: 2px;
   }
   .today-steps-rule {
     gap: 8px;
@@ -1347,24 +1421,44 @@
   }
   .today-steps-list {
     grid-template-columns: minmax(0, 1fr);
-    gap: 8px;
+    gap: 6px;
   }
   .today-step {
     padding: 6px;
-    gap: 5px;
+    gap: 4px;
+    border-radius: var(--radius-ui-lg);
+  }
+  .today-step-head {
+    padding: 2px 5px 0;
+    min-height: 24px;
+  }
+  .today-step-brand {
+    gap: 7px;
   }
   .today-step-brand-copy {
     display: flex;
     align-items: baseline;
     gap: 5px;
   }
+  .today-step-brand-name {
+    flex: none;
+    max-inline-size: 100%;
+  }
+  .today-step-brand-account {
+    flex: 0 1 auto;
+    min-inline-size: 0;
+  }
   .today-step-brand-account::before {
     content: '· ';
     color: var(--color-muted);
   }
   .today-step-tile {
-    padding: 4px 8px 4px 10px;
-    min-height: 50px;
+    padding: 3px 8px 3px 10px;
+    min-height: 48px;
+    border-radius: calc(var(--radius-ui-lg) - 6px);
+  }
+  .today-step-tile:has(.today-step-energy) {
+    padding-right: 3px;
   }
   .today-step-what {
     display: -webkit-box;
@@ -1376,9 +1470,10 @@
     line-height: 1.25;
   }
   .today-step-energy .energy-value-box {
-    min-width: 76px;
+    min-width: 104px;
     height: 44px;
     padding-inline: 8px;
+    border-radius: max(0px, calc(var(--radius-ui-lg) - 9px));
   }
   .today-step-energy .energy-value-box > span {
     min-width: 0;
@@ -1487,7 +1582,10 @@
 
 /* A bar never read asks for its reading where a countdown would sit. */
 .today-step-when b.today-step-ask {
-  font-size: var(--text-label);
+  display: grid;
+  place-items: center;
+  padding-inline: 10px;
+  font-size: var(--text-caption);
   font-weight: 650;
   color: var(--color-accent-fg);
 }

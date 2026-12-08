@@ -36,9 +36,8 @@ export function ActiveNowChips({
       {items.map((item) => (
         <li key={item.eventId} className="ws-active-chip">
           <b>{bonusModifier(item.title)}</b>
-          <span>
-            {item.title} · <span className="numeral">{fmtDur(item.end - now)}</span>
-          </span>
+          <span>{item.title}</span>
+          <span className="ws-active-chip-left numeral">{fmtDur(item.end - now)}</span>
         </li>
       ))}
     </ul>

@@ -43,9 +43,7 @@ test('with every daily done and nothing capping before the reset, Today says all
   await page.getByRole('button', { name: 'Open Genshin Impact', exact: true }).click();
   await page.getByRole('button', { name: 'Tick all dailies for Genshin Impact' }).click();
   // Tick all also collects and resends the expeditions.
-  await expect(
-    page.getByRole('button', { name: 'Expeditions (collect + resend): collected — resend again now' }),
-  ).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Expeditions: collected — resend again now' })).toBeVisible();
   // A starting estimate may cap overnight; an empty bar takes over a day to fill.
   const resin = page.getByLabel('Original Resin current value');
   await resin.fill('0');

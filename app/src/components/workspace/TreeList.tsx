@@ -54,7 +54,7 @@ export interface ActiveNowChip {
 }
 
 export const TREE_ROW_HEIGHT = 44;
-export const TREE_PHONE_ROW_HEIGHT = 64;
+export const TREE_PHONE_ROW_HEIGHT = 56;
 export const TREE_OVERSCAN = 10;
 
 /** The rows to mount for a scroll position: what is on screen and `overscan` either side. */
