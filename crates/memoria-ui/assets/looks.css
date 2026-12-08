@@ -1,0 +1,220 @@
+/* Looks: the app's form. Mirrors app/src/looks/*.css.
+
+   A look is a `data-look` attribute: on .memoria-root it styles the app, on a
+   Settings look card it styles only that card. Every [data-look] element
+   restarts from Classic's tokens, so a card never inherits the app's look.
+   A look never names a colour; it mixes the palette's tokens, so every look
+   works under every palette and theme. */
+
+[data-look] {
+  --font-display: var(--font-body);
+  --display-weight: 700;
+  --display-tracking: -0.01em;
+  --display-case: none;
+  --font-figure: var(--font-body);
+  --font-label: var(--font-body);
+  --label-case: none;
+  --label-tracking: normal;
+  --ground-image: none;
+  --ground-size: auto;
+  --radius-ui-sm: 12px;
+  --radius-ui-md: 20px;
+  --radius-ui-lg: 28px;
+  --radius-ui-card: 36px;
+  --avatar-radius: 30%;
+  --icon-stroke: 1.6;
+  --rail-fill: color-mix(in srgb, var(--color-surface-1) 55%, var(--color-surface-0));
+  --rail-edge: var(--color-line-hairline);
+  --dock-fill: color-mix(in srgb, var(--color-surface-1) 86%, transparent);
+  --dock-edge: var(--color-line);
+  --dock-blur: blur(18px) saturate(1.25);
+  --dock-radius: 26px;
+  --dock-pill: color-mix(in srgb, var(--color-accent) 24%, transparent);
+  --dock-pill-edge: transparent;
+  --dock-pill-fg: var(--color-fg);
+  --dock-pill-radius: 999px;
+  --place-current-fill: var(--color-fill-3);
+  --place-current-edge: var(--color-line-edge);
+  --place-current-fg: var(--color-fg);
+}
+
+/* Instrument: monochrome readout, one red live dot. */
+[data-look='instrument'] {
+  --font-display: 'Doto', 'Space Mono', monospace;
+  --display-weight: 800;
+  --display-tracking: 0.02em;
+  --display-case: uppercase;
+  --font-figure: 'Doto', 'Space Mono', monospace;
+  --font-label: 'Space Mono', ui-monospace, monospace;
+  --label-case: uppercase;
+  --label-tracking: 0.06em;
+  --radius-ui-sm: 10px;
+  --radius-ui-md: 16px;
+  --radius-ui-lg: 20px;
+  --radius-ui-card: 24px;
+  --icon-stroke: 1.5;
+  --dock-radius: 18px;
+  --dock-pill-radius: 10px;
+  --dock-pill: var(--color-fill-4);
+  --place-current-fill: var(--color-fill-4);
+}
+
+[data-look='instrument'] .today-step,
+[data-look='instrument'] .today-priority-row {
+  background: var(--color-surface-1);
+}
+
+[data-look='instrument'] .progress-fill,
+[data-look='instrument'] .look-preview-meter i {
+  background: var(--color-fg-soft);
+}
+
+[data-look='instrument'] .capsule[data-tone='danger'] .capsule-left::before {
+  content: '';
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  margin-right: 4px;
+  border-radius: 999px;
+  background: var(--color-danger);
+  vertical-align: middle;
+}
+
+/* Soft HUD: dot grid, glow only on what is live. */
+[data-look='hud'] {
+  --ground-image: radial-gradient(circle at 1px 1px, var(--color-fill-3) 1px, transparent 0);
+  --ground-size: 16px 16px;
+  --font-figure: 'Share Tech Mono', ui-monospace, monospace;
+  --font-label: 'Share Tech Mono', ui-monospace, monospace;
+  --label-case: uppercase;
+  --label-tracking: 0.08em;
+  --display-weight: 800;
+  --icon-stroke: 1.5;
+  --dock-radius: 22px;
+}
+
+[data-look='hud'] .today-step[data-tone='warn'],
+[data-look='hud'] .today-step[data-tone='danger'],
+[data-look='hud'] .cal-row[data-phase='ending-soon'] {
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--step-ink, var(--row-ink)) 45%, transparent),
+    0 0 18px -4px color-mix(in srgb, var(--step-ink, var(--row-ink)) 55%, transparent);
+}
+
+/* Clean: flat tonal fills, heavy friendly type. */
+[data-look='clean'] {
+  --display-weight: 800;
+  --display-tracking: -0.035em;
+  --radius-ui-sm: 14px;
+  --radius-ui-md: 22px;
+  --icon-stroke: 2;
+  --dock-radius: 28px;
+  --rail-edge: transparent;
+}
+
+[data-look='clean'] .today-step,
+[data-look='clean'] .today-priority-row,
+[data-look='clean'] .cal-row,
+[data-look='clean'] .roster-row {
+  border-color: transparent;
+  background: color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink, var(--color-accent)))) 12%, var(--color-surface-1));
+}
+
+/* Glass: frosted panels over the games' colours. */
+[data-look='glass'] {
+  --radius-ui-md: 22px;
+  --dock-radius: 30px;
+  --ground-image: radial-gradient(60% 50% at 10% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent),
+    radial-gradient(50% 40% at 100% 100%, color-mix(in srgb, var(--color-tag-banner) 14%, transparent), transparent);
+  --dock-blur: blur(28px) saturate(1.8);
+}
+
+[data-look='glass'] .today-step,
+[data-look='glass'] .today-priority-row,
+[data-look='glass'] .settings-pane,
+[data-look='glass'] .game-detail {
+  background: color-mix(in srgb, var(--color-surface-1) 62%, transparent);
+  backdrop-filter: blur(20px) saturate(1.4);
+}
+
+/* Arcade: stepped corners, blocky meters. */
+[data-look='arcade'] {
+  --font-display: 'Pixelify Sans', var(--font-body);
+  --display-tracking: 0.01em;
+  --font-figure: 'Pixelify Sans', var(--font-body);
+  --font-label: 'Pixelify Sans', var(--font-body);
+  --label-case: uppercase;
+  --radius-ui-sm: 0px;
+  --radius-ui-md: 0px;
+  --radius-ui-lg: 0px;
+  --radius-ui-card: 0px;
+  --avatar-radius: 0;
+  --icon-stroke: 2;
+  --dock-radius: 0px;
+  --dock-pill-radius: 0px;
+}
+
+[data-look='arcade'] .progress,
+[data-look='arcade'] .progress-fill,
+[data-look='arcade'] .pill,
+[data-look='arcade'] .btn,
+[data-look='arcade'] .segmented,
+[data-look='arcade'] .segmented-option,
+[data-look='arcade'] .capsule {
+  border-radius: 0;
+}
+
+[data-look='arcade'] .progress-fill {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+/* Paper: serif headings, ink rules. */
+[data-look='paper'] {
+  --font-display: 'Fraunces', Georgia, serif;
+  --display-weight: 600;
+  --font-label: 'Fraunces', Georgia, serif;
+  --radius-ui-sm: 6px;
+  --radius-ui-md: 8px;
+  --radius-ui-lg: 12px;
+  --radius-ui-card: 16px;
+  --icon-stroke: 1.4;
+  --ground-image: repeating-linear-gradient(0deg, transparent 0 27px, var(--color-fill-2) 27px 28px);
+  --dock-radius: 14px;
+}
+
+[data-look='paper'] .today-steps-rule,
+[data-look='paper'] .cal-rule,
+[data-look='paper'] .checklist-rule {
+  padding-bottom: 0.25rem;
+  border-bottom: 1px solid var(--color-line-strong);
+}
+
+[data-look='paper'] .today-step,
+[data-look='paper'] .today-priority-row {
+  background: var(--color-surface-1);
+  box-shadow: 2px 2px 0 var(--color-line);
+}
+
+/* Neon: game colours as neon outlines. */
+[data-look='neon'] {
+  --font-display: 'Zen Dots', var(--font-body);
+  --display-weight: 400;
+  --display-tracking: 0.02em;
+  --font-figure: 'Zen Dots', var(--font-body);
+  --font-label: 'Zen Dots', var(--font-body);
+  --label-case: uppercase;
+  --icon-stroke: 1.5;
+}
+
+[data-look='neon'] .today-step,
+[data-look='neon'] .today-priority-row,
+[data-look='neon'] .cal-row {
+  border-color: var(--step-ink, var(--card-ink, var(--row-ink)));
+  background: var(--color-surface-0);
+  box-shadow: 0 0 12px -2px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 60%, transparent),
+    inset 0 0 10px -4px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 50%, transparent);
+}
+
+[data-look='neon'] .progress-fill {
+  box-shadow: 0 0 8px var(--meter-ink, var(--color-accent));
+}
