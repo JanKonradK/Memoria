@@ -1,0 +1,27 @@
+# The shared Rust foundation of the Dioxus port. The shipping Tauri app keeps
+# its own manifest (desktop/tauri), so release packaging is unaffected.
+[workspace]
+resolver = "3"
+members = ["memoria-model", "memoria-crypto", "memoria-platform"]
+
+[workspace.package]
+version = "0.9.3"
+edition = "2024"
+publish = false
+
+[workspace.dependencies]
+memoria-model = { path = "memoria-model" }
+serde = { version = "1", features = ["derive"] }
+# preserve_order keeps JS insertion order; float_roundtrip parses numbers exactly like JSON.parse.
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
+indexmap = { version = "2", features = ["serde"] }
+ryu = "1"
+sha2 = "0.11"
+hex = "0.4"
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+chacha20poly1305 = "0.11"
+hkdf = "0.13"
+rand = "0.10"
+
+[workspace.lints.rust]
+unsafe_code = "forbid"

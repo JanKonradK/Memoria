@@ -1,0 +1,12 @@
+[package]
+name = "memoria-platform"
+description = "Host services every Memoria shell provides, as plain Rust traits"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+memoria-model.workspace = true
+
+[lints]
+workspace = true

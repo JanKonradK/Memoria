@@ -1,0 +1,19 @@
+[package]
+name = "memoria-model"
+description = "Memoria's synced document (schema 14) with JavaScript-identical JSON"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+indexmap.workspace = true
+ryu.workspace = true
+
+[lints]
+workspace = true
+
+[dev-dependencies]
+serde.workspace = true
+serde_json.workspace = true
