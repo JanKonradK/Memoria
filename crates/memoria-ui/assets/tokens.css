@@ -1,0 +1,116 @@
+/* Base tokens: Memoria's own palette (Obsidian / Porcelain), type scale,
+   radii and motion. Mirrors app/src/index.css. Nothing below this layer names
+   a colour; a palette re-points these tokens and a look mixes them. */
+
+.memoria-root {
+  color-scheme: dark;
+  --panel-hi: #1a1b20;
+  --panel-lo: #17181d;
+  --color-surface-0: #121317;
+  --color-surface-1: #1a1b20;
+  --color-surface-2: #23242a;
+  --color-inset: #0d0e11;
+  --color-popover: #23242a;
+  --color-fg: #f3f3f6;
+  --color-fg-soft: #d9dae1;
+  --color-muted: #c5c7d1;
+  --color-dim: #8e909c;
+  --color-faint: #4a4c58;
+  --color-fg-invert: #121317;
+  --color-ok: #46d69c;
+  --color-warn: #f2b65c;
+  --color-danger: #ff6b78;
+  --color-later: #8e909c;
+  --color-danger-bg: #2a1418;
+  --color-warn-bg: #271d0e;
+  --color-accent: #5aaeff;
+  --color-on-accent: #0a0a0b;
+  --color-gold: #e0c07a;
+  --color-rose: #ff8ab6;
+  --color-tag-event: #7eaaff;
+  --color-tag-banner: #c9a0ff;
+  --color-tag-cycle: #46d69c;
+  --color-tag-patch: #a6a8b2;
+  --color-tag-maintenance: #ff6b78;
+  --color-fill-1: rgba(235, 238, 255, 0.03);
+  --color-fill-2: rgba(235, 238, 255, 0.055);
+  --color-fill-3: rgba(235, 238, 255, 0.085);
+  --color-fill-4: rgba(235, 238, 255, 0.12);
+  --color-line-hairline: #1e1f25;
+  --color-line: #272930;
+  --color-line-edge: #33353f;
+  --color-line-strong: #454857;
+  --color-scrim-veil: rgba(6, 7, 10, 0.68);
+
+  --text-caption: 0.8125rem;
+  --text-meta: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.0625rem;
+  --text-title: 1.1875rem;
+  --text-heading: 1.25rem;
+  --text-numeral: 1.75rem;
+  --text-display: 1.875rem;
+
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: ui-monospace, 'Cascadia Mono', 'SF Mono', Menlo, monospace;
+  --shadow-float: 0 24px 52px -22px rgba(0, 0, 0, 0.9), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --control-h: 2.5rem;
+  --canvas-gap: 12px;
+  --rail-w: 84px;
+  --dock-h: 64px;
+  --titlebar-h: 0px;
+  --dur-2: 120ms;
+  --dur-3: 180ms;
+  --dur-4: 260ms;
+  --ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+.memoria-root[data-theme='light'] {
+  color-scheme: light;
+  --panel-hi: #ffffff;
+  --panel-lo: #fafafc;
+  --color-surface-0: #f7f7fa;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #eef0f5;
+  --color-inset: #eceef3;
+  --color-popover: #ffffff;
+  --color-fg: #1d1d22;
+  --color-fg-soft: #34353d;
+  --color-muted: #43444c;
+  --color-dim: #60616b;
+  --color-faint: #b9bbc6;
+  --color-fg-invert: #f7f7fa;
+  --color-ok: #16784b;
+  --color-warn: #935700;
+  --color-danger: #c0283b;
+  --color-later: #60616b;
+  --color-danger-bg: #fdecee;
+  --color-warn-bg: #fdf1df;
+  --color-accent: #0a5bd3;
+  --color-on-accent: #f4f4f6;
+  --color-gold: #86651c;
+  --color-rose: #b02a62;
+  --color-tag-event: #2a5bc4;
+  --color-tag-banner: #7440b8;
+  --color-tag-cycle: #16784b;
+  --color-tag-patch: #60616b;
+  --color-tag-maintenance: #c0283b;
+  --color-fill-1: rgba(20, 24, 40, 0.025);
+  --color-fill-2: rgba(20, 24, 40, 0.045);
+  --color-fill-3: rgba(20, 24, 40, 0.07);
+  --color-fill-4: rgba(20, 24, 40, 0.1);
+  --color-line-hairline: #e6e8ee;
+  --color-line: #dcdfe7;
+  --color-line-edge: #c9cdd8;
+  --color-line-strong: #aeb3c1;
+  --color-scrim-veil: rgba(20, 22, 30, 0.42);
+  --shadow-float: 0 24px 48px -24px rgba(20, 24, 40, 0.35), 0 2px 6px -2px rgba(20, 24, 40, 0.12);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .memoria-root {
+    --dur-2: 0ms;
+    --dur-3: 0ms;
+    --dur-4: 0ms;
+  }
+}
