@@ -5,8 +5,8 @@ import type { Derived } from '../../selectors';
 import { useUI } from '../../ui-store';
 import { useMediaQuery } from '../../hooks';
 import { useFlip } from '../../flip';
-import { gameInk, gameSupport, legible } from '../../game-color';
-import { useGround, useInset } from '../../theme';
+import { gameInk, legible, mix } from '../../game-color';
+import { useGround, useSurfaces } from '../../theme';
 import { gameAccountTag, useIdentityColors } from '../roster';
 import { DayStrip } from './DayStrip';
 import type { StoryRow } from './NextInStory';
@@ -117,7 +117,7 @@ export function TodaySteps({
   const pinboardPlacement = useUI((ui) => ui.todayPinboardPlacement);
   const zone = state.settings.localTz;
   const ground = useGround();
-  const inset = useInset();
+  const { inset, panel } = useSurfaces();
   const colors = useIdentityColors(state.games);
   const compact = useMediaQuery('(max-width: 767px)');
   const games = useMemo(() => {
@@ -126,18 +126,19 @@ export function TodaySteps({
       if (game.deleted || game.paused) continue;
       const logo = { ...game, ...colors[game.id] };
       const ink = gameInk(logo, ground);
-      // Checked on the inset well the energy figure sits in, the darker of the two grounds in light mode.
+      // Checked on the inset well the pinboard's figures sit in, then on a wash stronger than the step
+      // card's hover, for its reading and note: lifting for one ground never lowers the other.
+      const card = mix(ink, panel, 0.2);
       map.set(game.id, {
         game,
         logo,
         ink,
-        text: legible(ink, inset, 4.5),
-        support: legible(gameSupport(logo, ground), inset, 3),
+        text: legible(legible(ink, inset, 4.5), card, 4.5),
         account: gameAccountTag(game, state.games),
       });
     }
     return map;
-  }, [colors, ground, inset, state.games]);
+  }, [colors, ground, inset, panel, state.games]);
 
   // Held while focus or the pointer is in the list; released when both leave.
   const [held, setHeld] = useState<Layout | null>(null);

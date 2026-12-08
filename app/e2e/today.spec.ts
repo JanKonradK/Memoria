@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { openSettings, showTodayGames, addGameFromRail } from './support';
+import { openSettings, showTodayGames, addGameFromRail, todayOptionsButton, todayView } from './support';
 import AxeBuilder from '@axe-core/playwright';
 import { emptyState, PRESETS, type AppState } from '@memoria/shared';
 import { makeEvent, makeGame, makeResource, makeSnapshot, makeTask } from '../../shared/test/helpers';
@@ -133,9 +133,9 @@ test('Today starts a new roster and keeps all navigation reachable', async ({ pa
   await addGenshin(page);
   await expect(page.getByRole('heading', { name: 'Today', exact: true })).toBeVisible();
   // Steps first: a new game's dailies are already there to tick.
-  const view = page.getByRole('radiogroup', { name: 'Today view' });
-  await expect(view.getByRole('radio', { name: 'Steps', exact: true })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByRole('button', { name: 'Mark Daily Commissions ×4 done', exact: true })).toBeVisible();
+  const view = await todayView(page);
+  await expect(view.getByRole('radio', { name: 'Steps', exact: true })).toHaveAttribute('aria-checked', 'true');
   await showTodayGames(page);
   await expect(page.getByRole('list', { name: 'Games', exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -251,11 +251,18 @@ test.describe('Steps', () => {
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
     if (info.project.name !== 'desktop') expect(Math.min(...targets)).toBeGreaterThanOrEqual(44);
     // The view switch is a control: 44px under a finger, the shared 36px under a mouse at any width.
+    // A phone keeps it in the sheet behind its one options button.
     const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches);
+    await todayView(page);
     const switches = await page
       .locator('.view-switch button')
       .evaluateAll((nodes) => nodes.map((node) => node.getBoundingClientRect().height));
+    expect(switches.length).toBeGreaterThan(0);
     expect(Math.min(...switches)).toBeGreaterThanOrEqual(touch ? 44 : 36);
+    if (await todayOptionsButton(page).isVisible()) {
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog', { name: 'Today options' })).toHaveCount(0);
+    }
     expect(await seriousViolations(page)).toEqual([]);
     await page.screenshot({ path: info.outputPath('steps-dark.png'), fullPage: true });
     await page.emulateMedia({ colorScheme: 'light' });

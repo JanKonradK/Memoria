@@ -656,3 +656,143 @@
     animation: none;
   }
 }
+
+/* A phone's Today bar is one row: the title, a sweep when one can run, and one
+   options button. The button is a sculpted pill in a full 44px target; a dot
+   says a filter is off its default. */
+@media (max-width: 767px) {
+  .today-bar .page-title {
+    flex-wrap: nowrap;
+    min-width: 0;
+  }
+  .today-bar .page-bar-end {
+    gap: 6px;
+  }
+}
+.today-options-btn {
+  position: relative;
+  isolation: isolate;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border-radius: var(--radius-ui-full);
+  color: var(--color-fg);
+  font-size: var(--text-meta);
+  font-weight: 650;
+  white-space: nowrap;
+  transition: scale var(--dur-fast) var(--ease-out);
+}
+.today-options-btn::before {
+  content: '';
+  position: absolute;
+  inset: 4px 0;
+  z-index: -1;
+  border: 1px solid var(--color-line-edge);
+  border-radius: var(--radius-ui-full);
+  background: var(--color-fill-1);
+  box-shadow: inset 0 1px 0 var(--rim-hi);
+  transition: background-color var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .today-options-btn:hover::before {
+    background: var(--color-fill-2);
+  }
+}
+.today-options-btn[aria-expanded='true']::before,
+.today-options-btn:active::before {
+  background: var(--color-fill-2);
+}
+.today-options-btn:active {
+  scale: 0.97;
+}
+.today-options-btn:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: 2px;
+}
+.today-options-icon {
+  width: 16px;
+  height: 16px;
+  flex: none;
+  color: var(--color-fg-soft);
+}
+.today-options-dot {
+  position: absolute;
+  top: 5px;
+  right: 1px;
+  width: 9px;
+  height: 9px;
+  border-radius: var(--radius-ui-full);
+  background: var(--color-accent);
+  box-shadow: 0 0 0 2px var(--backdrop-ground, var(--color-surface-0));
+}
+
+/* The sheet: labelled sections on the sheet itself, no cards inside it. */
+.today-options {
+  display: grid;
+  gap: 18px;
+  padding-top: 4px;
+}
+.today-options-group {
+  display: grid;
+  gap: 8px;
+  justify-items: start;
+  min-width: 0;
+}
+.today-options-group > .ui-segmented[data-layout='fill'],
+.today-options .today-mode-body[data-fill] > .ui-segmented {
+  width: 100%;
+}
+.today-options-label {
+  font-size: var(--text-label);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--color-fg-soft);
+}
+.today-options .today-mode-body[data-fill] {
+  justify-self: stretch;
+  align-items: stretch;
+  gap: 8px;
+}
+/* Four words share the track by their length, so Balanced and Minimum are never cut. */
+.today-options .ui-segmented[data-layout='fill'] button {
+  flex: 1 1 auto;
+  padding-inline: 8px;
+}
+.today-options .today-mode-body[data-fill] > .today-options-label:not(:first-child) {
+  margin-top: 10px;
+}
+.today-options .today-mode-body[data-fill] > :is(.today-mode-row, .today-mode-away-form) {
+  margin-top: 10px;
+}
+.today-options-widgets {
+  border-top: 1px solid var(--color-line-hairline);
+}
+.today-options-widgets .today-widgets-body {
+  padding-bottom: 4px;
+}
+/* In the sheet the widgets are rows on it, split by hairlines, not cards. */
+.today-options-widgets .today-widgets-list {
+  gap: 0;
+}
+.today-options-widgets .today-widgets-item {
+  padding: 8px 0;
+  border-radius: 0;
+  background: none;
+  border-bottom: 1px solid var(--color-line-hairline);
+}
+.today-widgets-foot {
+  display: flex;
+  justify-content: flex-end;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-options-btn,
+  .today-options-btn::before {
+    transition: none;
+  }
+  .today-options-btn:active {
+    scale: none;
+  }
+}

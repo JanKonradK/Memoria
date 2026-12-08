@@ -39,10 +39,8 @@ export interface StepGame {
   /** The game's identity colours applied, for its logo. */
   logo: Game;
   ink: string;
-  /** The ink lifted to body-text contrast, for names and figures. */
+  /** The ink lifted to body-text contrast on the card, for names and figures. */
   text: string;
-  /** The game's second colour, for what banks its bar. */
-  support: string;
   /** Which account this is, where the roster holds the game more than once; else empty. */
   account: string;
 }
@@ -68,29 +66,30 @@ export function focusNextReading(from: HTMLElement | null, reverse: boolean): vo
   next.select();
 }
 
-/** 1,240 → 1.2k: a reserve's figure has to fit under the pill. */
+/** 1,240 → 1.2k: a reserve's figure has to fit under the reading. */
 export function compactCount(value: number): string {
   if (value < 1000) return String(value);
   const k = value / 1000;
   return `${k >= 10 ? Math.round(k) : Math.floor(k * 10) / 10}k`;
 }
 
+/** "Reserve" for a reserve; a crafted stock's first word, "Condensed". */
+function bankTag(bank: EnergyBank): string {
+  return bank.kind === 'reserve' ? 'Reserve' : (bank.label.split(/\s+/)[0] ?? bank.label);
+}
+
 /**
- * The bar's second row, under its pill: what banks its overflow. A reserve
- * fills while the bar is capped; a crafted stock (Condensed Resin) waits to be
- * made. Read-only here; the game's page enters it.
+ * What banks the bar's overflow, right under its reading and paired with it:
+ * a reserve fills while the bar is capped; a crafted stock (Condensed Resin)
+ * waits to be made. Read-only here; the game's page enters it.
  */
-export function BankMeter({ bank, color, owner }: { bank: EnergyBank; color: string; owner: string }) {
-  const fill = bank.value == null || bank.cap <= 0 ? 0 : Math.min(1, bank.value / bank.cap);
+export function BankMeter({ bank, owner }: { bank: EnergyBank; owner: string }) {
   const figure = bank.value == null ? '—' : compactCount(bank.value);
   return (
     <Tooltip content={`${bank.label} for ${owner}`}>
       <span className="today-step-bank" data-full={bank.full || undefined}>
-        <span aria-hidden className="today-step-bank-tube meter" style={{ '--meter-ink': color } as CSSProperties}>
-          <i style={{ transform: `scaleX(${fill})`, background: color }} />
-        </span>
         <span aria-hidden className="today-step-bank-figure numeral">
-          <b>{figure}</b>/{compactCount(bank.cap)}
+          {bankTag(bank)} <b>{figure}</b>/{compactCount(bank.cap)}
         </span>
         <span className="sr-only">
           {bank.label}: {bank.value == null ? 'not read yet' : `${bank.value} of ${bank.cap}`}
@@ -167,21 +166,23 @@ function TrayStepChip({ delta, name, onStep }: { delta: number; name: string; on
  * an unchanged value (a fresh reading), a blur commits only a real edit, Escape
  * throws the draft away, and A/S/D/F step it.
  *
- * On a phone the ± buttons never squeeze in beside the pill, which shifted the
- * row sideways as it took focus. While the field has focus a tray opens under
- * the whole row instead: ±10 and ±1, then Spent all and Full, set apart.
+ * The reading has no box of its own: borderless at rest, a soft fill under a
+ * pointer, an accent underline while it is typed in. What banks the bar sits
+ * right under it, so the two read as one pair.
+ *
+ * On a phone the ± buttons never squeeze in beside the reading, which shifted
+ * the row sideways as it took focus. While the field has focus a tray opens
+ * under the row instead: ±10 and ±1, then Spent all and Full, set apart.
  */
 function EnergyControl({
   step,
   game,
   ink,
-  bankInk,
   tray,
 }: {
   step: EnergyStep;
   game: Game;
   ink: string;
-  bankInk: string;
   /** Narrow rows: steps and quick values in a tray under the row while the field has focus. */
   tray: boolean;
 }) {
@@ -229,7 +230,7 @@ function EnergyControl({
             color={ink}
             label={step.name}
             ariaLabel={`${step.name} current value`}
-            valueClassName="text-body font-bold leading-none"
+            valueClassName="text-title font-bold leading-none"
             onStep={stepBy}
             onBeginEdit={() => {
               setEditing(true);
@@ -261,7 +262,7 @@ function EnergyControl({
               if (!stillHere(event?.relatedTarget ?? null)) setEditing(false);
             }}
           />
-          {step.bank && !tray && <BankMeter bank={step.bank} color={bankInk} owner={step.name} />}
+          {step.bank && <BankMeter bank={step.bank} owner={step.name} />}
         </span>
       </span>
       {tray && editing && (
@@ -523,24 +524,15 @@ export function stepWhat(step: TodayStep): string {
 }
 
 /**
- * The few words after the game's name, only where the row's own figures do not
- * already say it: the time sits at the row's end, the reset in its group's title.
+ * The few words under the step, only where the row's own figures do not
+ * already say it: the time sits in the capsule, the reset in its group's title,
+ * the reading and its bank at the row's end. An energy bar speaks only when it
+ * is full or has never been read.
  */
-function stepWhy(step: TodayStep, group: TodayStepGroup, compact: boolean): string {
+function stepWhy(step: TodayStep, group: TodayStepGroup): string {
   if (step.kind === 'energy') {
     if (step.unmeasured) return 'not read yet';
-    const bank = step.bank;
-    const bankTag = bank ? (bank.kind === 'reserve' ? 'Reserve' : (bank.label.split(/\s+/)[0] ?? bank.label)) : '';
-    const bankNote =
-      compact && bank
-        ? ` · ${bankTag} ${bank.value == null ? '—' : compactCount(bank.value)}/${compactCount(bank.cap)}`
-        : '';
-    if (!step.full) {
-      const need = Math.max(0, step.cap - step.value);
-      return `${need} to full${bankNote}`;
-    }
-    // A reserve still filling keeps what the bar cannot; once it is full too, nothing does.
-    return bank?.kind === 'reserve' && !bank.full && !compact ? `full → ${bank.label}` : `full${bankNote}`;
+    return step.full ? 'Full' : '';
   }
   if (step.kind === 'event') return step.more >= 5 ? `ends · +${step.more}` : 'ends';
   return group.kind === 'reset' ? '' : cadenceNoun(step.item.cadence, 1);
@@ -565,14 +557,9 @@ export function StepRow({
   compact: boolean;
 }) {
   const what = stepWhat(step);
-  const why = stepWhy(step, group, compact);
+  const why = stepWhy(step, group);
   const subtitle =
-    why ||
-    (step.kind === 'energy'
-      ? 'Energy bar'
-      : step.kind === 'event'
-        ? 'Limited event'
-        : cadenceNoun(step.item.cadence, 1));
+    step.kind === 'energy' ? why : why || (step.kind === 'event' ? 'Limited event' : cadenceNoun(step.item.cadence, 1));
   const left = step.at - now;
   const whenId = `today-step-when-${step.key}`;
   const tone = stepTone(step, group, settings, now);
@@ -696,95 +683,101 @@ export function StepRow({
       style={{ '--step-ink': game.ink } as CSSProperties}
       {...menu}
     >
-      <div className="today-step-head">
-        <span className="today-step-brand" aria-hidden>
-          <GameLogo game={game.logo} size={compact ? 24 : 36} />
-          <span className="today-step-brand-copy">
-            <span className="today-step-brand-name">{compact ? game.game.short : game.game.name}</span>
+      <span className="today-step-logo" aria-hidden>
+        <GameLogo game={game.logo} size={compact ? 38 : 44} />
+      </span>
+      <div className="today-step-main">
+        <div className="today-step-head">
+          {/* The short name at every width, as the rail and pinboard say it: it always fits beside the capsule. */}
+          <span className="today-step-brand" aria-hidden title={game.game.name}>
+            <span className="today-step-brand-name">{game.game.short || game.game.name}</span>
             {game.account && <span className="today-step-brand-account">{game.account}</span>}
           </span>
-        </span>
-        <span
-          id={whenId}
-          className="today-step-when numeral"
-          data-tone={tone}
-          data-past={(!step.done && left <= 0) || undefined}
-        >
-          {unmeasured ? (
-            // A bar never read has no cap to count down to; it asks for a reading.
-            <span className="today-step-when-pill today-step-when-ask">
-              <b className="today-step-ask">Enter reading</b>
-            </span>
-          ) : (
-            <>
-              {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
-                <NightMark at={step.at} tz={zone} />
-              )}
-              <span className="today-step-when-pill">
-                <b className="today-step-when-left">{step.done ? 'Done' : countdown(left)}</b>
-                <span className="today-step-when-clock">
-                  {!step.done && left <= 0 && <span className="sr-only">since </span>}
-                  {hhmm(step.at, zone)}
-                </span>
+          <span
+            id={whenId}
+            className="today-step-when numeral"
+            data-tone={tone}
+            data-past={(!step.done && left <= 0) || undefined}
+          >
+            {unmeasured ? (
+              // A bar never read has no cap to count down to; it asks for a reading.
+              <span className="today-step-when-pill today-step-when-ask">
+                <b className="today-step-ask">Enter reading</b>
               </span>
-            </>
-          )}
-        </span>
-      </div>
-      <div className="today-step-tile">
-        <button
-          type="button"
-          className="today-step-open"
-          aria-describedby={whenId}
-          onClick={() => openGame(game.game.id)}
-        >
-          <span className="today-step-text">
-            <span className="today-step-what">{what}</span>{' '}
-            <span className="today-step-why">
-              <span className="sr-only">
-                {game.game.name}
-                {game.account ? ` · ${game.account}` : ''} ·{' '}
-              </span>
-              <b style={{ color: game.text }}>{subtitle}</b>
-            </span>
-          </span>
-        </button>
-        {step.kind === 'energy' ? (
-          // Its own control cell, and on a phone the tray under the tile.
-          <EnergyControl step={step} game={game.game} ink={game.text} bankInk={game.support} tray={compact} />
-        ) : (
-          <span className="today-step-ctl">
-            {step.kind === 'task' ? (
-              <TaskControl step={step} ink={game.ink} what={what} now={now} />
             ) : (
-              <EventControl step={step} ink={game.ink} />
-            )}
-          </span>
-        )}
-      </div>
-      {step.kind === 'event' && !step.done && step.also && step.also.length > 0 && step.also.length <= 4 && (
-        <div className="today-step-companions">
-          {step.also.map((extra) => (
-            <div key={extra.id} className="today-step-tile today-step-companion">
-              <button
-                type="button"
-                className="today-step-open"
-                onClick={() => useUI.getState().openSheet({ kind: 'eventPeek', eventId: extra.id })}
-              >
-                <span className="today-step-text">
-                  <span className="today-step-what">{extra.name}</span>
-                  <span className="today-step-why">
-                    <b style={{ color: game.text }}>ends · {hhmm(extra.end, zone)}</b>
+              <>
+                {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
+                  <NightMark at={step.at} tz={zone} />
+                )}
+                <span className="today-step-when-pill">
+                  <b className="today-step-when-left">{step.done ? 'Done' : countdown(left)}</b>
+                  <span className="today-step-when-clock">
+                    {!step.done && left <= 0 && <span className="sr-only">since </span>}
+                    {hhmm(step.at, zone)}
                   </span>
                 </span>
-              </button>
-              <span className="today-step-ctl">
-                <SingleEventTick event={extra} ink={game.ink} />
-              </span>
-            </div>
-          ))}
+              </>
+            )}
+          </span>
         </div>
-      )}
+        <div className="today-step-body">
+          <button
+            type="button"
+            className="today-step-open"
+            aria-describedby={whenId}
+            onClick={() => openGame(game.game.id)}
+          >
+            <span className="today-step-text">
+              <span className="today-step-what">{what}</span>{' '}
+              <span className="sr-only">
+                {game.game.name}
+                {game.account ? ` · ${game.account}` : ''}
+                {subtitle ? ' · ' : ''}
+              </span>
+              {subtitle && (
+                <span className="today-step-why">
+                  <b style={{ color: game.text }}>{subtitle}</b>
+                </span>
+              )}
+            </span>
+          </button>
+          {step.kind === 'energy' ? (
+            // Its own control cell, and on a phone the tray under the row.
+            <EnergyControl step={step} game={game.game} ink={game.text} tray={compact} />
+          ) : (
+            <span className="today-step-ctl">
+              {step.kind === 'task' ? (
+                <TaskControl step={step} ink={game.ink} what={what} now={now} />
+              ) : (
+                <EventControl step={step} ink={game.ink} />
+              )}
+            </span>
+          )}
+        </div>
+        {step.kind === 'event' && !step.done && step.also && step.also.length > 0 && step.also.length <= 4 && (
+          <div className="today-step-companions">
+            {step.also.map((extra) => (
+              <div key={extra.id} className="today-step-body today-step-companion">
+                <button
+                  type="button"
+                  className="today-step-open"
+                  onClick={() => useUI.getState().openSheet({ kind: 'eventPeek', eventId: extra.id })}
+                >
+                  <span className="today-step-text">
+                    <span className="today-step-what">{extra.name}</span>
+                    <span className="today-step-why">
+                      <b style={{ color: game.text }}>ends · {hhmm(extra.end, zone)}</b>
+                    </span>
+                  </span>
+                </button>
+                <span className="today-step-ctl">
+                  <SingleEventTick event={extra} ink={game.ink} />
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
     </SwipeRow>
   );
 }

@@ -39,6 +39,7 @@ import { NextInStory, useNextInStory } from './today/NextInStory';
 import { ModeControl } from './today/ModeControl';
 import { SweepButton } from './today/SweepButton';
 import { WidgetPicker } from './today/WidgetPicker';
+import { TodayOptions } from './today/TodayOptions';
 import { WrapUpCard } from './today/WrapUpCard';
 import { ActiveNowChips } from './today/ActiveNow';
 import { GameScopeChip } from './workspace/GameScopeChip';
@@ -494,42 +495,51 @@ export function TodayPage({ now }: { now: number }) {
         >
           Today
         </PageTitle>
-        {!phone && <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />}
-        {order.length > 0 && (
-          <PageBarViews>
-            <Segmented
-              value={view}
-              onChange={(next) => setView(next)}
-              onReorder={setTabOrder}
-              ariaLabel="Today view"
-              layout={phone ? 'fill' : 'fit'}
-              className="view-switch"
-              options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
-            />
-            <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />
-          </PageBarViews>
-        )}
-        {!phone && order.length > 0 && view === 'steps' && <WidgetPicker />}
-        {!phone && <SweepButton items={checklist} />}
         {phone ? (
+          // A phone's bar is one row: the title, a sweep when one can run, and one options button.
           <PageBarEnd>
-            <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
-            {order.length > 0 && view === 'steps' && <WidgetPicker compact />}
             <SweepButton items={checklist} />
+            {(order.length > 0 || scopedGame) && (
+              <TodayOptions
+                state={state}
+                now={now}
+                games={games.map((entry) => entry.game)}
+                scopedGame={scopedGame}
+                onScope={setScopedGameId}
+              />
+            )}
           </PageBarEnd>
         ) : (
-          plan.total > 0 && (
-            <PageBarEnd>
-              <span className="today-progress">
-                <span className="numeral">
-                  {doneCount} of {plan.total} done
+          <>
+            <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
+            {order.length > 0 && (
+              <PageBarViews>
+                <Segmented
+                  value={view}
+                  onChange={(next) => setView(next)}
+                  onReorder={setTabOrder}
+                  ariaLabel="Today view"
+                  className="view-switch"
+                  options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
+                />
+                <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />
+              </PageBarViews>
+            )}
+            {order.length > 0 && view === 'steps' && <WidgetPicker />}
+            <SweepButton items={checklist} />
+            {plan.total > 0 && (
+              <PageBarEnd>
+                <span className="today-progress">
+                  <span className="numeral">
+                    {doneCount} of {plan.total} done
+                  </span>
+                  <span className="today-progress-tube" aria-hidden>
+                    <span style={{ transform: `scaleX(${doneCount / plan.total})` }} />
+                  </span>
                 </span>
-                <span className="today-progress-tube" aria-hidden>
-                  <span style={{ transform: `scaleX(${doneCount / plan.total})` }} />
-                </span>
-              </span>
-            </PageBarEnd>
-          )
+              </PageBarEnd>
+            )}
+          </>
         )}
       </PageBar>
       <TodayNotices />

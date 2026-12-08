@@ -232,6 +232,32 @@ it('counts only steps as done or open, never the other bars', () => {
   expect(within(other).getAllByText('Enter reading')).toHaveLength(1);
   expect(within(other).getByText(/not read yet/)).toBeInTheDocument();
   expect(screen.getByText('0 of 1 done')).toBeInTheDocument();
+  // The reading says how far from full; no "N to full" sum repeats it.
+  expect(screen.queryByText(/to full/)).not.toBeInTheDocument();
+});
+
+it('keeps a phone bar to one row, with one button for the view, games, pace and widgets', () => {
+  const width = window.innerWidth;
+  window.innerWidth = 375;
+  try {
+    useUI.setState({ todayView: 'steps', todayPace: 'balanced', todayBudgetMinutes: null, awayUntil: null });
+    show(<TodayPage now={NOW} />);
+    expect(screen.queryByRole('radiogroup', { name: 'Today view' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^Games shown:/ })).not.toBeInTheDocument();
+    // The button names its view and every filter off its default.
+    fireEvent.click(screen.getByRole('button', { name: 'Today options: Steps, Balanced' }));
+    const sheet = screen.getByRole('dialog', { name: 'Today options' });
+    expect(within(sheet).getByRole('radiogroup', { name: 'Pace' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('radiogroup', { name: 'Time budget' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: 'Games shown: All games' })).toBeInTheDocument();
+    expect(within(sheet).getByRole('button', { name: /^Widgets/ })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(within(sheet).getByRole('radio', { name: 'Games' }));
+    expect(useUI.getState().todayView).toBe('games');
+    expect(screen.getByRole('button', { name: 'Today options: Games, Balanced' })).toBeInTheDocument();
+  } finally {
+    window.innerWidth = width;
+    useUI.setState({ todayPace: 'full' });
+  }
 });
 
 it('says when the order is held, and re-sorts on request', () => {

@@ -104,10 +104,6 @@
     height: 44px;
   }
 }
-.today-widgets-btn[data-compact] {
-  gap: 4px;
-  padding: 0 8px;
-}
 .pin-title-btn {
   display: inline-flex;
   align-items: center;
@@ -870,19 +866,28 @@
   list-style: none;
 }
 
-/* Outer Pastel / Smoked-Jewel Nested Card Shell */
+/* One card per step, one surface: a light wash of the game's ink and a hairline
+   edge. The portrait is its own column; the name, the capsule, the step and its
+   reading sit beside it with no box inside the card. */
 .today-step {
+  --step-logo: 44px;
+  --step-gap: 12px;
+  --step-wash: 9%;
+  /* The reading's band, and how far its pair (the note, the bank) tucks into it. */
+  --reading-h: 32px;
+  --pair-pull: 0px;
+  --row-radius: var(--radius-ui-xl);
   display: flex;
-  flex-direction: column;
-  gap: 8px;
+  align-items: flex-start;
+  gap: var(--step-gap);
   min-width: 0;
   margin: 0;
-  padding: 9px;
+  padding: 12px 14px 10px;
   border-radius: var(--radius-ui-xl);
-  background: color-mix(in oklab, var(--step-ink, var(--color-accent)) 14%, var(--color-surface-1));
+  background: color-mix(in oklab, var(--step-ink, var(--color-accent)) var(--step-wash), var(--color-surface-1));
   box-shadow:
     inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 26%, var(--color-line-hairline)),
+    inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 20%, var(--color-line-hairline)),
     0 1px 0 0 var(--ledge);
   transition:
     background var(--dur-fast) var(--ease-out),
@@ -891,23 +896,29 @@
     scale var(--dur-fast) var(--ease-out);
 }
 :root[data-theme='light'] .today-step {
-  background: color-mix(in oklab, var(--step-ink, var(--color-accent)) 13%, var(--color-surface-1));
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 22%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
+  --step-wash: 7%;
+}
+/* Under a finger the reading keeps a full 44px band; what sits under it tucks into the band's slack. */
+@media (pointer: coarse) {
+  .today-step {
+    --reading-h: 44px;
+    --pair-pull: 9px;
+  }
+  .today-step-head + .today-step-body {
+    margin-top: -4px;
+  }
 }
 @media (hover: hover) {
   .today-step:hover {
-    background: color-mix(in oklab, var(--step-ink, var(--color-accent)) 18%, var(--color-surface-1));
+    --step-wash: 13%;
     box-shadow:
       inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 36%, var(--color-line-edge)),
+      inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 32%, var(--color-line-edge)),
       0 1px 0 0 var(--ledge);
-    transform: translateY(-2px);
+    transform: translateY(-1px);
   }
   :root[data-theme='light'] .today-step:hover {
-    background: color-mix(in oklab, var(--step-ink, var(--color-accent)) 18%, var(--color-surface-1));
+    --step-wash: 11%;
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -922,6 +933,9 @@
   background: var(--color-surface-1);
   box-shadow: inset 0 0 0 1px var(--color-line-hairline);
 }
+.today-step[data-done] .today-step-logo {
+  opacity: 0.7;
+}
 /* A press is felt at once. Never while a value is being typed: the field
    under the caret must not move. `scale`, so it never fights a FLIP glide. */
 .today-step:not(:has(input:focus)):active {
@@ -935,41 +949,66 @@
     0 1px 0 0 var(--ledge);
 }
 
-/* Top header strip on the pastel outer shell: portrait coin + game name + split time pill */
+/* The portrait: the card's anchor, level with the game's name. */
+.today-step-logo {
+  display: grid;
+  flex: none;
+  width: var(--step-logo);
+  height: var(--step-logo);
+  place-items: center;
+}
+.today-step-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* The game's name, never cut, then its account, which gives way first; the split capsule at the end. */
 .today-step-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
   min-width: 0;
-  padding: 2px 5px 0;
+  min-height: 26px;
+}
+@media (max-width: 767px) {
+  .today-step-head {
+    min-height: 24px;
+  }
 }
 .today-step-brand {
   display: flex;
-  align-items: center;
-  gap: 8px;
+  align-items: baseline;
+  gap: 6px;
   min-width: 0;
 }
-.today-step-brand-copy {
-  display: grid;
-  min-width: 0;
-  line-height: 1.2;
-}
+/* The name never shrinks; the account gives way. Only a long name without a short form, alone, is capped. */
 .today-step-brand-name {
+  flex: none;
+  max-width: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--text-meta);
+  font-size: var(--text-lead);
   font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.005em;
+  white-space: nowrap;
   color: var(--color-fg);
 }
 .today-step-brand-account {
+  flex: 0 1 auto;
+  min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-label);
   font-weight: 500;
-  color: var(--color-fg-soft);
+  color: var(--color-muted);
+}
+.today-step-brand-account::before {
+  content: '· ';
 }
 
 /* Unified fixed-width split capsule: countdown/status on the left, aligned clock on the right */
@@ -1046,29 +1085,21 @@
   color: var(--color-muted);
 }
 
-/* Inner crisp white (light) / obsidian (dark) inset tile nested inside the pastel shell */
-.today-step-tile {
+/* The step and its control: a plain row on the card, no tile of its own. */
+.today-step-body {
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
-  gap: 10px;
-  min-height: 58px;
-  padding: 7px 10px 7px 12px;
-  border-radius: var(--radius-ui-lg);
-  background: var(--tile);
-  box-shadow:
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
-}
-.today-step[data-done] .today-step-tile {
-  background: var(--color-surface-0);
+  column-gap: 10px;
+  min-height: 44px;
 }
 .today-step-companions {
   display: grid;
-  gap: 6px;
+  margin-top: 2px;
 }
+/* Events ending together: rows under the first, split by a hairline rule. */
 .today-step-companion {
-  min-height: 52px;
+  border-top: 1px solid color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 16%, var(--color-line-hairline));
 }
 .today-step-open {
   display: flex;
@@ -1082,7 +1113,7 @@
 }
 .today-step-text {
   display: grid;
-  gap: 2px;
+  gap: 1px;
   min-width: 0;
 }
 .today-step-what {
@@ -1090,7 +1121,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-body);
-  font-weight: 650;
+  font-weight: 600;
   line-height: 1.25;
   color: var(--color-fg);
 }
@@ -1116,22 +1147,69 @@
   justify-content: flex-end;
   gap: 6px;
 }
+/* An energy row reads as a pair of pairs: the bar beside its reading, its note
+   beside what banks it. The step's name sits in the reading's band. */
+.today-step[data-kind='energy'] .today-step-body {
+  align-items: start;
+}
+.today-step[data-kind='energy'] .today-step-open {
+  align-items: flex-start;
+}
+.today-step[data-kind='energy'] .today-step-text {
+  grid-template-rows: minmax(var(--reading-h), auto);
+  align-items: center;
+}
+.today-step[data-kind='energy'] .today-step-why {
+  margin-top: calc(-1 * var(--pair-pull));
+}
 
-/* The energy pill: recessed interactive pill inside the crisp white/obsidian tile. */
+/* The reading: no box at rest, a soft fill under a pointer, an accent underline while typed in. */
 .today-step-energy .energy-value-stepper {
   margin-left: 0;
 }
+/* The box keeps the full target; its soft mark is drawn inside the band, clear of the bank below. */
 .today-step-energy .energy-value-box {
-  min-width: 88px;
-  height: 36px;
-  justify-content: center;
+  position: relative;
+  isolation: isolate;
+  height: var(--reading-h);
+  justify-content: flex-end;
+  padding-inline: 6px 2px;
   border-radius: var(--radius-ui-sm);
-  background: var(--color-inset);
-  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+  background: transparent;
+  box-shadow: none;
 }
-.today-step-energy .energy-value-box:focus-within {
-  box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-accent) 22%, transparent);
-  --tw-ring-color: var(--color-accent);
+.today-step-energy .energy-value-input {
+  min-height: var(--reading-h);
+}
+.today-step-energy .energy-value-box::before {
+  content: '';
+  position: absolute;
+  inset: var(--pair-pull) 0;
+  z-index: -1;
+  border-radius: var(--radius-ui-sm);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out);
+  pointer-events: none;
+}
+@media (hover: hover) {
+  .today-step-energy .energy-value-box:hover::before {
+    background: var(--color-fill-1);
+  }
+}
+.today-step-energy .energy-value-box:focus-within::before {
+  background: var(--color-fill-2);
+  box-shadow: inset 0 -2px 0 var(--color-accent);
+}
+/* The underline is the focus mark here; a second ring around it would box the reading back in. */
+.today-step-energy .energy-value-box.focus-ring-group:has(:focus-visible) {
+  outline: none;
+}
+/* On the card's wash, not an inset well: the cap takes muted ink to stay AA. */
+.today-step-energy .energy-value-cap {
+  min-width: 0;
+  padding-left: 3px;
+  color: var(--color-muted);
 }
 .today-step-energy .energy-step {
   width: 30px;
@@ -1424,41 +1502,9 @@
     gap: 6px;
   }
   .today-step {
-    padding: 6px;
-    gap: 4px;
-    border-radius: var(--radius-ui-lg);
-  }
-  .today-step-head {
-    padding: 2px 5px 0;
-    min-height: 24px;
-  }
-  .today-step-brand {
-    gap: 7px;
-  }
-  .today-step-brand-copy {
-    display: flex;
-    align-items: baseline;
-    gap: 5px;
-  }
-  .today-step-brand-name {
-    flex: none;
-    max-inline-size: 100%;
-  }
-  .today-step-brand-account {
-    flex: 0 1 auto;
-    min-inline-size: 0;
-  }
-  .today-step-brand-account::before {
-    content: '· ';
-    color: var(--color-muted);
-  }
-  .today-step-tile {
-    padding: 3px 8px 3px 10px;
-    min-height: 48px;
-    border-radius: calc(var(--radius-ui-lg) - 6px);
-  }
-  .today-step-tile:has(.today-step-energy) {
-    padding-right: 3px;
+    --step-logo: 38px;
+    --step-gap: 10px;
+    padding: 10px 12px 8px;
   }
   .today-step-what {
     display: -webkit-box;
@@ -1466,19 +1512,10 @@
     -webkit-line-clamp: 2;
     white-space: normal;
     overflow-wrap: anywhere;
-    font-size: 0.9375rem;
+    font-size: 1rem;
     line-height: 1.25;
   }
-  .today-step-energy .energy-value-box {
-    min-width: 104px;
-    height: 44px;
-    padding-inline: 8px;
-    border-radius: max(0px, calc(var(--radius-ui-lg) - 9px));
-  }
-  .today-step-energy .energy-value-box > span {
-    min-width: 0;
-  }
-  /* No ± beside the pill on a phone: the tray under the tile carries them instead. */
+  /* No ± beside the reading on a phone: the tray under the row carries them instead. */
   .today-step-energy .energy-step {
     display: none;
   }
@@ -1501,6 +1538,7 @@
   .pin-energy-cell,
   .pin-list-row,
   .today-side-row,
+  .today-step-energy .energy-value-box::before,
   .today-steps-done-toggle > svg {
     transition: none;
   }
@@ -1516,13 +1554,13 @@
   }
 }
 
-/* The bar's bank under its pill: a hairline tube and the figure. */
+/* The reading with what banks it right underneath: one pair, no tube, no box. */
 .today-step-energy {
   display: grid;
   grid-template-columns: auto auto auto;
   align-items: center;
   column-gap: 4px;
-  row-gap: 5px;
+  row-gap: 0;
 }
 .today-step-energy .energy-value-stepper {
   display: contents;
@@ -1542,29 +1580,14 @@
 .today-step-bank {
   grid-row: 2;
   grid-column: 2;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  align-items: center;
-  gap: 6px;
-  padding-inline: 4px;
-}
-.today-step-bank-tube {
-  position: relative;
-  height: 3px;
-  overflow: hidden;
-  border-radius: 999px;
-  background: var(--color-fill-3);
-}
-.today-step-bank-tube i {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  transform-origin: left;
-  transition: transform var(--dur-4) var(--ease-move);
+  justify-self: end;
+  margin-top: calc(-1 * var(--pair-pull));
+  padding-inline: 0 2px;
+  white-space: nowrap;
 }
 .today-step-bank-figure {
   font-size: var(--text-label);
-  line-height: 1;
+  line-height: 1.2;
   color: var(--color-muted);
 }
 .today-step-bank-figure b {
@@ -1573,11 +1596,6 @@
 }
 .today-step-bank[data-full] .today-step-bank-figure b {
   color: var(--color-warn-fg);
-}
-@media (prefers-reduced-motion: reduce) {
-  .today-step-bank-tube i {
-    transition: none;
-  }
 }
 
 /* A bar never read asks for its reading where a countdown would sit. */

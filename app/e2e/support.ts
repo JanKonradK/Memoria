@@ -9,10 +9,35 @@ export function gameRow(page: Page, name: string): Locator {
   return page.getByRole('button', { name: new RegExp(`^Open ${escaped}(, paused)?$`) });
 }
 
+/** A phone's Today bar keeps its view, games, pace and widgets behind this one button. */
+export function todayOptionsButton(page: Page): Locator {
+  return page.getByRole('button', { name: /^Today options:/ });
+}
+
+/**
+ * Today's view switch: in the bar on a wide window; on a phone, in the sheet
+ * the one options button opens, which this opens when it is not up already.
+ */
+export async function todayView(page: Page): Promise<Locator> {
+  const view = page.getByRole('radiogroup', { name: 'Today view' });
+  const options = todayOptionsButton(page);
+  if (!(await view.isVisible()) && (await options.isVisible())) {
+    await options.click();
+    await expect(page.getByRole('dialog', { name: 'Today options' })).toBeVisible();
+  }
+  return view;
+}
+
 /** Today opens on its Steps; the ranked games are its other view. */
 export async function showTodayGames(page: Page): Promise<void> {
-  const games = page.getByRole('radiogroup', { name: 'Today view' }).getByRole('radio', { name: 'Games', exact: true });
+  const options = todayOptionsButton(page);
+  // On a phone the button names the view it shows: already on Games, nothing to open.
+  if ((await options.isVisible()) && (await options.getAttribute('data-view')) === 'games') return;
+  const view = await todayView(page);
+  const games = view.getByRole('radio', { name: 'Games', exact: true });
   if ((await games.count()) > 0 && (await games.getAttribute('data-state')) !== 'on') await games.click();
+  // Choosing a view closes the phone's sheet.
+  await expect(page.getByRole('dialog', { name: 'Today options' })).toHaveCount(0);
 }
 
 /** Open a game's own page from Today, at any window size. */

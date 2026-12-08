@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { expectTouchTarget, mergePresetCalendar } from './support';
+import { expectTouchTarget, mergePresetCalendar, todayOptionsButton } from './support';
 
 const NOW = Date.parse('2026-12-11T13:00:00Z');
 const KEYS = ['genshin', 'hsr', 'zzz', 'wuwa', 'nte', 'nikke'];
@@ -32,10 +32,28 @@ test('mobile layout budgets hold across Today, Calendar, Backlog, and Game pages
   // 1. Today Steps
   await page.getByRole('navigation', { name: 'Primary' }).getByRole('button', { name: 'Today', exact: true }).click();
   await expect(page.locator('.today-step').first()).toBeVisible();
+  // One row: the title and its count, then one options button; the view, games, pace and widgets sit behind it.
   const todayBar = (await page.locator('.page-bar').boundingBox())!;
-  expect(todayBar.height).toBeLessThanOrEqual(112);
+  expect(todayBar.height).toBeLessThanOrEqual(72);
+  const bar = page.locator('header.page-bar');
+  await expect(bar.getByRole('radiogroup', { name: 'Today view' })).toHaveCount(0);
+  await expect(bar.getByRole('button', { name: /^Games shown:/ })).toHaveCount(0);
+  const options = todayOptionsButton(page);
+  await expectTouchTarget(options);
+  await options.click();
+  const sheet = page.getByRole('dialog', { name: 'Today options' });
+  await expect(sheet.getByRole('radiogroup', { name: 'Today view' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Games shown:/ })).toBeVisible();
+  await expect(sheet.getByRole('radiogroup', { name: 'Pace' })).toBeVisible();
+  await expect(sheet.getByRole('button', { name: /^Widgets/ })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(sheet).toHaveCount(0);
   const firstStep = (await page.locator('.today-step').first().boundingBox())!;
-  expect(firstStep.y).toBeLessThanOrEqual(310);
+  expect(firstStep.y).toBeLessThanOrEqual(250);
+  // One surface per step: no tile inside the card, and the portrait leads it.
+  await expect(page.locator('.today-step .today-step-tile')).toHaveCount(0);
+  const portrait = (await page.locator('.today-step .today-step-logo').first().boundingBox())!;
+  expect(portrait.width).toBeGreaterThanOrEqual(34);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 
   // Opaque bottom dock on touch (alpha = 1 on computed layer) + real 44px hit targets
