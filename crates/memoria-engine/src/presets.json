@@ -1,0 +1,914 @@
+[
+  {
+    "key": "genshin",
+    "name": "Genshin Impact",
+    "short": "Genshin",
+    "color": "#f8efdb",
+    "color2": "#d8c9b4",
+    "color3": "#2f4078",
+    "titleFont": "'Cinzel Decorative', serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-1",
+    "dailyResetHour": 4,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Original Resin",
+        "cap": 200,
+        "regenMinutes": 8,
+        "reserveCap": 0,
+        "kind": "regen"
+      },
+      {
+        "name": "Condensed Resin",
+        "cap": 5,
+        "regenMinutes": 0,
+        "reserveCap": 0,
+        "kind": "counter"
+      },
+      {
+        "name": "Realm Currency",
+        "cap": 2400,
+        "regenMinutes": 2,
+        "reserveCap": 0,
+        "kind": "regen",
+        "promptCap": true
+      }
+    ],
+    "chips": [
+      {
+        "label": "Domain",
+        "delta": -20
+      },
+      {
+        "label": "Boss",
+        "delta": -40
+      },
+      {
+        "label": "Weekly boss",
+        "delta": -30
+      }
+    ],
+    "tasks": [
+      {
+        "key": "genshin-commissions",
+        "name": "Daily Commissions ×4",
+        "cadence": "daily",
+        "mode": "check",
+        "core": true
+      },
+      {
+        "key": "genshin-condensed",
+        "name": "Craft Condensed Resin",
+        "cadence": "daily"
+      },
+      {
+        "key": "genshin-expeditions",
+        "name": "Expeditions",
+        "cadence": "daily",
+        "mode": "timer",
+        "timerDurationMinutes": 1200
+      },
+      {
+        "key": "genshin-random-events",
+        "name": "Random Events ×10",
+        "cadence": "daily",
+        "mode": "check"
+      },
+      {
+        "key": "genshin-artifact-route",
+        "name": "Artifact route",
+        "cadence": "daily"
+      },
+      {
+        "key": "genshin-hoyolab",
+        "name": "HoYoLAB daily check-in",
+        "cadence": "daily",
+        "link": "https://act.hoyolab.com/ys/event/signin-sea-v3/index.html?act_id=e202102251931481"
+      },
+      {
+        "key": "genshin-weekly-bosses",
+        "name": "Weekly Bosses ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "genshin-reputation",
+        "name": "Reputation bounties + requests",
+        "cadence": "weekly"
+      },
+      {
+        "key": "genshin-paimons-bargains",
+        "name": "Paimon's Bargains: Fates for Starglitter",
+        "cadence": "monthly"
+      },
+      {
+        "key": "genshin-parametric",
+        "name": "Parametric Transformer",
+        "cadence": "custom",
+        "intervalDays": 7,
+        "mode": "timer",
+        "timerDurationMinutes": 9960,
+        "timerStepMinutes": 720,
+        "timelineLinked": false
+      },
+      {
+        "key": "genshin-crystalfly",
+        "name": "Crystalfly Trap",
+        "cadence": "custom",
+        "intervalDays": 7,
+        "mode": "timer",
+        "timerDurationMinutes": 10080,
+        "timerStepMinutes": 720,
+        "timelineLinked": false
+      }
+    ],
+    "notes": "Europe server (UTC+1, no summer time). Craft Condensed Resin daily: 60 Resin and a Crystal Core each, 5 held at most. Resin can also be spent in Stygian Onslaught during its first 10 days. Realm Currency rate and cap depend on Trust Rank and Adeptal Energy.",
+    "processNames": [
+      "GenshinImpact",
+      "YuanShen"
+    ]
+  },
+  {
+    "key": "hsr",
+    "name": "Honkai: Star Rail",
+    "short": "HSR",
+    "color": "#ff8fc0",
+    "color2": "#5aa9ff",
+    "color3": "#ff8fc0",
+    "titleFont": "'Zen Dots', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-1",
+    "dailyResetHour": 4,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Trailblaze Power",
+        "cap": 300,
+        "regenMinutes": 6,
+        "reserveCap": 2400,
+        "reserveRegenMinutes": 18,
+        "kind": "regen",
+        "reserveLabel": "Reserved Trailblaze Power"
+      }
+    ],
+    "chips": [
+      {
+        "label": "Calyx",
+        "delta": -10
+      },
+      {
+        "label": "Shadow",
+        "delta": -30
+      },
+      {
+        "label": "Cavern",
+        "delta": -40
+      },
+      {
+        "label": "Echo of War",
+        "delta": -30
+      }
+    ],
+    "tasks": [
+      {
+        "key": "hsr-daily-training",
+        "name": "Daily Training (500)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "hsr-assignments",
+        "name": "Assignments",
+        "cadence": "daily",
+        "mode": "timer",
+        "timerDurationMinutes": 1800
+      },
+      {
+        "key": "hsr-hoyolab",
+        "name": "HoYoLAB daily check-in",
+        "cadence": "daily",
+        "link": "https://act.hoyolab.com/bbs/event/signin/hkrpg/index.html?act_id=e202303301540311"
+      },
+      {
+        "key": "hsr-universe",
+        "name": "Currency Wars / DU points",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "hsr-echo-of-war",
+        "name": "Echo of War ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "hsr-embers-exchange",
+        "name": "Embers Exchange",
+        "cadence": "monthly"
+      }
+    ],
+    "notes": "Reserved Trailblaze Power fills at 1 per 18 min while Trailblaze Power is capped (up to 2,400; withdraw it in game). Europe server (UTC+1, no summer time).",
+    "processNames": [
+      "StarRail"
+    ]
+  },
+  {
+    "key": "zzz",
+    "name": "Zenless Zone Zero",
+    "short": "ZZZ",
+    "color": "#f07e0f",
+    "color2": "#f2f4f6",
+    "color3": "#f07e0f",
+    "titleFont": "'Bungee', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-1",
+    "dailyResetHour": 4,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Battery Charge",
+        "cap": 240,
+        "regenMinutes": 6,
+        "reserveCap": 2400,
+        "reserveRegenMinutes": 18,
+        "kind": "regen",
+        "reserveLabel": "Backup Battery Charge"
+      }
+    ],
+    "chips": [
+      {
+        "label": "Sim",
+        "delta": -20
+      },
+      {
+        "label": "Expert",
+        "delta": -40
+      },
+      {
+        "label": "Routine",
+        "delta": -60
+      },
+      {
+        "label": "Hunt",
+        "delta": -60
+      }
+    ],
+    "tasks": [
+      {
+        "key": "zzz-engagement",
+        "name": "Daily Engagement (400)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "zzz-coffee",
+        "name": "Coffee",
+        "cadence": "daily"
+      },
+      {
+        "key": "zzz-hoyolab",
+        "name": "HoYoLAB daily check-in",
+        "cadence": "daily",
+        "link": "https://act.hoyolab.com/bbs/event/signin/zzz/e202406031448091.html?act_id=e202406031448091"
+      },
+      {
+        "key": "zzz-ridu",
+        "name": "Ridu Weekly (800)",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "zzz-notorious-hunt",
+        "name": "Notorious Hunt ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "zzz-hollow-zero",
+        "name": "Hollow Zero bounties",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "zzz-residual-signal",
+        "name": "Signal Shop: Master Tapes",
+        "cadence": "monthly"
+      }
+    ],
+    "notes": "Europe server (UTC+1). Hollow Zero bounties pay 160 Polychrome a week — the biggest weekly. Backup Battery Charge fills at 1 per 18 min while Battery is at 240 or more (up to 2,400).",
+    "processNames": [
+      "ZenlessZoneZero"
+    ]
+  },
+  {
+    "key": "wuwa",
+    "name": "Wuthering Waves",
+    "short": "WuWa",
+    "color": "#d3dae0",
+    "color2": "#27396f",
+    "color3": "#27396f",
+    "titleFont": "'Vujahday Script', 'DM Sans', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-1",
+    "dailyResetHour": 4,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Waveplates",
+        "cap": 240,
+        "regenMinutes": 6,
+        "reserveCap": 480,
+        "kind": "regen",
+        "reserveLabel": "Waveplate Crystals"
+      }
+    ],
+    "chips": [
+      {
+        "label": "Forgery",
+        "delta": -40
+      },
+      {
+        "label": "Tacet field",
+        "delta": -60
+      }
+    ],
+    "tasks": [
+      {
+        "key": "wuwa-daily-activity",
+        "name": "Daily Activity (100)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "wuwa-weekly-boss",
+        "name": "Weekly Challenge ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "wuwa-roguelike",
+        "name": "Thousand Gateways / Dreamland",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "wuwa-toa",
+        "name": "ToA Hazard Zone cycle",
+        "cadence": "custom",
+        "intervalDays": 28
+      },
+      {
+        "key": "wuwa-whimpering-wastes",
+        "name": "Whimpering Wastes cycle",
+        "cadence": "custom",
+        "intervalDays": 28
+      },
+      {
+        "key": "wuwa-souvenir-store",
+        "name": "Coral Exchange ×7",
+        "cadence": "custom",
+        "intervalDays": 42,
+        "timelineLinked": false
+      }
+    ],
+    "notes": "Europe server (UTC+1). Hazard Zone and Whimpering Wastes each rotate every 28 days, offset from each other; Endstate Matrix rotates with versions. Waveplate Crystals fill at 1 per 12 min while Waveplates are capped (up to 480).",
+    "processNames": [
+      "Wuthering Waves",
+      "Client-Win64-Shipping"
+    ]
+  },
+  {
+    "key": "nte",
+    "name": "Neverness to Everness",
+    "short": "NTE",
+    "color": "#3b7cff",
+    "color2": "#ffde40",
+    "color3": "#3b7cff",
+    "titleFont": "'Righteous', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-1",
+    "dailyResetHour": 5,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Character Pixels",
+        "cap": 240,
+        "regenMinutes": 6,
+        "reserveCap": 2400,
+        "reserveLabel": "Photo Paper Supply",
+        "kind": "regen",
+        "promptCap": true
+      },
+      {
+        "name": "City Stamina",
+        "cap": 700,
+        "regenMinutes": 0,
+        "reserveCap": 0,
+        "kind": "weekly",
+        "promptCap": true
+      }
+    ],
+    "tasks": [
+      {
+        "key": "nte-daily-quests",
+        "name": "Daily quests (100)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "nte-nacupeda",
+        "name": "Nacupeda's Pool wish",
+        "cadence": "daily"
+      },
+      {
+        "key": "nte-anomaly-pilgrimage",
+        "name": "Anomaly Pilgrimage ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "nte-ebisu",
+        "name": "Ebisu's Auction",
+        "cadence": "weekly"
+      },
+      {
+        "key": "nte-realm-of-greed",
+        "name": "Realm of Greed",
+        "cadence": "weekly"
+      },
+      {
+        "key": "nte-special-commissions",
+        "name": "Special Delivery",
+        "cadence": "weekly"
+      },
+      {
+        "key": "nte-city-stamina-spend",
+        "name": "City Stamina weekly",
+        "cadence": "weekly"
+      },
+      {
+        "key": "nte-tycoon-fund",
+        "name": "Tycoon Incentive Fund",
+        "cadence": "custom",
+        "intervalDays": 14,
+        "timelineLinked": false,
+        "anchorAt": 1794196800000
+      },
+      {
+        "key": "nte-warp-exchange",
+        "name": "Lost / Warp Exchange + Arc Selection",
+        "cadence": "monthly"
+      }
+    ],
+    "notes": "City Stamina has no regeneration: it refills to your cap every Monday 05:00, and the cap rises with City Tycoon level (100 up to 700) — set yours. It has no reserve, so use it before Monday. Since 1.5, excess Character Pixels (cap 240, 360 with Dream Weaver's Knot) to Photo Paper Supply (2,400). The Tycoon Incentive Fund runs Monday-to-Monday 14-day periods (anchored to 2026-11-09).",
+    "processNames": [
+      "NTE",
+      "HTGame"
+    ]
+  },
+  {
+    "key": "lads",
+    "name": "Love and Deepspace",
+    "short": "LADS",
+    "color": "#78b9dd",
+    "color2": "#101d3a",
+    "color3": "#f4f7fb",
+    "titleFont": "'Italiana', serif",
+    "icon": "",
+    "platform": "mobile",
+    "tz": "Etc/GMT-2",
+    "dailyResetHour": 5,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Stamina",
+        "cap": 120,
+        "regenMinutes": 6,
+        "reserveCap": 0,
+        "kind": "regen",
+        "promptCap": true
+      },
+      {
+        "name": "Vitality",
+        "cap": 480,
+        "regenMinutes": 6,
+        "reserveCap": 0,
+        "kind": "regen",
+        "promptCap": true
+      }
+    ],
+    "tasks": [
+      {
+        "key": "lads-daily-agenda",
+        "name": "Daily Agenda (100)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "lads-supply-claims",
+        "name": "Supply claims",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 2
+      },
+      {
+        "key": "lads-friend-stamina",
+        "name": "Friend Stamina",
+        "cadence": "daily"
+      },
+      {
+        "key": "lads-galaxy-explorer",
+        "name": "Galaxy Explorer",
+        "cadence": "daily"
+      },
+      {
+        "key": "lads-check-in-calendar",
+        "name": "Check-In calendar claim",
+        "cadence": "daily"
+      },
+      {
+        "key": "lads-shop-pack",
+        "name": "Free daily shop pack",
+        "cadence": "daily"
+      },
+      {
+        "key": "lads-weekly-agenda",
+        "name": "Weekly Agenda",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "lads-home-weekly",
+        "name": "Home weekly tasks",
+        "cadence": "weekly"
+      },
+      {
+        "key": "lads-playtime",
+        "name": "Playtime free attempts",
+        "cadence": "weekly"
+      },
+      {
+        "key": "lads-unicorns",
+        "name": "UNICORNS Operation cycle",
+        "cadence": "custom",
+        "intervalDays": 14,
+        "core": true,
+        "timelineLinked": false
+      }
+    ],
+    "notes": "Events use each server's own clock: Europe UTC+2, America UTC-7, Asia UTC+8; reset 05:00. Supplies: 30 Stamina 10:00–14:00, 60 Stamina 16:00–20:00. The Stamina cap rises with Hunter Level (to about 120) and by 50 with the Aurum Pass — set your own. Senior Hunter Contest and UNICORNS run 14-day cycles."
+  },
+  {
+    "key": "uma",
+    "name": "Umamusume: Pretty Derby",
+    "short": "Uma",
+    "color": "#23b6a7",
+    "color2": "#f05a8a",
+    "color3": "#f5c542",
+    "titleFont": "'Mochiy Pop One', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT",
+    "dailyResetHour": 15,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "TP",
+        "cap": 100,
+        "regenMinutes": 10,
+        "reserveCap": 0,
+        "kind": "regen"
+      },
+      {
+        "name": "RP",
+        "cap": 5,
+        "regenMinutes": 120,
+        "reserveCap": 0,
+        "kind": "regen"
+      }
+    ],
+    "chips": [
+      {
+        "label": "Independent Training",
+        "delta": -30
+      }
+    ],
+    "tasks": [
+      {
+        "key": "uma-independent-training",
+        "name": "Independent Training",
+        "cadence": "custom",
+        "mode": "timer",
+        "timerDurationMinutes": 50,
+        "intervalDays": 1,
+        "timelineLinked": false
+      },
+      {
+        "key": "uma-daily-missions",
+        "name": "Daily Missions",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "uma-daily-race",
+        "name": "Daily Race tickets ×3",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "uma-guest-legacies",
+        "name": "Guest Legacies ×5",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 5
+      },
+      {
+        "key": "uma-legend-race",
+        "name": "Daily Legend Race",
+        "cadence": "daily"
+      },
+      {
+        "key": "uma-club-request",
+        "name": "Club: request shoes + donate 10",
+        "cadence": "daily"
+      },
+      {
+        "key": "uma-team-trials",
+        "name": "Team Trials score before the tally",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "uma-club-ranking",
+        "name": "Club Ranking Rewards",
+        "cadence": "monthly"
+      }
+    ],
+    "notes": "Global service, UTC+0. Daily reset 15:00; banners and events open 22:00 and close 21:59. Team Trials resets Monday 15:00. Independent Training takes 50 minutes: record 30 TP with its quick-spend button, start the timer, and open its Log to bank the rewards. Edit the TP cost during discount campaigns. Champions Meeting runs in the Timeline.",
+    "processNames": [
+      "UmamusumePrettyDerby"
+    ]
+  },
+  {
+    "key": "nikke",
+    "name": "Goddess of Victory: Nikke",
+    "short": "NIKKE",
+    "color": "#e31b2d",
+    "color2": "#f2f2f4",
+    "color3": "#111318",
+    "titleFont": "'Black Ops One', sans-serif",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-9",
+    "dailyResetHour": 5,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Interception attempts",
+        "cap": 3,
+        "regenMinutes": 0,
+        "reserveCap": 0,
+        "kind": "counter"
+      },
+      {
+        "name": "Outpost Defense",
+        "cap": 24,
+        "regenMinutes": 60,
+        "reserveCap": 0,
+        "kind": "regen"
+      }
+    ],
+    "tasks": [
+      {
+        "key": "nikke-daily-missions",
+        "name": "Daily Missions (100)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "nikke-outpost-defense",
+        "name": "Outpost Defense claim",
+        "cadence": "daily"
+      },
+      {
+        "key": "nikke-free-wipe-out",
+        "name": "Free Wipe Out",
+        "cadence": "daily"
+      },
+      {
+        "key": "nikke-rookie-arena",
+        "name": "Rookie Arena free attacks",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "nikke-advising",
+        "name": "Advise Nikkes",
+        "cadence": "daily"
+      },
+      {
+        "key": "nikke-tribe-tower",
+        "name": "Manufacturer Towers ×3 each",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "nikke-interception",
+        "name": "Interception ×3",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "nikke-social-points",
+        "name": "Social Points",
+        "cadence": "daily"
+      },
+      {
+        "key": "nikke-bulletin-board",
+        "name": "Bulletin Board dispatch",
+        "cadence": "daily"
+      },
+      {
+        "key": "nikke-weekly-missions",
+        "name": "Weekly Missions (100)",
+        "cadence": "weekly",
+        "core": true
+      }
+    ],
+    "notes": "All regions run on UTC+9; reset 05:00. Outpost Defense stores 24 hours, then fills at 15% speed. Manufacturer Towers: Elysion Mon/Tue/Fri, Missilis Mon/Wed/Sat, Tetra Mon/Thu/Sun. Simulation Room Overclock rewards reset every other Tuesday 05:00.",
+    "processNames": [
+      "nikke",
+      "nikke_launcher"
+    ]
+  },
+  {
+    "key": "endfield",
+    "name": "Arknights: Endfield",
+    "short": "Endfield",
+    "color": "#f0b900",
+    "color2": "#f2f2f0",
+    "color3": "#101114",
+    "titleFont": "'Share Tech Mono', monospace",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT+5",
+    "dailyResetHour": 4,
+    "weeklyResetDay": 1,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Sanity",
+        "cap": 360,
+        "regenMinutes": 7.2,
+        "reserveCap": 0,
+        "kind": "regen",
+        "promptCap": true
+      }
+    ],
+    "tasks": [
+      {
+        "key": "endfield-daily-activity",
+        "name": "Daily Activity (100)",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "endfield-dijiang",
+        "name": "Dijiang cabins",
+        "cadence": "daily"
+      },
+      {
+        "key": "endfield-reception-room",
+        "name": "Reception Room clue",
+        "cadence": "daily"
+      },
+      {
+        "key": "endfield-outpost-trade",
+        "name": "Stock Bills outpost trade",
+        "cadence": "daily"
+      },
+      {
+        "key": "endfield-skport",
+        "name": "SKPORT community sign-in",
+        "cadence": "daily"
+      },
+      {
+        "key": "endfield-swordmancy",
+        "name": "Trial of Swordmancy ×3",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "endfield-weekly-routine",
+        "name": "Weekly Routine (10)",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "endfield-etchspace",
+        "name": "Etchspace Salvage ×3",
+        "cadence": "weekly",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "endfield-stock-redistribution",
+        "name": "Stock Redistribution",
+        "cadence": "weekly"
+      }
+    ],
+    "notes": "Americas and Europe share one UTC-5 server (Asia is UTC+8). Sanity cap depends on Authority Level (125 at 1, 360 at 60) — set your own. Since 1.6, expiring limited Sanity Meds turn into Sanity, and any excess into Sanity Essence. Echoes of War cycles change Thursdays 04:00 and run in the Timeline; versions end at a 17:00 (UTC-5) maintenance.",
+    "processNames": [
+      "Endfield"
+    ]
+  },
+  {
+    "key": "crumble",
+    "name": "CookieRun: Crumble",
+    "short": "Crumble",
+    "color": "#ff8700",
+    "color2": "#ffd203",
+    "color3": "#3a1709",
+    "titleFont": "'Luckiest Guy', cursive",
+    "icon": "",
+    "platform": "both",
+    "tz": "Etc/GMT-9",
+    "dailyResetHour": 0,
+    "weeklyResetDay": 4,
+    "monthlyResetDay": 1,
+    "resources": [
+      {
+        "name": "Auto Hunt",
+        "cap": 8,
+        "regenMinutes": 60,
+        "reserveCap": 0,
+        "kind": "regen",
+        "promptCap": true
+      }
+    ],
+    "tasks": [
+      {
+        "key": "crumble-daily-missions",
+        "name": "Daily Missions",
+        "cadence": "daily",
+        "core": true
+      },
+      {
+        "key": "crumble-daily-dungeons",
+        "name": "Daily Dungeons: keys in all 5",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 5
+      },
+      {
+        "key": "crumble-crumble-dungeon",
+        "name": "Crumble Dungeon runs ×3",
+        "cadence": "daily",
+        "mode": "count",
+        "countTarget": 3
+      },
+      {
+        "key": "crumble-sweet-blessing",
+        "name": "Sweet Blessing daily claim",
+        "cadence": "daily"
+      },
+      {
+        "key": "crumble-weekly-missions",
+        "name": "Weekly Missions",
+        "cadence": "weekly",
+        "core": true
+      },
+      {
+        "key": "crumble-guild-conquest",
+        "name": "Guild Conquest hits",
+        "cadence": "weekly"
+      }
+    ],
+    "notes": "One worldwide service on Korean time (UTC+9); daily reset at midnight. Updates and banners change every other Thursday after the 12:00–13:00 maintenance. The Auto Hunt cap starts at 8 hours and grows with upgrades — set your own. Arena (two-week) and Guild Conquest (weekly) seasons run in the Timeline.",
+    "processNames": []
+  }
+]

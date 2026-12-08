@@ -1,0 +1,32 @@
+[package]
+name = "memoria-engine"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.88"
+description = "Memoria's remaining domain engine (migrations, presets, quest tree, notification plan, actions, connector apply, gacha import), ported from shared/src."
+license = "UNLICENSED"
+publish = false
+
+# Its own workspace for now, so this crate builds and tests on its own until the
+# integration step adds it to crates/Cargo.toml.
+[workspace]
+
+[dependencies]
+# Track D's committed port of hlc, periods, energy, quiet, checklist and urgency,
+# and the bundled catalogs. Pinned to that commit; the integration step swaps
+# both for `path = "../memoria-core"` and `path = "../memoria-catalogs"`.
+memoria-core = { git = "file:///C:/Users/ADA/Documents/Projects/Memoria", rev = "0756571ceb6f21e3458c970df541df68cc4c05c4" }
+memoria-catalogs = { git = "file:///C:/Users/ADA/Documents/Projects/Memoria", rev = "0756571ceb6f21e3458c970df541df68cc4c05c4" }
+# Insertion-ordered maps, as JS objects keep keys (pity tracks).
+indexmap = { version = "2", features = ["serde"] }
+# Zone rules for pull-history wall clocks; the same bundled tzdb memoria-core uses.
+jiff = { version = "1", default-features = false, features = ["std", "tzdb-bundle-always"] }
+# `\p{Diacritic}` for the tree's accent-insensitive search and series slugs.
+regex = "1"
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["float_roundtrip", "preserve_order"] }
+thiserror = "2"
+unicode-normalization = "0.1"
+
+[lints.rust]
+unsafe_code = "forbid"
