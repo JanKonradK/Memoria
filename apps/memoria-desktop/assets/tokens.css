@@ -1,0 +1,290 @@
+/* Memoria's design tokens, as app/src/index.css declares them (its Tailwind
+   @theme block and the :root and light-theme blocks after it). Values are
+   copied verbatim; src/assets.rs tests that they still match the app's. */
+
+:root {
+  color-scheme: dark;
+  --panel-hi: #1a1b20;
+  --panel-lo: #17181d;
+
+  --color-surface-0: #121317;
+  --color-surface-1: #1a1b20;
+  --color-surface-2: #23242a;
+  --color-inset: #0d0e11;
+  --color-popover: #23242a;
+
+  --color-fg: #f3f3f6;
+  --color-fg-soft: #d9dae1;
+  --color-muted: #c5c7d1;
+  --color-dim: #8e909c;
+  --color-faint: #4a4c58;
+  --color-fg-invert: #121317;
+
+  --color-ok: #46d69c;
+  --color-ok-fg: var(--color-ok);
+  --color-warn: #f2b65c;
+  --color-warn-fg: var(--color-warn);
+  --color-danger: #ff6b78;
+  --color-danger-fg: #ff7d88;
+  --color-later: #8e909c;
+  --color-danger-bg: #2a1418;
+  --color-warn-bg: #271d0e;
+
+  --color-accent: #5aaeff;
+  --color-accent-2: #5aaeff;
+  --color-accent-fg: #5aaeff;
+  --color-on-accent: #0a0a0b;
+  --color-gold: #e0c07a;
+  --color-gold-hi: #f4e2b5;
+  --color-gold-lo: #c29a4a;
+  --color-cyan: #5ccfe6;
+  --color-rose: #ff8ab6;
+
+  --color-tag-event: #7eaaff;
+  --color-tag-banner: #c9a0ff;
+  --color-tag-cycle: #46d69c;
+  --color-tag-patch: #a6a8b2;
+  --color-tag-maintenance: #ff6b78;
+  --color-tag-daily: #f2b65c;
+  --color-tag-weekly: #5ccfe6;
+
+  --color-fill-1: rgba(235, 238, 255, 0.03);
+  --color-fill-2: rgba(235, 238, 255, 0.055);
+  --color-fill-3: rgba(235, 238, 255, 0.085);
+  --color-fill-4: rgba(235, 238, 255, 0.12);
+
+  --color-line-hairline: #1e1f25;
+  --color-line: #272930;
+  --color-line-edge: #33353f;
+  --color-line-strong: #454857;
+
+  --color-scrim-well: rgba(6, 7, 10, 0.44);
+  --color-scrim-veil: rgba(6, 7, 10, 0.68);
+  --color-scrim-modal: rgba(6, 7, 10, 0.86);
+
+  --radius-ui-sm: 12px;
+  --radius-ui-md: 20px;
+  --radius-ui-lg: 28px;
+  --radius-ui-xl: 36px;
+  --radius-ui-card: 36px;
+  --radius-ui-full: 999px;
+
+  --text-caption: 0.8125rem;
+  --text-label: 0.8125rem;
+  --text-meta: 0.875rem;
+  --text-body: 1rem;
+  --text-lead: 1.0625rem;
+  --text-title: 1.1875rem;
+  --text-heading: 1.25rem;
+  --text-numeral: 1.75rem;
+  --text-display: 1.875rem;
+  --text-hero: 2.25rem;
+
+  --shadow-float: 0 24px 52px -22px rgba(0, 0, 0, 0.9), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
+  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  --glass-bg: rgba(26, 27, 32, 0.84);
+  --glass-border: rgba(255, 255, 255, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.07);
+  --glass-shadow: 0 18px 40px -16px rgba(0, 0, 0, 0.65);
+  --glass-blur: 24px;
+  --glass-fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
+  --glass-filter: blur(var(--glass-blur)) saturate(1.4);
+  --scrim-filter: blur(3px);
+  --bar-blur: blur(14px) saturate(1.5);
+  --nav-ink: var(--color-accent-fg);
+
+  --rim-hi: rgb(255 255 255 / 0.08);
+  --ledge: rgb(0 0 0 / 0.5);
+  --sheen: rgb(255 255 255 / 0.035);
+  --pill-fill: var(--color-surface-2);
+  --pill-edge: color-mix(in oklab, var(--color-fg) 9%, transparent);
+  --canvas-edge: color-mix(in oklab, var(--color-fg) 8%, transparent);
+  --tile: var(--color-surface-0);
+  --wash: 13%;
+  --wash-strong: 22%;
+  --wash-row: 7%;
+  --pill-wash: 16%;
+  --shell: var(--color-surface-0);
+
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+  --dur-4: 320ms;
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-out: var(--ease-enter);
+  --dur-fast: var(--dur-1);
+  --dur-base: var(--dur-3);
+  --dur-slow: var(--dur-4);
+  --stagger: 40ms;
+  --desktop-chrome-h: 32px;
+
+  --focus-ring-color: var(--color-accent);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 1px;
+  --control-h: 36px;
+  --control-h-sm: 28px;
+
+  --tick-idle: var(--color-line-strong);
+  --tick-ring-width: 1.5px;
+  --tick-progress-width: 2px;
+  --tick-spoke-width: 1px;
+  --progress-track: var(--color-inset);
+  --icon-stroke: 1.75;
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --glass-bg: rgba(255, 255, 255, 0.86);
+  --glass-border: rgba(24, 26, 40, 0.08);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: 0 18px 38px -16px rgba(24, 26, 40, 0.16);
+  --glass-fill: color-mix(in srgb, var(--color-surface-1) 92%, transparent);
+
+  --rim-hi: rgb(255 255 255 / 0.92);
+  --ledge: color-mix(in oklab, var(--color-fg) 8%, transparent);
+  --sheen: rgb(255 255 255 / 0.58);
+  --pill-fill: var(--color-surface-1);
+  --pill-edge: var(--color-line-hairline);
+  --canvas-edge: color-mix(in oklab, var(--color-fg) 7%, transparent);
+  --tile: var(--color-surface-1);
+  --wash: 18%;
+  --wash-strong: 30%;
+  --wash-row: 7%;
+  --pill-wash: 12%;
+
+  --panel-hi: #ffffff;
+  --panel-lo: #fafafc;
+
+  --color-surface-0: #f7f7fa;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #eef0f5;
+  --color-inset: #eceef3;
+  --color-popover: #ffffff;
+
+  --color-fg: #1d1d22;
+  --color-fg-soft: #34353d;
+  --color-muted: #43444c;
+  --color-dim: #60616b;
+  --color-faint: #b9bbc6;
+  --color-fg-invert: #f7f7fa;
+
+  --color-ok: #16784b;
+  --color-ok-fg: #13693f;
+  --color-warn: #935700;
+  --color-warn-fg: #7a4800;
+  --color-danger: #c0283b;
+  --color-danger-fg: #a51f31;
+  --color-later: #60616b;
+  --color-danger-bg: #fdecee;
+  --color-warn-bg: #fdf1df;
+
+  --color-accent: #0a5bd3;
+  --color-accent-2: #0a5bd3;
+  --color-accent-fg: #0a5bd3;
+  --color-on-accent: #f4f4f6;
+  --color-gold: #86651c;
+  --color-gold-hi: #a07a22;
+  --color-gold-lo: #6a4f12;
+  --color-cyan: #0b6b82;
+  --color-rose: #b02a62;
+
+  --color-tag-event: #2a5bc4;
+  --color-tag-banner: #7440b8;
+  --color-tag-cycle: #16784b;
+  --color-tag-patch: #686a75;
+  --color-tag-maintenance: #c0283b;
+  --color-tag-daily: #935700;
+  --color-tag-weekly: #0b6b82;
+
+  --color-fill-1: rgba(28, 30, 48, 0.025);
+  --color-fill-2: rgba(28, 30, 48, 0.05);
+  --color-fill-3: rgba(28, 30, 48, 0.085);
+  --color-fill-4: rgba(28, 30, 48, 0.13);
+
+  --color-line-hairline: #ebecf1;
+  --color-line: #e1e2e9;
+  --color-line-edge: #cdd0da;
+  --color-line-strong: #b0b3c1;
+
+  --color-scrim-well: rgba(24, 26, 40, 0.05);
+  --color-scrim-veil: rgba(24, 26, 40, 0.26);
+  --color-scrim-modal: rgba(24, 26, 40, 0.46);
+
+  --shadow-float: 0 22px 48px -22px rgba(24, 26, 40, 0.24), 0 2px 6px -2px rgba(24, 26, 40, 0.08);
+
+  --icon-stroke: 1.5;
+}
+
+/* Tailwind's preflight, the part these views lean on. */
+*,
+::before,
+::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  border: 0 solid;
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  letter-spacing: inherit;
+}
+button {
+  cursor: pointer;
+}
+ol,
+ul {
+  list-style: none;
+}
+svg {
+  display: block;
+}
+
+html,
+body {
+  background-color: var(--color-surface-0);
+  color: var(--color-fg);
+  font-family: var(--font-body);
+  -webkit-font-smoothing: antialiased;
+  overscroll-behavior-y: none;
+  scrollbar-color: var(--color-line-strong) transparent;
+  scrollbar-width: thin;
+}
+::selection {
+  background: color-mix(in oklab, var(--color-accent) 22%, transparent);
+  color: var(--color-fg);
+}
+input {
+  caret-color: var(--color-accent);
+}
+.numeral {
+  font-variant-numeric: tabular-nums;
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+:focus-visible {
+  outline: var(--focus-ring-width) solid var(--focus-ring-color);
+  outline-offset: var(--focus-ring-offset);
+}
+@keyframes checkPop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+.check-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: checkPop 160ms var(--ease-enter);
+}

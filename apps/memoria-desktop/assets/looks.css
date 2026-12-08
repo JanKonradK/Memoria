@@ -1,0 +1,256 @@
+/* Looks, from app/src/looks/looks.css and glass.css: the base every look
+   starts from, Classic's curves, the token bindings the non-classic looks
+   share (the rules Today Steps reads), and Glass whole. A look only mixes the
+   palette's tokens, so each one works in both themes. */
+
+[data-look] {
+  --font-display: var(--font-body);
+  --font-figure: var(--font-body);
+  --font-label: var(--font-body);
+  --label-case: none;
+  --label-tracking: normal;
+  --ground-image: none;
+  --ground-size: auto;
+  --ground-fixed: none;
+  --radius-ui-sm: 12px;
+  --radius-ui-md: 20px;
+  --radius-ui-lg: 28px;
+  --radius-ui-xl: 36px;
+  --radius-ui-card: 36px;
+  --look-bar-bg: initial;
+  --look-bar-blur: var(--bar-blur);
+  --look-rule-size: var(--text-meta);
+  --look-rule-weight: 600;
+  --look-rule-style: normal;
+  --look-rule-color: var(--color-muted);
+  --look-rule-rose-color: var(--color-rose);
+  --look-rule-rose-shadow: none;
+  --look-rule-warn-color: var(--color-warn-fg);
+  --look-rule-line-h: initial;
+  --look-rule-line-bg: var(--color-line);
+  --look-rule-line-border: none;
+  --look-rule-line-shadow: none;
+  --look-rule-line-opacity: 1;
+  --look-rule-line-display: block;
+  --look-row-mb: 0px;
+  --look-row-bg: transparent;
+  --look-row-hover-bg: var(--color-fill-2);
+  --look-row-shadow: none;
+  --look-row-border-bottom: none;
+  --look-row-radius: var(--radius-ui-md);
+  --look-row-clip: none;
+  --look-row-urgent-bg: var(--look-row-bg);
+  --look-row-urgent-shadow: var(--look-row-shadow);
+  --look-when-font: inherit;
+  --look-when-size: inherit;
+  --look-when-weight: 700;
+  --look-when-tracking: normal;
+  --look-when-color: inherit;
+  --look-when-urgent-color: inherit;
+  --look-when-urgent-bg: transparent;
+  --look-when-urgent-pad: 0;
+  --look-when-urgent-radius: 0;
+  --look-when-urgent-style: inherit;
+  --look-when-urgent-decoration: none;
+  --look-when-urgent-shadow: none;
+  --look-meter-h: 4px;
+  --look-meter-radius: 999px;
+  --look-meter-track: var(--color-fill-3);
+  --look-meter-shadow: none;
+  --look-meter-mask: none;
+  --look-meter-fill-radius: inherit;
+  --look-meter-fill-bg: var(--meter-ink);
+  --look-meter-fill-image: none;
+  --look-meter-fill-shadow: none;
+  --look-switch-bg: transparent;
+  --look-switch-border: var(--color-line);
+  --look-switch-border-style: solid;
+  --look-switch-radius: var(--radius-ui-full);
+  --look-switch-active-bg: var(--color-fill-3);
+  --look-switch-active-fg: var(--color-fg);
+  --look-switch-active-shadow: none;
+  --look-logo-face-bg: radial-gradient(
+    130% 115% at 28% 8%,
+    color-mix(in oklab, var(--logo-a, var(--color-fg)) 20%, var(--color-surface-1)) 0%,
+    color-mix(in oklab, var(--logo-b, var(--color-surface-0)) 10%, var(--color-surface-1)) 56%,
+    var(--color-surface-0) 100%
+  );
+  --look-group-bg: transparent;
+  --look-group-border: initial;
+}
+[data-look='classic'] {
+  --radius-ui-sm: 8px;
+  --radius-ui-md: 12px;
+  --radius-ui-lg: 16px;
+  --radius-ui-xl: 20px;
+  --radius-ui-card: 24px;
+}
+
+/* ── Shared hooks every look reads ──────────────────────────────────────── */
+body {
+  background-image: var(--ground-image, none);
+  background-size: var(--ground-size, auto);
+  isolation: isolate;
+}
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background: var(--ground-fixed, none);
+}
+.today-steps-rule h2 {
+  font-family: var(--font-label, inherit);
+  text-transform: var(--label-case, none);
+  letter-spacing: var(--label-tracking, normal);
+}
+.today-step-when b,
+.today-step-bank-figure,
+.today-step-energy .energy-value-box input {
+  font-family: var(--font-figure, inherit);
+}
+
+/* Token bindings shared by the 7 non-classic looks; excluded from Classic scopes. */
+@scope ([data-look]:not([data-look='classic'])) to ([data-look='classic']) {
+  .today-steps-rule h2 {
+    font-size: var(--look-rule-size);
+    font-weight: var(--look-rule-weight);
+    font-style: var(--look-rule-style);
+    color: var(--look-rule-color);
+  }
+  .today-steps-rule h2[data-tone='rose'] {
+    color: var(--look-rule-rose-color);
+    text-shadow: var(--look-rule-rose-shadow);
+  }
+  .today-steps-rule h2[data-tone='warn'] {
+    color: var(--look-rule-warn-color);
+  }
+  .today-steps-rule::after {
+    display: var(--look-rule-line-display);
+    height: var(--look-rule-line-h);
+    background: var(--look-rule-line-bg);
+    border-top: var(--look-rule-line-border);
+    box-shadow: var(--look-rule-line-shadow);
+    opacity: var(--look-rule-line-opacity);
+  }
+  .today-step {
+    clip-path: var(--look-row-clip);
+    border-radius: var(--look-row-radius);
+    background: var(--look-row-bg);
+    box-shadow: var(--look-row-shadow);
+    border-bottom: var(--look-row-border-bottom);
+    margin-bottom: var(--look-row-mb);
+  }
+  @media (hover: hover) {
+    .today-step:hover {
+      background: var(--look-row-hover-bg);
+    }
+  }
+  .today-step:is([data-tone='rose'], [data-tone='danger']) {
+    background: var(--look-row-urgent-bg);
+    box-shadow: var(--look-row-urgent-shadow);
+  }
+  .today-step-when b {
+    font-family: var(--look-when-font);
+    font-size: var(--look-when-size);
+    font-weight: var(--look-when-weight);
+    letter-spacing: var(--look-when-tracking);
+    color: var(--look-when-color);
+  }
+  .meter {
+    min-height: var(--look-meter-h);
+    border-radius: var(--look-meter-radius);
+    background: var(--look-meter-track);
+    box-shadow: var(--look-meter-shadow);
+  }
+  .meter > i {
+    border-radius: var(--look-meter-fill-radius);
+    background-image: var(--look-meter-fill-image) !important;
+    box-shadow: var(--look-meter-fill-shadow);
+  }
+  .view-switch {
+    background: var(--look-switch-bg);
+    border-color: var(--look-switch-border);
+    border-style: var(--look-switch-border-style);
+    border-radius: var(--look-switch-radius);
+  }
+  .view-switch button[aria-pressed='true'] {
+    background: var(--look-switch-active-bg);
+    color: var(--look-switch-active-fg);
+    box-shadow: var(--look-switch-active-shadow);
+  }
+  .game-logo-face {
+    background: var(--look-logo-face-bg);
+  }
+  :is(.panel, .shell-strip) {
+    background: var(--look-group-bg);
+    border-color: var(--look-group-border);
+  }
+}
+
+/* ── Glass: frosted panels over a still glow of your games' colours ─────── */
+@scope ([data-look='glass']) to ([data-look]:not([data-look='glass'])) {
+  :scope {
+    --ground-fixed:
+      radial-gradient(
+        60% 45% at 12% 8%,
+        color-mix(in oklch, var(--aurora-a, var(--color-accent)) 26%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(
+        55% 45% at 92% 30%,
+        color-mix(in oklch, var(--aurora-b, var(--color-tag-banner)) 22%, transparent),
+        transparent 70%
+      ),
+      radial-gradient(70% 50% at 50% 105%, color-mix(in oklch, var(--color-accent) 14%, transparent), transparent 70%),
+      var(--color-surface-0);
+    --radius-ui-md: 22px;
+    --radius-ui-lg: 28px;
+    --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 50%, transparent);
+    --look-bar-blur: blur(18px) saturate(1.4);
+    --look-rule-line-bg: color-mix(in oklch, var(--color-fg) 12%, transparent);
+    --look-row-mb: 6px;
+    /* Dense enough that body and muted text hold 4.5:1 over the brightest aurora. */
+    --look-row-bg: color-mix(in oklch, var(--color-surface-1) 68%, transparent);
+    --look-row-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-fg) 12%, transparent),
+      inset 0 0 0 1px color-mix(in oklch, var(--color-fg) 6%, transparent);
+    --look-row-urgent-shadow:
+      inset 0 1px 0 color-mix(in oklch, var(--color-fg) 14%, transparent),
+      inset 0 0 0 1px color-mix(in oklch, var(--step-ink) 35%, transparent),
+      0 8px 28px -14px color-mix(in oklch, var(--step-ink) 70%, transparent);
+    --look-meter-track: color-mix(in oklch, var(--color-fg) 10%, transparent);
+    --look-meter-fill-image: linear-gradient(180deg, color-mix(in oklch, #fff 35%, var(--meter-ink)), var(--meter-ink));
+    --look-meter-fill-shadow: 0 0 10px -2px var(--meter-ink);
+    --look-logo-face-bg: color-mix(in oklch, var(--color-surface-0) 55%, transparent);
+    --look-switch-bg: color-mix(in oklch, var(--color-surface-1) 40%, transparent);
+    --look-switch-border: color-mix(in oklch, var(--color-fg) 12%, transparent);
+    --look-switch-active-bg: color-mix(in oklch, var(--color-fg) 14%, transparent);
+    --look-switch-active-shadow: inset 0 1px 0 color-mix(in oklch, var(--color-fg) 18%, transparent);
+    --look-group-bg: color-mix(in oklch, var(--color-surface-1) 68%, transparent);
+    --look-group-border: color-mix(in oklch, var(--color-fg) 10%, transparent);
+  }
+  :scope:is(html),
+  :scope:is(html) body {
+    background-color: transparent;
+  }
+  @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+    :scope {
+      --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 84%, transparent);
+    }
+  }
+}
+
+@scope (:root[data-theme='light'][data-look='glass'], :root[data-theme='light'] [data-look='glass']) to ([data-look]:not([data-look='glass'])) {
+  :scope {
+    --look-row-bg: color-mix(in oklch, #fff 82%, transparent);
+    --look-group-bg: color-mix(in oklch, var(--color-surface-1) 82%, transparent);
+  }
+}
+
+/* The games on this page tint Glass's aurora (the app picks them from the roster). */
+:root[data-look='glass'] {
+  --aurora-a: #ff8fc0;
+  --aurora-b: #3b7cff;
+}
