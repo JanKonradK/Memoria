@@ -1,0 +1,28 @@
+[package]
+name = "memoria-sync"
+description = "Memoria device sync: Wi-Fi pairing, the relay mailbox and publisher-signed files, free of any app shell"
+version = "0.9.3"
+edition = "2024"
+publish = false
+
+# Standalone until the crates/ workspace takes it in.
+[workspace]
+
+[dependencies]
+axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
+base64 = "0.23"
+chacha20poly1305 = "0.11"
+ed25519-dalek = "3"
+hex = "0.4"
+hkdf = "0.13"
+if-addrs = "0.15"
+rand = "0.10"
+reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+tokio = { version = "1", features = ["rt", "macros", "net", "sync", "time"] }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+
+[dev-dependencies]
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync", "time"] }
