@@ -1,0 +1,39 @@
+[package]
+name = "memoria-desktop"
+version = "0.0.1"
+description = "Memoria on Dioxus: Phase 0 desktop shell spike and the Today Steps slice"
+edition = "2024"
+publish = false
+
+# Its own root: never joins a parent workspace, so it builds into its own
+# target/ and leaves desktop/tauri/target/release/Memoria.exe where it is.
+[workspace]
+
+[lib]
+name = "memoria_desktop"
+path = "src/lib.rs"
+
+[[bin]]
+name = "memoria-desktop"
+path = "src/main.rs"
+
+[dependencies]
+dioxus = { version = "0.7", features = ["desktop"] }
+# Must stay on the minor dioxus-desktop links, so `HotKey` is the type its
+# shortcut registry takes (dioxus-desktop 0.7 does not re-export it).
+global-hotkey = "0.7"
+futures-channel = "0.3"
+futures-util = { version = "0.3", default-features = false }
+jiff = "1"
+tokio = { version = "1", features = ["time"] }
+
+[dev-dependencies]
+# Renders RSX to HTML in unit tests, no window needed.
+dioxus-ssr = "0.7"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
