@@ -402,7 +402,7 @@ fn a_rejected_intent_is_undone_with_an_error_toast() {
     });
     assert_eq!(energy(&harness.data(), "gi-resin"), Some(148));
     let html = harness.html();
-    assert!(html.contains(r#"data-tone="error" role="alert"><span class="toast-text">Couldn&#39;t save</span>"#));
+    assert!(html.contains(r#"data-tone="error"><span class="toast-text">Couldn&#39;t save</span>"#));
 }
 
 #[test]

@@ -1,5 +1,5 @@
 /* Base tokens: Memoria's own palette (Obsidian / Porcelain), type scale,
-   radii and motion. Mirrors app/src/index.css. Nothing below this layer names
+   radii, focus ring, frosts and motion. Mirrors app/src/index.css. Nothing below this layer names
    a colour; a palette re-points these tokens and a look mixes them. */
 
 .memoria-root {
@@ -59,10 +59,38 @@
   --rail-w: 84px;
   --dock-h: 64px;
   --titlebar-h: 0px;
-  --dur-2: 120ms;
-  --dur-3: 180ms;
-  --dur-4: 260ms;
-  --ease-move: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --radius-ui-full: 999px;
+
+  /* A ring, not a glow, in the accent: every palette holds its accent to
+     4.5:1 against the ground, the panel and raised chrome. */
+  --focus-ring-color: var(--color-accent);
+  --focus-ring-width: 2px;
+  --focus-ring-offset: 1px;
+
+  /* Every frost routes through these, so one switch turns them all off. */
+  --scrim-filter: blur(3px);
+  --bar-blur: blur(14px) saturate(1.5);
+
+  /* The one motion scale (app/src/index.css, mirrored in motion.ts). Four
+     lengths: a press or hover, a small reveal, a page or panel arriving, and
+     the longest a move may take (a morph, a meter filling). */
+  --dur-1: 120ms;
+  --dur-2: 180ms;
+  --dur-3: 240ms;
+  --dur-4: 320ms;
+  /* Arriving: exponential deceleration from an already-visible default; real
+     objects do not overshoot. */
+  --ease-enter: cubic-bezier(0.16, 1, 0.3, 1);
+  /* Something already on screen changing place: a touch less abrupt at the start. */
+  --ease-move: cubic-bezier(0.22, 1, 0.36, 1);
+  /* Leaving is the reverse: slow to start, gone quickly, so nothing lingers over the next action. */
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  /* The names the stylesheets grew up with, on the same scale. */
+  --ease-out: var(--ease-enter);
+  --dur-fast: var(--dur-1);
+  --dur-base: var(--dur-3);
+  --dur-slow: var(--dur-4);
+  --stagger: 40ms;
 }
 
 .memoria-root[data-theme='light'] {
@@ -107,10 +135,28 @@
   --shadow-float: 0 24px 48px -24px rgba(20, 24, 40, 0.35), 0 2px 6px -2px rgba(20, 24, 40, 0.12);
 }
 
+/* Reduced motion keeps every duration a hair above zero rather than at it, so
+   animationend and transitionend still fire and nothing waits on an end that
+   never comes. */
 @media (prefers-reduced-motion: reduce) {
+  /* Pseudo-elements need naming explicitly: a bare `*` does not match them. */
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    animation-delay: 0ms !important;
+    transition-duration: 0.001ms !important;
+    transition-delay: 0ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Touch screens and reduced transparency drop every frost: a solid veil reads
+   the same and costs nothing to composite. */
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
   .memoria-root {
-    --dur-2: 0ms;
-    --dur-3: 0ms;
-    --dur-4: 0ms;
+    --scrim-filter: none;
+    --bar-blur: none;
   }
 }

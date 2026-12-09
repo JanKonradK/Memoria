@@ -47,14 +47,14 @@ fn options_sheet_open_is_an_accessible_dialog_with_every_option() {
     assert!(html.contains(r#"class="sheet-close" aria-label="Close""#));
     for label in ["Today view", "Pace", "Time budget", "Away"] {
         assert!(
-            html.contains(&format!(r#"role="tablist" aria-label="{label}""#)),
+            html.contains(&format!(r#"role="radiogroup" aria-label="{label}""#)),
             "missing {label}"
         );
     }
     assert!(html.contains(r#"role="group" aria-label="Game scope""#));
     assert!(html.contains(r#"aria-pressed="true">All games</button>"#));
-    assert!(html.contains(r#"data-value="steps" aria-selected="true""#));
-    assert!(html.contains(r#"data-value="games" aria-selected="false""#));
+    assert!(html.contains(r#"data-value="steps" aria-checked="true""#));
+    assert!(html.contains(r#"data-value="games" aria-checked="false""#));
     // Widgets fold closed by default.
     assert!(html.contains(r#"class="options-fold" aria-expanded="false" aria-controls="today-widgets""#));
     assert!(!html.contains(r#"role="switch""#));
@@ -80,7 +80,7 @@ fn focus_pace_offers_the_games() {
     ui.apply(UiAction::SetFocusGame(Some("gi".into())));
     let html = render(ui);
     assert!(html.contains(r#"role="group" aria-label="Focus on""#));
-    assert!(html.contains(r#"data-value="focus" aria-selected="true""#));
+    assert!(html.contains(r#"data-value="focus" aria-checked="true""#));
     assert!(html.contains(r#"aria-label="Today options: Focus: Genshin""#));
 }
 

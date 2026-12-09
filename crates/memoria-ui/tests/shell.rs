@@ -119,7 +119,52 @@ fn nav_layout_can_force_rail_or_dock() {
             ..UiState::default()
         });
         assert!(html.contains(&format!(r#"data-nav="{}""#, nav.id())));
+        // Forced layouts resolve as themselves; Auto is a rail until a portrait screen is known.
+        let resolved = if nav == NavLayout::Dock { "dock" } else { "rail" };
+        assert!(html.contains(&format!(r#"data-nav-resolved="{resolved}""#)), "{nav:?}");
     }
+}
+
+#[test]
+fn auto_navigation_follows_orientation() {
+    use memoria_ui::shell::resolve_nav;
+    assert_eq!(resolve_nav(NavLayout::Auto, Some(true)), "dock");
+    assert_eq!(resolve_nav(NavLayout::Auto, Some(false)), "rail");
+    assert_eq!(resolve_nav(NavLayout::Auto, None), "rail");
+    assert_eq!(resolve_nav(NavLayout::Rail, Some(true)), "rail");
+    assert_eq!(resolve_nav(NavLayout::Dock, Some(false)), "dock");
+}
+
+#[test]
+fn look_faces_cover_the_look_in_use_and_appearance_previews() {
+    use memoria_ui::shell::faces_in_use;
+    use memoria_ui::state::SettingsSection;
+    let today = UiState {
+        look: LookId::Paper,
+        ..UiState::default()
+    };
+    assert_eq!(faces_in_use(&today), vec![LookId::Paper]);
+    let appearance = UiState {
+        tab: Tab::Settings,
+        settings_section: SettingsSection::Appearance,
+        ..UiState::default()
+    };
+    assert_eq!(faces_in_use(&appearance).len(), LookId::ALL.len());
+
+    fn faces(look: LookId) -> String {
+        format!("@font-face{{font-family:'{}'}}", look.id())
+    }
+    let props = MemoriaAppProps::builder()
+        .initial_ui(today)
+        .look_faces(memoria_ui::LookFaces(faces))
+        .include_styles(false)
+        .build();
+    let mut dom = VirtualDom::new_with_props(MemoriaApp, props);
+    dom.rebuild_in_place();
+    let html = dioxus_ssr::render(&dom);
+    assert!(html.contains("memoria-look-faces"));
+    assert!(html.contains("font-family:'paper'"));
+    assert!(!html.contains("font-family:'arcade'"));
 }
 
 #[test]
@@ -142,17 +187,27 @@ fn titlebar_slot_and_styles_are_optional() {
 }
 
 #[test]
-fn toasts_render_as_status_or_alert() {
+fn toasts_land_in_polite_or_assertive_regions() {
     let mut harness = Harness::new(UiState::default());
     harness.act(|memoria| {
         memoria.toast(ToastTone::Success, "Saved");
         memoria.toast(ToastTone::Error, "Sync failed");
     });
     let html = harness.html();
-    assert!(html.contains(r#"<div class="toast-strip" role="region" aria-label="Notifications">"#));
-    assert!(html.contains(r#"data-tone="success" role="status""#));
-    assert!(html.contains(r#"data-tone="error" role="alert""#));
+    assert!(html.contains(r#"<div class="toast-layer" role="region" aria-label="Notifications">"#));
+    // Two live regions that are always there, so a toast is announced as it lands.
+    let polite = html
+        .find(r#"<div class="toast-strip" aria-live="polite""#)
+        .expect("polite region");
+    let urgent = html
+        .find(r#"<div class="toast-strip" data-urgent="" aria-live="assertive""#)
+        .expect("assertive region");
+    let saved = html.find(r#"data-tone="success""#).unwrap();
+    let failed = html.find(r#"data-tone="error""#).unwrap();
+    assert!(polite < saved && saved < urgent, "confirmations are polite");
+    assert!(urgent < failed, "errors are assertive");
     assert_eq!(count(&html, r#"aria-label="Dismiss""#), 2);
+    assert!(!html.contains("data-leaving"));
 }
 
 #[test]

@@ -1,3 +1,7 @@
+Copyright 2024-2024 The Doto Project Authors (https://github.com/oliverlalan/Doto)
+Copyright 2016 The Space Mono Project Authors (https://github.com/googlefonts/spacemono)
+Copyright 2021 The Pixelify Sans Project Authors (https://github.com/eifetx/Pixelify-Sans)
+Copyright 2020 The Fraunces Project Authors (github.com/undercasetype/Fraunces)
 Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts) DMSans-Italic[opsz,wght].ttf: Copyright 2014 The DM Sans Project Authors (https://github.com/googlefonts/dm-fonts)
 
 This Font Software is licensed under the SIL Open Font License, Version 1.1.

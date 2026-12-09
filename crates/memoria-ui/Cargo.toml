@@ -9,7 +9,7 @@ publish.workspace = true
 
 [dependencies]
 # Renderer-agnostic: no desktop, mobile or web renderer here. Each app picks its own.
-dioxus = { version = "0.7.10", default-features = false, features = ["macro", "html", "signals", "hooks"] }
+dioxus = { version = "0.7.10", default-features = false, features = ["macro", "html", "signals", "hooks", "document"] }
 serde.workspace = true
 
 [dev-dependencies]

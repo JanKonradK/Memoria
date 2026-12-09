@@ -1,11 +1,15 @@
-/* The title bar, copied verbatim from app/src/window-chrome.css. wry 0.53
-   turns on WebView2 non-client regions, so app-region: drag hands the bar to
-   Windows: move, Snap, double-click to maximize, the system menu. */
+/* The frameless top edge, copied verbatim from app/src/window-chrome.css. wry
+   0.53 turns on WebView2 non-client regions, so app-region: drag hands the
+   band to Windows: move, Snap, double-click to maximize, the system menu.
+   Dioxus puts the look on .memoria-root, not <html>: the Classic --shell rule
+   below carries both selectors. */
 
-/* The Windows app's title bar (WindowChrome.tsx): Windows 11's own measures,
-   32px tall with 46px caption buttons. It is drawn at that size whatever the
-   page zoom: --chrome-zoom (set by the desktop bridge) is the zoom's inverse,
-   and index.css offsets the layout by the same --desktop-chrome-h. */
+/* The Windows app's frameless top edge (WindowChrome.tsx): no title strip, no
+   Win32 caption boxes. A drag band the colour of the shell around the page, so
+   nothing seams between it and the rail, with three thin-stroke pill buttons
+   floating in its right corner. It is drawn at the same size whatever the page
+   zoom: --chrome-zoom (set by the desktop bridge) is the zoom's inverse, and
+   index.css offsets the layout by the same --desktop-chrome-h. */
 .window-chrome {
   position: fixed;
   inset: 0 0 auto;
@@ -13,78 +17,110 @@
      window can always be moved, minimized and closed. */
   z-index: 110;
   display: flex;
-  align-items: stretch;
-  height: 32px;
+  align-items: center;
+  justify-content: flex-end;
+  height: 34px;
   zoom: var(--chrome-zoom, 1);
   /* A modal dialog turns pointer events off on the body; the buttons stay live. */
   pointer-events: auto;
   background: var(--backdrop-ground, var(--color-surface-0));
   color: var(--color-dim);
-  font:
-    400 12px/32px 'Segoe UI Variable Text',
-    'Segoe UI',
-    var(--font-body),
-    sans-serif;
   -webkit-user-select: none;
   user-select: none;
   /* Windows moves the window, maximizes it on a double-click and opens its
      menu on a right-click anywhere here but the buttons. */
   -webkit-app-region: drag;
   app-region: drag;
+  transition: color var(--dur-fast) var(--ease-out);
+}
+/* Classic's wide shell wraps the canvas in --shell: the band is the same ground. */
+@media (orientation: landscape) and (min-width: 64rem) {
+  :root[data-look='classic'] .window-chrome,
+  .memoria-root[data-look='classic'] .window-chrome {
+    background: var(--shell, var(--backdrop-ground, var(--color-surface-0)));
+  }
 }
 .window-chrome[data-active] {
   color: var(--color-muted);
 }
-.window-chrome-title {
-  min-width: 0;
-  padding-inline: 16px;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
+/* The buttons run to the window's top and right edges, so a flick into the
+   corner still lands on Close (Fitts's law); the pill is painted inside. */
 .window-chrome-buttons {
   display: flex;
-  margin-left: auto;
+  align-self: stretch;
+  gap: 0;
+  padding-right: 0;
   -webkit-app-region: no-drag;
   app-region: no-drag;
 }
 .window-chrome-buttons button {
+  position: relative;
+  isolation: isolate;
   display: grid;
   place-items: center;
-  width: 46px;
-  height: 32px;
+  width: 40px;
+  height: 100%;
+  border-radius: 0;
+  background: none;
   color: inherit;
-  font:
-    10px/1 'Segoe Fluent Icons',
-    'Segoe MDL2 Assets';
+  transition: color var(--dur-fast) var(--ease-out);
+}
+.window-chrome-buttons button[data-close] {
+  width: 48px;
+}
+/* The visible pill. Only its fill moves; its inset never does. */
+.window-chrome-buttons button::before {
+  content: '';
+  position: absolute;
+  inset: 4px 3px;
+  z-index: -1;
+  border-radius: var(--radius-ui-md);
   transition: background-color var(--dur-fast) var(--ease-out);
 }
-.window-chrome[data-active] .window-chrome-buttons button {
-  color: var(--color-fg);
+.window-chrome-buttons button[data-close]::before {
+  inset: 4px 8px 4px 3px;
+}
+.window-chrome-buttons svg {
+  display: block;
+  width: 12px;
+  height: 12px;
 }
 .window-chrome-buttons button:hover {
-  background: var(--color-fill-3);
+  color: var(--color-fg);
 }
-.window-chrome-buttons button:active {
+.window-chrome-buttons button:hover::before {
   background: var(--color-fill-2);
 }
-/* Windows' own close red, with a white glyph, focused or not. */
-.window-chrome-buttons button[data-close]:hover {
-  background: #c42b1c;
-  color: #fff;
+.window-chrome-buttons button:active::before {
+  background: var(--color-fill-3);
 }
-.window-chrome-buttons button[data-close]:active {
-  background: rgb(196 43 28 / 0.9);
-  color: rgb(255 255 255 / 0.7);
+/* Close warms to a soft danger pill rather than Windows' hard red block. */
+.window-chrome-buttons button[data-close]:hover {
+  color: var(--color-danger-fg);
+}
+.window-chrome-buttons button[data-close]:hover::before {
+  background: color-mix(in oklab, var(--color-danger) 20%, transparent);
+}
+.window-chrome-buttons button[data-close]:active::before {
+  background: color-mix(in oklab, var(--color-danger) 30%, transparent);
 }
 @media (forced-colors: active) {
-  .window-chrome-buttons button:hover {
-    background: Highlight;
+  .window-chrome-buttons button::before {
+    border: 1px solid transparent;
+  }
+  .window-chrome-buttons button:hover,
+  .window-chrome-buttons button[data-close]:hover {
     color: HighlightText;
+  }
+  .window-chrome-buttons button:hover::before,
+  .window-chrome-buttons button[data-close]:hover::before {
+    background: Highlight;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .window-chrome-buttons button {
+  .window-chrome,
+  .window-chrome-buttons button,
+  .window-chrome-buttons button::before {
     transition: none;
   }
 }

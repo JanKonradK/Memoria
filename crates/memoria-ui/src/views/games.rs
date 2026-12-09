@@ -130,7 +130,7 @@ pub fn GameDetail(game: GameView, tab: GameTab) -> Element {
                     }
                 },
             }
-            div { id: panel, class: "game-tabpanel", role: "tabpanel", aria_label: tab.label(),
+            div { id: panel, class: "game-tabpanel", role: "region", aria_label: tab.label(),
                 match tab {
                     GameTab::Track => rsx! { TrackTab { game: game.clone() } },
                     GameTab::Quests => rsx! { ItemsTab { game: game.clone(), kinds: vec![BacklogKind::Story, BacklogKind::Quest] } },

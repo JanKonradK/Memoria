@@ -1,5 +1,6 @@
-//! The title bar (WindowChrome.tsx) and the frameless window's resize edges.
-//! `app-region: drag` hands the bar to Windows; the mouse-down fallback moves
+//! The frameless top edge (WindowChrome.tsx) and the window's resize edges: a
+//! drag band with three thin caption pills, no title strip.
+//! `app-region: drag` hands the band to Windows; the mouse-down fallback moves
 //! the window where a WebView2 runtime lacks non-client region support.
 
 use dioxus::desktop::window;
@@ -8,15 +9,51 @@ use dioxus::prelude::*;
 
 use crate::window::{Edge, is_double_press};
 
-/// Segoe Fluent Icons, as DESKTOP_CHROME_GLYPHS in app/src/desktop-host.ts.
-const MINIMIZE: &str = "\u{E921}";
-const MAXIMIZE: &str = "\u{E922}";
-const RESTORE: &str = "\u{E923}";
-const CLOSE: &str = "\u{E8BB}";
+/// The caption glyphs (CaptionGlyph.tsx).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Glyph {
+    Minimize,
+    Maximize,
+    Restore,
+    Close,
+}
+
+/// Thin strokes on a 12px grid, so a 1.4px line lands crisp.
+#[component]
+pub fn CaptionGlyph(kind: Glyph) -> Element {
+    rsx! {
+        svg {
+            width: "12",
+            height: "12",
+            view_box: "0 0 12 12",
+            fill: "none",
+            stroke: "currentColor",
+            stroke_width: "1.4",
+            stroke_linecap: "round",
+            stroke_linejoin: "round",
+            "aria-hidden": "true",
+            "focusable": "false",
+            match kind {
+                Glyph::Minimize => rsx! {
+                    path { d: "M2.5 6h7" }
+                },
+                Glyph::Maximize => rsx! {
+                    rect { x: "2.5", y: "2.5", width: "7", height: "7", rx: "1.75" }
+                },
+                Glyph::Restore => rsx! {
+                    rect { x: "2.25", y: "4", width: "5.75", height: "5.75", rx: "1.5" }
+                    path { d: "M4.25 2.25h3.75a1.75 1.75 0 0 1 1.75 1.75v3.75" }
+                },
+                Glyph::Close => rsx! {
+                    path { d: "m3 3 6 6m0-6-6 6" }
+                },
+            }
+        }
+    }
+}
 
 #[component]
 pub fn WindowChrome(
-    title: String,
     maximized: bool,
     focused: bool,
     on_minimize: EventHandler,
@@ -43,7 +80,6 @@ pub fn WindowChrome(
                     window().drag();
                 }
             },
-            span { class: "window-chrome-title", "aria-hidden": "true", "{title}" }
             div { class: "window-chrome-buttons",
                 button {
                     r#type: "button",
@@ -52,7 +88,7 @@ pub fn WindowChrome(
                     "data-chrome": "minimize",
                     onmousedown: keep,
                     onclick: move |_| on_minimize.call(()),
-                    span { "aria-hidden": "true", {MINIMIZE} }
+                    CaptionGlyph { kind: Glyph::Minimize }
                 }
                 button {
                     r#type: "button",
@@ -61,7 +97,7 @@ pub fn WindowChrome(
                     "data-chrome": "maximize",
                     onmousedown: keep,
                     onclick: move |_| on_toggle_maximize.call(()),
-                    span { "aria-hidden": "true", {if maximized { RESTORE } else { MAXIMIZE }} }
+                    CaptionGlyph { kind: if maximized { Glyph::Restore } else { Glyph::Maximize } }
                 }
                 button {
                     r#type: "button",
@@ -71,14 +107,14 @@ pub fn WindowChrome(
                     "data-chrome": "close",
                     onmousedown: keep,
                     onclick: move |_| on_close.call(()),
-                    span { "aria-hidden": "true", {CLOSE} }
+                    CaptionGlyph { kind: Glyph::Close }
                 }
             }
         }
     }
 }
 
-/// Thin handles on every edge and corner; tao resizes from each.
+/// Handles on every edge and corner; tao resizes from each.
 #[component]
 pub fn ResizeEdges() -> Element {
     rsx! {
@@ -94,5 +130,27 @@ pub fn ResizeEdges() -> Element {
                 },
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn glyph(kind: Glyph) -> String {
+        dioxus_ssr::render_element(rsx! {
+            CaptionGlyph { kind }
+        })
+    }
+
+    #[test]
+    fn caption_glyphs_are_thin_twelve_pixel_strokes() {
+        for kind in [Glyph::Minimize, Glyph::Maximize, Glyph::Restore, Glyph::Close] {
+            let svg = glyph(kind);
+            assert!(svg.contains("viewBox=\"0 0 12 12\""), "{svg}");
+            assert!(svg.contains("stroke-width=\"1.4\""), "{svg}");
+            assert!(svg.contains("stroke-linecap=\"round\""), "{svg}");
+        }
+        assert!(glyph(Glyph::Restore).contains("<rect"));
     }
 }

@@ -119,7 +119,7 @@
   --dur-base: var(--dur-3);
   --dur-slow: var(--dur-4);
   --stagger: 40ms;
-  --desktop-chrome-h: 32px;
+  --desktop-chrome-h: 34px;
 
   --focus-ring-color: var(--color-accent);
   --focus-ring-width: 2px;
@@ -276,15 +276,4 @@ input {
 :focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: var(--focus-ring-offset);
-}
-@keyframes checkPop {
-  from {
-    transform: scale(0.85);
-    opacity: 0;
-  }
-}
-.check-pop {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: checkPop 160ms var(--ease-enter);
 }

@@ -32,9 +32,9 @@ fn settings(section: SettingsSection) -> UiState {
 fn calendar_has_a_mode_switch_and_game_filter_pills() {
     let html = render(calendar(CalendarMode::Soonest));
     assert!(html.contains(r#"<h1 id="calendar-title" tabindex="-1">Calendar</h1>"#));
-    assert!(html.contains(r#"role="tablist" aria-label="Calendar view""#));
-    assert!(html.contains(r#"data-value="soonest" aria-selected="true""#));
-    assert!(html.contains(r#"data-value="timeline" aria-selected="false""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Calendar view""#));
+    assert!(html.contains(r#"data-value="soonest" aria-checked="true""#));
+    assert!(html.contains(r#"data-value="timeline" aria-checked="false""#));
     assert!(html.contains(r#"<div class="cal-filters" role="group" aria-label="Games shown">"#));
     assert_eq!(count(&html, r#"class="pill cal-filter""#), 4);
     assert!(html.contains(r#"aria-pressed="true">All</button>"#));
@@ -115,12 +115,12 @@ fn game_detail_has_tabs_and_a_tabpanel() {
     assert!(html.contains(r#"class="roster-row" data-game="hsr" aria-current="true""#));
     assert!(html.contains(r#"<h2 id="game-hsr-title">Honkai: Star Rail</h2>"#));
     assert!(html.contains(r#"class="game-detail-back" aria-label="Back to games""#));
-    assert!(html.contains(r#"role="tablist" aria-label="Honkai: Star Rail sections""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Honkai: Star Rail sections""#));
     for tab in GameTab::ALL {
         assert!(html.contains(&format!(r#"data-value="{}""#, tab.id())));
     }
-    assert!(html.contains(r#"data-value="track" aria-selected="true""#));
-    assert!(html.contains(r#"role="tabpanel" aria-label="Track""#));
+    assert!(html.contains(r#"data-value="track" aria-checked="true""#));
+    assert!(html.contains(r#"role="region" aria-label="Track""#));
 }
 
 #[test]
@@ -180,7 +180,7 @@ fn backlog_has_search_kind_filter_and_progress_popover() {
     let html = render(on(Tab::Backlog));
     assert!(html.contains(r#"<div class="backlog-tools" role="search">"#));
     assert!(html.contains(r#"type="search" placeholder="Search" aria-label="Search backlog""#));
-    assert!(html.contains(r#"role="tablist" aria-label="Kind""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Kind""#));
     assert!(html.contains(
         r#"class="popover-trigger" aria-haspopup="dialog" aria-expanded="false" aria-controls="popover-progress""#
     ));
@@ -276,17 +276,24 @@ fn appearance_offers_all_eight_looks_theme_and_palettes() {
             look.id()
         );
     }
-    assert!(html.contains(r#"class="look-card" data-look="paper" aria-pressed="true""#));
-    assert_eq!(
-        count(&html, r#"class="look-card" data-look="classic" aria-pressed="false""#),
-        1
+    // Each card's opening tag: its look, the roster's first two games as its coin, its state.
+    let card = |look: &str| {
+        let at = html.find(&format!(r#"class="look-card" data-look="{look}""#)).unwrap();
+        html[at..at + html[at..].find('>').unwrap()].to_string()
+    };
+    let paper = card("paper");
+    assert!(
+        paper.contains(r#"style="--logo-a: #"#) && paper.contains("; --logo-b: #"),
+        "{paper}"
     );
-    assert!(html.contains(r#"role="tablist" aria-label="Theme""#));
+    assert!(paper.contains(r#"aria-pressed="true""#), "{paper}");
+    assert!(card("classic").contains(r#"aria-pressed="false""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Theme""#));
     assert!(html.contains(r#"<div class="palette-grid" role="group" aria-label="Palette">"#));
     assert_eq!(count(&html, r#"class="palette-swatch""#), PaletteId::ALL.len());
     assert!(html.contains(r#"data-palette="gruvbox" aria-pressed="true""#));
-    assert!(html.contains(r#"role="tablist" aria-label="Detail""#));
-    assert!(html.contains(r#"role="tablist" aria-label="Navigation""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Detail""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Navigation""#));
 }
 
 #[test]
@@ -323,8 +330,8 @@ fn reminders_show_lead_time_and_quiet_hours() {
     assert!(
         html.contains(r#"aria-checked="true"><span class="switch-text"><span class="switch-label">Reminders</span>"#)
     );
-    assert!(html.contains(r#"role="tablist" aria-label="Reminder lead time""#));
-    assert!(html.contains(r#"data-value="15" aria-selected="true""#));
+    assert!(html.contains(r#"role="radiogroup" aria-label="Reminder lead time""#));
+    assert!(html.contains(r#"data-value="15" aria-checked="true""#));
     assert!(html.contains(r#"type="time" value="23:00""#));
     assert!(html.contains(r#"type="time" value="08:00""#));
 }

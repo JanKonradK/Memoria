@@ -34,7 +34,7 @@ pub mod styles;
 pub mod views;
 
 pub use model::{Intent, Snapshot};
-pub use shell::{DEMO_NOW, Memoria, MemoriaApp, use_memoria};
+pub use shell::{DEMO_NOW, LookFaces, Memoria, MemoriaApp, use_memoria};
 pub use state::{
     ActionsHandle, DemoDataset, Dispatch, LocalActions, LookId, MemoriaActions, PaletteId, Tab, Theme, ThemeMode,
     UiAction, UiState,

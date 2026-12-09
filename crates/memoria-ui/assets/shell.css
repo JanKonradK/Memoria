@@ -1,7 +1,8 @@
 /* The shell: the root, the optional title bar, the navigation and the toast
    strip. The navigation is one element: a rail down the left on a landscape
    screen (PC, phone on its side), a dock floating over the bottom edge on a
-   portrait one (phone, upright tablet). `data-nav` forces either. */
+   portrait one (phone, upright tablet). `data-nav` forces either; the shell
+   writes the outcome to `data-nav-resolved`. */
 
 .memoria-root {
   min-height: 100dvh;
@@ -40,6 +41,8 @@
 .app-main {
   min-width: 0;
   padding: 0 clamp(16px, 3vw, 40px) 2.5rem;
+  /* A place arriving (main is keyed on the tab, so each one is new). */
+  animation: fadeIn var(--dur-2) var(--ease-enter);
 }
 
 .page {
@@ -103,8 +106,13 @@
   letter-spacing: var(--label-tracking, normal);
   text-transform: var(--label-case, none);
   transition:
-    background var(--dur-2),
-    color var(--dur-2);
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.nav-item:active {
+  transform: scale(0.96);
 }
 
 .nav-item:hover {
@@ -131,16 +139,18 @@
   line-height: 1.15rem;
 }
 
-/* Dock: the same element floating over the bottom edge. */
-.memoria-root[data-nav='dock'] .app-frame {
+/* Dock: the same element floating over the bottom edge. The shell resolves
+   `data-nav` (a forced layout, or Auto by orientation) into one
+   `data-nav-resolved`, so these rules are written once. */
+.memoria-root[data-nav-resolved='dock'] .app-frame {
   grid-template-columns: minmax(0, 1fr);
 }
 
-.memoria-root[data-nav='dock'] .app-main {
+.memoria-root[data-nav-resolved='dock'] .app-main {
   padding-bottom: calc(var(--dock-h) + 1.5rem + env(safe-area-inset-bottom));
 }
 
-.memoria-root[data-nav='dock'] .app-nav {
+.memoria-root[data-nav-resolved='dock'] .app-nav {
   position: fixed;
   inset: auto calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
     calc(8px + env(safe-area-inset-left));
@@ -151,85 +161,35 @@
   border: 1px solid var(--dock-edge, var(--color-line));
   border-radius: var(--dock-radius, 26px);
   background: var(--dock-fill, color-mix(in srgb, var(--color-surface-1) 86%, transparent));
+  -webkit-backdrop-filter: var(--dock-blur, blur(18px) saturate(1.25));
   backdrop-filter: var(--dock-blur, blur(18px) saturate(1.25));
   box-shadow: var(--dock-shadow, var(--shadow-float));
 }
 
-.memoria-root[data-nav='dock'] .nav-mark {
+.memoria-root[data-nav-resolved='dock'] .nav-mark {
   display: none;
 }
 
-.memoria-root[data-nav='dock'] .nav-places {
+.memoria-root[data-nav-resolved='dock'] .nav-places {
   flex: 1;
   flex-direction: row;
   justify-content: space-around;
 }
 
-.memoria-root[data-nav='dock'] .nav-places > li:last-child {
+.memoria-root[data-nav-resolved='dock'] .nav-places > li:last-child {
   margin-top: 0;
 }
 
-.memoria-root[data-nav='dock'] .nav-item {
+.memoria-root[data-nav-resolved='dock'] .nav-item {
   width: auto;
   min-width: 3.5rem;
   border-radius: var(--dock-pill-radius, 999px);
 }
 
-.memoria-root[data-nav='dock'] .nav-item[aria-current='page'] {
+.memoria-root[data-nav-resolved='dock'] .nav-item[aria-current='page'] {
   border-color: var(--dock-pill-edge, transparent);
   background: var(--dock-pill, color-mix(in srgb, var(--color-accent) 24%, transparent));
   color: var(--dock-pill-fg, var(--color-fg));
-}
-
-@media (orientation: portrait) {
-  .memoria-root[data-nav='auto'] .app-frame {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .memoria-root[data-nav='auto'] .app-main {
-    padding-bottom: calc(var(--dock-h) + 1.5rem + env(safe-area-inset-bottom));
-  }
-
-  .memoria-root[data-nav='auto'] .app-nav {
-    position: fixed;
-    inset: auto calc(8px + env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom))
-      calc(8px + env(safe-area-inset-left));
-    z-index: 30;
-    flex-direction: row;
-    height: var(--dock-h);
-    padding: 0 0.5rem;
-    border: 1px solid var(--dock-edge, var(--color-line));
-    border-radius: var(--dock-radius, 26px);
-    background: var(--dock-fill, color-mix(in srgb, var(--color-surface-1) 86%, transparent));
-    backdrop-filter: var(--dock-blur, blur(18px) saturate(1.25));
-    box-shadow: var(--dock-shadow, var(--shadow-float));
-  }
-
-  .memoria-root[data-nav='auto'] .nav-mark {
-    display: none;
-  }
-
-  .memoria-root[data-nav='auto'] .nav-places {
-    flex: 1;
-    flex-direction: row;
-    justify-content: space-around;
-  }
-
-  .memoria-root[data-nav='auto'] .nav-places > li:last-child {
-    margin-top: 0;
-  }
-
-  .memoria-root[data-nav='auto'] .nav-item {
-    width: auto;
-    min-width: 3.5rem;
-    border-radius: var(--dock-pill-radius, 999px);
-  }
-
-  .memoria-root[data-nav='auto'] .nav-item[aria-current='page'] {
-    border-color: var(--dock-pill-edge, transparent);
-    background: var(--dock-pill, color-mix(in srgb, var(--color-accent) 24%, transparent));
-    color: var(--dock-pill-fg, var(--color-fg));
-  }
 }
 
 @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
@@ -239,8 +199,8 @@
   }
 }
 
-/* Toasts */
-.toast-strip {
+/* Toasts: two persistent live regions in one corner, notes then errors. */
+.toast-layer {
   position: fixed;
   right: 1rem;
   bottom: calc(1rem + env(safe-area-inset-bottom));
@@ -251,15 +211,23 @@
   pointer-events: none;
 }
 
-.memoria-root[data-nav='dock'] .toast-strip {
+.toast-strip {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.toast-strip:empty {
+  display: none;
+}
+
+.memoria-root[data-nav-resolved='dock'] .toast-layer {
   bottom: calc(var(--dock-h) + 1.25rem + env(safe-area-inset-bottom));
 }
 
 @media (orientation: portrait) {
-  .memoria-root[data-nav='auto'] .toast-strip {
+  .memoria-root[data-nav-resolved='dock'] .toast-layer {
     right: 50%;
     transform: translateX(50%);
-    bottom: calc(var(--dock-h) + 1.25rem + env(safe-area-inset-bottom));
   }
 }
 
@@ -274,7 +242,13 @@
   box-shadow: var(--shadow-float);
   font-size: var(--text-meta);
   pointer-events: auto;
-  animation: sheet-rise var(--dur-3) var(--ease-move);
+  animation: sheet-rise var(--dur-3) var(--ease-enter);
+}
+
+/* Dismissed: it fades for --dur-1, then the shell removes it. */
+.toast[data-leaving] {
+  pointer-events: none;
+  animation: fadeOut var(--dur-1) var(--ease-exit) forwards;
 }
 
 .toast[data-tone='error'] {

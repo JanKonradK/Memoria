@@ -128,7 +128,7 @@ fn switch_is_a_switch_role() {
 }
 
 #[test]
-fn segmented_control_selects_one_tab() {
+fn segmented_control_is_a_radio_group() {
     let html = render(|| {
         rsx! {
             SegmentedControl {
@@ -140,9 +140,24 @@ fn segmented_control_selects_one_tab() {
             }
         }
     });
-    assert!(html.contains(r#"<div class="segmented" role="tablist" aria-label="View" data-layout="fill">"#));
-    assert!(html.contains(r#"role="tab" data-value="steps" aria-selected="false" tabindex="-1">Steps</button>"#));
-    assert!(html.contains(r#"role="tab" data-value="games" aria-selected="true" tabindex="0">Games</button>"#));
+    assert!(html.contains(r#"<div class="segmented" role="radiogroup" aria-label="View" data-layout="fill">"#));
+    assert!(html.contains(r#"role="radio" data-value="steps" aria-checked="false" tabindex="-1">Steps</button>"#));
+    assert!(html.contains(r#"role="radio" data-value="games" aria-checked="true" tabindex="0">Games</button>"#));
+    assert!(!html.contains("aria-selected"), "a radio is checked, not selected");
+    // The sliding plate waits for a measurement, which a page without layout never gives.
+    assert!(!html.contains("ui-pill-thumb"));
+}
+
+#[test]
+fn segmented_control_keys_wrap_round() {
+    assert_eq!(segmented_step(&Key::ArrowRight, 0, 3), Some(1));
+    assert_eq!(segmented_step(&Key::ArrowDown, 2, 3), Some(0), "wraps forward");
+    assert_eq!(segmented_step(&Key::ArrowLeft, 0, 3), Some(2), "wraps back");
+    assert_eq!(segmented_step(&Key::ArrowUp, 1, 3), Some(0));
+    assert_eq!(segmented_step(&Key::Home, 2, 3), Some(0));
+    assert_eq!(segmented_step(&Key::End, 0, 3), Some(2));
+    assert_eq!(segmented_step(&Key::Enter, 0, 3), None);
+    assert_eq!(segmented_step(&Key::ArrowRight, 0, 0), None);
 }
 
 #[test]
@@ -181,7 +196,7 @@ fn game_avatar_is_decorative_unless_asked() {
             GameAvatar { game: game(), decorative: false }
         }
     });
-    assert!(html.contains(r#"<span class="game-avatar" data-game="hsr" aria-hidden="true" style="--logo-a: #8c7cf0; --logo-b: #f2c46d; --avatar-size: 40px; --avatar-font: 16px"><span class="game-avatar-initials">HS</span></span>"#));
+    assert!(html.contains(r#"<span class="game-avatar" data-game="hsr" aria-hidden="true" style="--logo-a: #8c7cf0; --logo-b: #f2c46d; --logo-on-a: #0a0a0b; --avatar-size: 40px; --avatar-font: 16px"><span class="game-avatar-initials">HS</span></span>"#));
     assert!(html.contains(r#"role="img" aria-label="Honkai: Star Rail""#));
 }
 

@@ -1,5 +1,6 @@
 //! The snip overlay: the second window's root. Drag a region over the dimmed
-//! screen; release sends it to the main window, Escape cancels. Signals do not
+//! screen (the pointer is captured, so the drag survives leaving the window);
+//! release sends it to the main window, Escape cancels. Signals do not
 //! cross VirtualDoms, so it reports over a channel the main window drains.
 
 use dioxus::desktop::use_window;
@@ -23,6 +24,12 @@ impl PartialEq for SnipProps {
     fn eq(&self, other: &Self) -> bool {
         self.origin == other.origin && self.events.same_receiver(&other.events)
     }
+}
+
+/// Captures `pointer` to the overlay's root, so the drag is never lost to the
+/// edge of the window or a fast flick.
+pub fn capture_script(pointer: i32) -> String {
+    format!("try {{ document.querySelector('.snip-root').setPointerCapture({pointer}); }} catch (_) {{}}")
 }
 
 #[allow(non_snake_case)]
@@ -49,6 +56,10 @@ pub fn SnipOverlay(props: SnipProps) -> Element {
     });
     let drag = start().zip(end());
     let selection = drag.map(|(a, b)| drag_rect(a, b));
+    let mut reset = move || {
+        start.set(None);
+        end.set(None);
+    };
     let commit = move || match start().zip(end()) {
         Some((a, b)) => finish.call(Some((a.0, a.1, b.0, b.1))),
         None => finish.call(None),
@@ -67,32 +78,38 @@ pub fn SnipOverlay(props: SnipProps) -> Element {
                 Key::Enter if drag.is_some() => commit(),
                 _ => {}
             },
-            onmousedown: move |event| {
+            // Pointer events with capture: the drag keeps following the
+            // pointer wherever it goes until it is released, and a lost
+            // capture (another window, a cancelled touch) starts over.
+            onpointerdown: move |event| {
                 if event.trigger_button() != Some(MouseButton::Primary) {
                     return;
                 }
                 let point = event.client_coordinates();
                 start.set(Some((point.x, point.y)));
                 end.set(Some((point.x, point.y)));
+                document::eval(&capture_script(event.pointer_id()));
             },
-            onmousemove: move |event| {
+            onpointermove: move |event| {
                 if start.peek().is_some() {
                     let point = event.client_coordinates();
                     end.set(Some((point.x, point.y)));
                 }
             },
-            onmouseup: move |event| {
+            onpointerup: move |event| {
+                if start.peek().is_none() {
+                    return;
+                }
                 let point = event.client_coordinates();
                 end.set(Some((point.x, point.y)));
                 match start().map(|a| drag_to_screen(a, (point.x, point.y), 1.0, (0, 0))) {
                     Some(Some(_)) => commit(),
                     // A click, not a drag: start again.
-                    _ => {
-                        start.set(None);
-                        end.set(None);
-                    }
+                    _ => reset(),
                 }
             },
+            onpointercancel: move |_| reset(),
+            onlostpointercapture: move |_| reset(),
             match selection {
                 Some((left, top, width, height)) => rsx! {
                     div {
@@ -108,7 +125,7 @@ pub fn SnipOverlay(props: SnipProps) -> Element {
                 button {
                     r#type: "button",
                     "data-snip": "cancel",
-                    onmousedown: move |event| event.stop_propagation(),
+                    onpointerdown: move |event| event.stop_propagation(),
                     onclick: move |_| finish.call(None),
                     "Cancel (Esc)"
                 }

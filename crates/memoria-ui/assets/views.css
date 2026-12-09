@@ -654,6 +654,10 @@
   display: flex;
   gap: 0.25rem;
   overflow-x: auto;
+  scrollbar-width: none;
+  /* A row that scrolls fades at its edges, so a cut-off section reads as more. */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 22px), transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 22px), transparent);
 }
 
 @media (min-width: 52rem) {
@@ -661,6 +665,9 @@
     position: sticky;
     top: 5rem;
     flex-direction: column;
+    overflow: visible;
+    -webkit-mask-image: none;
+    mask-image: none;
   }
 }
 
@@ -674,6 +681,14 @@
   font-weight: 600;
   text-align: left;
   white-space: nowrap;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
+}
+
+.settings-menu-item:hover {
+  background: var(--color-fill-2);
+  color: var(--color-fg-soft);
 }
 
 .settings-menu-item[aria-current='page'] {
@@ -682,17 +697,27 @@
   color: var(--color-fg);
 }
 
+/* Settings sits on the page ground like Today: no card, a hairline between
+   rows. A section settles in when it is chosen; no fill mode, so a missed
+   animation never hides it. */
 .settings-pane {
   display: grid;
-  gap: 0.25rem;
-  padding: 1rem 1.25rem;
-  border: 1px solid var(--color-line);
-  border-radius: var(--radius-ui-card);
-  background: var(--color-surface-1);
+  gap: 0;
+  min-width: 0;
+  animation: paneArrive var(--dur-base) var(--ease-out);
+}
+
+@keyframes paneArrive {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
 }
 
 .settings-pane-title {
-  margin: 0 0 0.5rem;
+  margin: 0;
+  padding-bottom: 0.75rem;
+  border-bottom: 1px solid var(--color-line);
   font-family: var(--font-display, var(--font-body));
   font-size: var(--text-heading);
   font-weight: var(--display-weight, 700);
@@ -700,8 +725,8 @@
 }
 
 .settings-block {
-  padding: 0.75rem 0;
-  border-top: 1px solid var(--color-line-hairline);
+  padding: 0.875rem 0;
+  border-bottom: 1px solid var(--color-line-hairline);
 }
 
 .settings-row {
@@ -765,7 +790,8 @@
   width: 1.2rem;
   height: 1.2rem;
   border-radius: var(--avatar-radius, 30%);
-  background: linear-gradient(135deg, #8c7cf0 0 55%, #f2c46d 55%);
+  /* The player's own first two games, so a card previews their roster. */
+  background: linear-gradient(135deg, var(--logo-a, #8c7cf0) 0 55%, var(--logo-b, #f2c46d) 55%);
 }
 
 .look-preview-lines {

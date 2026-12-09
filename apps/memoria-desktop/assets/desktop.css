@@ -1,15 +1,13 @@
-/* The desktop shell's own pieces around memoria-ui: names the window chrome
-   and the shell controls read (memoria-ui calls them differently), the
-   title bar slot at Windows' 32px, the check-run shell controls and the
-   frameless window's resize edges. Unlayered, so it sits over memoria-ui's
-   layers; it sets custom properties and desktop-only classes, never resets. */
+/* The desktop shell's own pieces around memoria-ui: names the shell controls
+   read (memoria-ui calls them differently), the title bar slot at the
+   frameless band's 34px, the check-run shell controls and the frameless
+   window's resize edges. Motion and radii come from memoria-ui's tokens.
+   Unlayered, so it sits over memoria-ui's layers; it sets custom properties
+   and desktop-only classes, never resets. */
 
 .memoria-root {
-  --titlebar-h: 32px;
-  --dur-fast: var(--dur-2);
-  --ease-out: var(--ease-move);
-  --radius-ui-full: 999px;
-  --radius-ui-lg: 12px;
+  --titlebar-h: 34px;
+  --desktop-chrome-h: 34px;
   --text-label: 0.75rem;
   --control-h-sm: 2rem;
   --color-ok-fg: var(--color-ok);
@@ -101,60 +99,59 @@
   background: var(--color-line);
 }
 
-/* Glass: the title bar frosts what scrolls under it, as the dock does. */
+/* Glass: the title bar frosts what scrolls under it, as the page bar does,
+   through the one --bar-blur the touch / reduced-transparency switch turns off. */
 [data-look='glass'] .window-chrome {
   background: color-mix(in srgb, var(--color-surface-0) 72%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.4);
-  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: var(--bar-blur, none);
+  backdrop-filter: var(--bar-blur, none);
 }
 
-/* A frameless window's own resize edges, under the title bar's buttons. */
+/* A frameless window's own resize edges: 8px bands and 14px corners, wide
+   enough to catch on the first try. The top band stays clear of the caption
+   buttons, which run to the window's top-right corner (Fitts's law). */
 .resize-edge {
   position: fixed;
   z-index: 120;
 }
 .resize-edge.n,
 .resize-edge.s {
-  left: 8px;
-  right: 8px;
-  height: 5px;
+  left: 14px;
+  right: 14px;
+  height: 8px;
   cursor: ns-resize;
 }
 .resize-edge.e,
 .resize-edge.w {
-  top: 8px;
-  bottom: 8px;
-  width: 5px;
+  top: 14px;
+  bottom: 14px;
+  width: 8px;
   cursor: ew-resize;
 }
 .resize-edge.n {
   top: 0;
+  right: 128px;
 }
 .resize-edge.s {
   bottom: 0;
 }
 .resize-edge.e {
   right: 0;
+  top: 34px;
 }
 .resize-edge.w {
   left: 0;
 }
-.resize-edge.ne,
 .resize-edge.nw,
 .resize-edge.se,
 .resize-edge.sw {
-  width: 10px;
-  height: 10px;
+  width: 14px;
+  height: 14px;
 }
 .resize-edge.nw {
   top: 0;
   left: 0;
   cursor: nwse-resize;
-}
-.resize-edge.ne {
-  top: 0;
-  right: 0;
-  cursor: nesw-resize;
 }
 .resize-edge.sw {
   bottom: 0;
@@ -166,11 +163,7 @@
   bottom: 0;
   cursor: nwse-resize;
 }
-/* The top edge stays clear of the caption buttons. */
-.resize-edge.n,
-.resize-edge.ne {
-  right: 138px;
-}
+/* The top-right corner belongs to Close. */
 .resize-edge.ne {
   display: none;
 }

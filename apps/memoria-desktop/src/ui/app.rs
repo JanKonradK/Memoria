@@ -16,7 +16,7 @@ use futures_channel::mpsc::{UnboundedSender, unbounded};
 use futures_util::StreamExt;
 
 use dioxus::desktop::tao::window::Theme as WindowTheme;
-use memoria_ui::{ActionsHandle, MemoriaActions, MemoriaApp, Theme};
+use memoria_ui::{ActionsHandle, LookFaces, MemoriaActions, MemoriaApp, Theme};
 
 use crate::assets;
 use crate::backend::Backend;
@@ -267,11 +267,9 @@ pub fn App() -> Element {
         }
     };
     let state = shell.read();
-    let title = env.title();
     let checks = env.instance.is_some();
     let titlebar = rsx! {
         WindowChrome {
-            title: title.clone(),
             maximized: maximized(),
             focused: focused(),
             on_minimize: minimize.clone(),
@@ -297,6 +295,8 @@ pub fn App() -> Element {
                 titlebar,
                 // The window's <head> already carries the stylesheet.
                 include_styles: false,
+                // A look's faces arrive with the look (or its preview card).
+                look_faces: LookFaces(assets::look_faces),
             }
             if !maximized() { ResizeEdges {} }
             // A named check instance shows every shell capability for CDP to press.

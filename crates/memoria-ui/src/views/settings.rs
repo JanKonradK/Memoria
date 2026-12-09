@@ -36,19 +36,35 @@ pub fn SettingsView() -> Element {
                         }
                     }
                 }
-                section { class: "settings-pane", "data-section": section.id(), aria_labelledby: heading.clone(),
-                    h2 { id: heading, class: "settings-pane-title", "{section.label()}" }
-                    match section {
-                        SettingsSection::Appearance => rsx! { AppearancePane {} },
-                        SettingsSection::Sync => rsx! { SyncPane {} },
-                        SettingsSection::Reminders => rsx! { RemindersPane {} },
-                        SettingsSection::Backup => rsx! { BackupPane {} },
-                        SettingsSection::Connectors => rsx! { ConnectorsPane {} },
+                // Keyed on the section: a newly chosen one is a new pane, so it arrives (paneArrive).
+                for section in std::iter::once(section) {
+                    section {
+                        key: "{section.id()}",
+                        class: "settings-pane",
+                        "data-section": section.id(),
+                        aria_labelledby: heading.clone(),
+                        h2 { id: heading.clone(), class: "settings-pane-title", "{section.label()}" }
+                        match section {
+                            SettingsSection::Appearance => rsx! { AppearancePane {} },
+                            SettingsSection::Sync => rsx! { SyncPane {} },
+                            SettingsSection::Reminders => rsx! { RemindersPane {} },
+                            SettingsSection::Backup => rsx! { BackupPane {} },
+                            SettingsSection::Connectors => rsx! { ConnectorsPane {} },
+                        }
                     }
                 }
             }
         }
     }
+}
+
+/// The coin a look card previews: the player's first two games' colours, or
+/// none (the card's own default) on an empty roster.
+pub fn look_card_logos(data: &Snapshot) -> Option<String> {
+    let mut games = data.games.iter();
+    let first = games.next()?;
+    let second = games.next().map_or(first.accent.as_str(), |game| game.color.as_str());
+    Some(format!("--logo-a: {}; --logo-b: {second}", first.color))
 }
 
 /// Every look as a card wearing that look, then theme, palette, detail and navigation.
@@ -57,6 +73,7 @@ pub fn AppearancePane() -> Element {
     let memoria = use_memoria();
     let ui = memoria.ui.read().clone();
     let preview_theme = ui.theme.resolve(Theme::Dark);
+    let logos = look_card_logos(&memoria.data.read());
     rsx! {
         div { class: "settings-block",
             h3 { "Look" }
@@ -67,6 +84,7 @@ pub fn AppearancePane() -> Element {
                         r#type: "button",
                         class: "look-card",
                         "data-look": look.id(),
+                        style: logos.clone(),
                         aria_pressed: aria_bool(look == ui.look),
                         onclick: move |_| memoria.ui(UiAction::SetLook(look)),
                         span { class: "look-preview", aria_hidden: "true",

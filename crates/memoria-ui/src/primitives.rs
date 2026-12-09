@@ -6,6 +6,7 @@ use dioxus::prelude::*;
 use crate::format::{Millis, Tone, clock, countdown, percent};
 use crate::model::GameView;
 use crate::state::Choice;
+use crate::styles::on_color;
 
 /// `"true"` / `"false"`: ARIA states are strings, not HTML booleans.
 pub fn aria_bool(value: bool) -> &'static str {
@@ -147,7 +148,10 @@ pub fn Badge(#[props(into)] kind: String, #[props(into, default)] class: String,
 }
 
 /// A modal panel: a bottom sheet on a phone, a centred card on a wide window.
-/// Escape, the close button and a press on the backdrop all close it.
+/// Escape, the close button and a press on the backdrop all close it, after a
+/// short exit (`--dur-1`, none under reduced motion). Focus moves in on open,
+/// Tab and Shift+Tab stay inside, and on close focus returns to whatever
+/// opened it (nested sheets each remember their own opener).
 #[component]
 pub fn Sheet(
     open: bool,
@@ -161,15 +165,93 @@ pub fn Sheet(
     if !open {
         return rsx! {};
     }
+    rsx! {
+        SheetPanel { title, on_close, class, hide_title, footer, {children} }
+    }
+}
+
+/// Waits out the exit, so `data-state="closed"` plays before the sheet goes:
+/// `--dur-1`, or nothing under reduced motion. Done in the page, so it needs
+/// no async runtime of the shell's own; without a page it resolves at once.
+pub(crate) const EXIT_WAIT: &str = "const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches; \
+    const root = document.querySelector('.memoria-root') || document.documentElement; \
+    const ms = reduce ? 0 : parseFloat(getComputedStyle(root).getPropertyValue('--dur-1')) || 120; \
+    await new Promise((done) => setTimeout(done, ms)); return true;";
+
+/// Remembers the opener on `window.__memoriaFocusStack`, moves focus into the
+/// sheet and keeps Tab inside the topmost one.
+fn sheet_arm_script(id: &str) -> String {
+    format!(
+        "const id = {id:?}; const sheet = document.getElementById(id); if (!sheet) return; \
+         const stack = (window.__memoriaFocusStack ||= []); stack.push(document.activeElement); \
+         const traps = (window.__memoriaSheetTraps ||= {{}}); \
+         if (traps[id]) document.removeEventListener('keydown', traps[id], true); \
+         const focusable = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])'; \
+         const trap = (event) => {{ \
+           if (event.key !== 'Tab' || !sheet.isConnected) return; \
+           const open = document.querySelectorAll('.sheet[role=dialog]'); \
+           if (open[open.length - 1] !== sheet) return; \
+           const items = [...sheet.querySelectorAll(focusable)].filter((el) => el.getClientRects().length > 0); \
+           if (!items.length) {{ event.preventDefault(); sheet.focus(); return; }} \
+           const first = items[0], last = items[items.length - 1], at = document.activeElement; \
+           if (event.shiftKey && (at === first || at === sheet || !sheet.contains(at))) {{ event.preventDefault(); last.focus(); }} \
+           else if (!event.shiftKey && (at === last || !sheet.contains(at))) {{ event.preventDefault(); first.focus(); }} \
+         }}; \
+         traps[id] = trap; document.addEventListener('keydown', trap, true); \
+         sheet.focus({{ preventScroll: true }});"
+    )
+}
+
+/// Drops the trap and hands focus back to the opener, or to the page's heading.
+fn sheet_release_script(id: &str) -> String {
+    format!(
+        "const id = {id:?}; const traps = window.__memoriaSheetTraps || {{}}; \
+         if (traps[id]) {{ document.removeEventListener('keydown', traps[id], true); delete traps[id]; }} \
+         const opener = (window.__memoriaFocusStack || []).pop(); \
+         requestAnimationFrame(() => {{ \
+           const target = opener && opener.isConnected && opener !== document.body ? opener : document.querySelector('main h1'); \
+           if (target && target.focus) target.focus({{ preventScroll: true }}); \
+         }});"
+    )
+}
+
+#[component]
+fn SheetPanel(
+    title: String,
+    on_close: EventHandler<()>,
+    class: String,
+    hide_title: bool,
+    footer: Option<Element>,
+    children: Element,
+) -> Element {
     let id = format!("sheet-{}", slug(&title));
     let title_id = format!("{id}-title");
+    let mut closing = use_signal(|| false);
+    let release = sheet_release_script(&id);
+    use_drop(move || {
+        document::eval(&release);
+    });
+    let mut close = move || {
+        if *closing.peek() {
+            return;
+        }
+        closing.set(true);
+        spawn(async move {
+            let _ = document::eval(EXIT_WAIT).join::<bool>().await;
+            closing.set(false);
+            on_close.call(());
+        });
+    };
+    let arm = sheet_arm_script(&id);
     rsx! {
-        div { class: join_class("sheet-layer", &class),
+        div {
+            class: join_class("sheet-layer", &class),
+            "data-state": if closing() { "closed" } else { "open" },
             div {
                 class: "sheet-scrim",
                 "data-sheet-backdrop": "",
                 aria_hidden: "true",
-                onclick: move |_| on_close.call(()),
+                onclick: move |_| close(),
             }
             div {
                 id,
@@ -178,13 +260,13 @@ pub fn Sheet(
                 aria_modal: "true",
                 aria_labelledby: title_id.clone(),
                 tabindex: "-1",
-                onmounted: move |event| async move {
-                    let _ = event.set_focus(true).await;
+                onmounted: move |_| {
+                    document::eval(&arm);
                 },
                 onkeydown: move |event: KeyboardEvent| {
                     if event.key() == Key::Escape {
                         event.stop_propagation();
-                        on_close.call(());
+                        close();
                     }
                 },
                 span { class: "sheet-grip", aria_hidden: "true" }
@@ -194,7 +276,7 @@ pub fn Sheet(
                         r#type: "button",
                         class: "sheet-close",
                         aria_label: "Close",
-                        onclick: move |_| on_close.call(()),
+                        onclick: move |_| close(),
                         CloseGlyph {}
                     }
                 }
@@ -207,7 +289,35 @@ pub fn Sheet(
     }
 }
 
-/// A trigger with a small floating panel under it. Escape closes it.
+/// Closes the popover on a press anywhere outside its root (capture phase, so
+/// nothing under it can swallow the press, and never prevented, so the press
+/// still lands), moves focus to its first option, and sends focus back to the
+/// trigger after an option is picked. Settles once disarmed.
+fn popover_arm_script(panel_id: &str) -> String {
+    format!(
+        "const id = {panel_id:?}; const panel = document.getElementById(id); if (!panel) return; \
+         const root = panel.closest('.popover'); const trigger = root && root.querySelector('.popover-trigger'); \
+         const arms = (window.__memoriaPopovers ||= {{}}); \
+         if (arms[id]) arms[id](); \
+         await new Promise((settle) => {{ \
+           const outside = (event) => {{ if (root && !root.contains(event.target)) {{ dioxus.send('outside'); disarm(); }} }}; \
+           const picked = (event) => {{ if (event.target.closest('.popover-option')) setTimeout(() => trigger && trigger.focus({{ preventScroll: true }}), 0); }}; \
+           const disarm = () => {{ document.removeEventListener('pointerdown', outside, true); panel.removeEventListener('click', picked); if (arms[id] === disarm) delete arms[id]; settle(); }}; \
+           arms[id] = disarm; \
+           document.addEventListener('pointerdown', outside, true); panel.addEventListener('click', picked); \
+           const first = panel.querySelector('.popover-option[aria-pressed=\"true\"]') || panel.querySelector('.popover-option'); \
+           if (first) first.focus({{ preventScroll: true }}); \
+         }});"
+    )
+}
+
+fn popover_disarm_script(panel_id: &str) -> String {
+    format!("const disarm = (window.__memoriaPopovers || {{}})[{panel_id:?}]; if (disarm) disarm();")
+}
+
+/// A trigger with a small floating panel under it. Escape, a press outside or
+/// picking an option closes it; Escape and a pick hand focus back to the
+/// trigger, a press outside leaves it where the press put it.
 #[component]
 pub fn Popover(
     open: bool,
@@ -219,6 +329,7 @@ pub fn Popover(
 ) -> Element {
     let panel_id = format!("popover-{}", slug(&label));
     let controls = panel_id.clone();
+    let mut trigger_ref = use_signal(|| None::<std::rc::Rc<MountedData>>);
     rsx! {
         div {
             class: join_class("popover", &class),
@@ -227,6 +338,11 @@ pub fn Popover(
                 if open && event.key() == Key::Escape {
                     event.stop_propagation();
                     on_toggle.call(false);
+                    if let Some(trigger) = trigger_ref.peek().clone() {
+                        spawn(async move {
+                            let _ = trigger.set_focus(true).await;
+                        });
+                    }
                 }
             },
             button {
@@ -235,18 +351,41 @@ pub fn Popover(
                 aria_haspopup: "dialog",
                 aria_expanded: aria_bool(open),
                 aria_controls: controls,
+                onmounted: move |event| trigger_ref.set(Some(event.data())),
                 onclick: move |_| on_toggle.call(!open),
                 {trigger}
             }
             if open {
-                div {
-                    id: panel_id,
-                    class: "popover-panel",
-                    role: "dialog",
-                    aria_label: label,
-                    {children}
-                }
+                PopoverPanel { id: panel_id, label, on_toggle, {children} }
             }
+        }
+    }
+}
+
+#[component]
+fn PopoverPanel(id: String, label: String, on_toggle: EventHandler<bool>, children: Element) -> Element {
+    let disarm = popover_disarm_script(&id);
+    use_drop(move || {
+        document::eval(&disarm);
+    });
+    let arm = popover_arm_script(&id);
+    rsx! {
+        div {
+            id,
+            class: "popover-panel",
+            role: "dialog",
+            aria_label: label,
+            onmounted: move |_| {
+                let mut watch = document::eval(&arm);
+                spawn(async move {
+                    if let Ok(reason) = watch.recv::<String>().await
+                        && reason == "outside"
+                    {
+                        on_toggle.call(false);
+                    }
+                });
+            },
+            {children}
         }
     }
 }
@@ -305,7 +444,37 @@ pub fn choice_options<T: Choice>() -> Vec<SegOption> {
         .collect()
 }
 
-/// A row of mutually exclusive options; the chosen one carries `aria-selected`.
+/// Where the arrow keys, Home and End move the choice from `at` among `len`
+/// options, wrapping round at either end. `None` for any other key.
+pub fn segmented_step(key: &Key, at: usize, len: usize) -> Option<usize> {
+    if len == 0 {
+        return None;
+    }
+    let at = at.min(len - 1);
+    match key {
+        Key::ArrowLeft | Key::ArrowUp => Some((at + len - 1) % len),
+        Key::ArrowRight | Key::ArrowDown => Some((at + 1) % len),
+        Key::Home => Some(0),
+        Key::End => Some(len - 1),
+        _ => None,
+    }
+}
+
+/// The sliding plate's box, relative to the control.
+#[derive(Clone, Copy, Debug, PartialEq)]
+struct Thumb {
+    x: f64,
+    y: f64,
+    w: f64,
+    h: f64,
+    /// Off for the first placement, so the plate never slides in from nowhere.
+    slide: bool,
+}
+
+/// A row of mutually exclusive options: a radio group. The chosen one carries
+/// `aria-checked` and is the one Tab stops on; the arrow keys, Home and End
+/// move the choice (wrapping round) and focus with it. A plate slides behind
+/// the chosen option once the control has been measured.
 #[component]
 pub fn SegmentedControl(
     #[props(into)] label: String,
@@ -317,21 +486,98 @@ pub fn SegmentedControl(
     fill: bool,
     #[props(into, default)] class: String,
 ) -> Element {
+    let mut refs = use_signal(Vec::<Option<std::rc::Rc<MountedData>>>::new);
+    let mut root = use_signal(|| None::<std::rc::Rc<MountedData>>);
+    let mut thumb = use_signal(|| None::<Thumb>);
+    let selected = options.iter().position(|option| option.value == value);
+    let count = options.len();
+
+    // Measures the chosen option against the control and moves the plate there.
+    let mut measure = move |index: Option<usize>| {
+        let Some(index) = index else {
+            thumb.set(None);
+            return;
+        };
+        let (Some(root_ref), Some(Some(option_ref))) = (root.peek().clone(), refs.peek().get(index).cloned()) else {
+            return;
+        };
+        spawn(async move {
+            let (Ok(outer), Ok(inner)) = (root_ref.get_client_rect().await, option_ref.get_client_rect().await) else {
+                return;
+            };
+            let slide = thumb.peek().is_some();
+            thumb.set(Some(Thumb {
+                x: inner.origin.x - outer.origin.x,
+                y: inner.origin.y - outer.origin.y,
+                w: inner.size.width,
+                h: inner.size.height,
+                slide,
+            }));
+        });
+    };
+    use_effect(use_reactive!(|selected| measure(selected)));
+
+    let values: Vec<String> = options.iter().map(|option| option.value.clone()).collect();
+    let plate = (*thumb.read()).map(|t| {
+        format!(
+            "width: {:.2}px; height: {:.2}px; transform: translate({:.2}px, {:.2}px)",
+            t.w, t.h, t.x, t.y
+        )
+    });
+    let thumb_state = (*thumb.read()).map(|t| if t.slide { "slide" } else { "still" });
     rsx! {
         div {
             class: join_class("segmented", &class),
-            role: "tablist",
+            role: "radiogroup",
             aria_label: label,
             "data-layout": if fill { "fill" } else { "fit" },
-            for option in options {
+            "data-thumb": thumb_state,
+            onmounted: move |event| {
+                root.set(Some(event.data()));
+                measure(selected);
+            },
+            onresize: move |_| measure(selected),
+            onkeydown: move |event: KeyboardEvent| {
+                let mods = event.modifiers();
+                if mods.ctrl() || mods.meta() || mods.alt() || mods.shift() {
+                    return;
+                }
+                let Some(next) = segmented_step(&event.key(), selected.unwrap_or(0), count) else {
+                    return;
+                };
+                event.prevent_default();
+                if let Some(value) = values.get(next) {
+                    on_change.call(value.clone());
+                }
+                if let Some(Some(target)) = refs.peek().get(next).cloned() {
+                    spawn(async move {
+                        let _ = target.set_focus(true).await;
+                    });
+                }
+            },
+            if let Some(plate) = plate {
+                span { class: "ui-pill-thumb", aria_hidden: "true", style: plate }
+            }
+            for (index, option) in options.into_iter().enumerate() {
                 button {
                     key: "{option.value}",
                     r#type: "button",
                     class: "segmented-option",
-                    role: "tab",
+                    role: "radio",
                     "data-value": option.value.clone(),
-                    aria_selected: aria_bool(option.value == value),
-                    tabindex: if option.value == value { "0" } else { "-1" },
+                    aria_checked: aria_bool(Some(index) == selected),
+                    tabindex: if Some(index) == selected || (selected.is_none() && index == 0) { "0" } else { "-1" },
+                    onmounted: move |event| {
+                        let mut list = refs.write();
+                        if list.len() <= index {
+                            list.resize(index + 1, None);
+                        }
+                        list[index] = Some(event.data());
+                        drop(list);
+                        if Some(index) == selected {
+                            measure(selected);
+                        }
+                    },
                     onclick: {
                         let picked = option.value.clone();
                         move |_| on_change.call(picked.clone())
@@ -462,7 +708,8 @@ pub fn CountdownCapsule(
     }
 }
 
-/// A game's coin: its initials over its two identity colours.
+/// A game's coin: its initials over its two identity colours, in whichever
+/// ink reads on the first.
 #[component]
 pub fn GameAvatar(
     game: GameView,
@@ -472,6 +719,7 @@ pub fn GameAvatar(
     decorative: bool,
 ) -> Element {
     let font = (size * 2) / 5;
+    let ink = on_color(game.color.trim_start_matches('#'));
     rsx! {
         span {
             class: "game-avatar",
@@ -480,7 +728,7 @@ pub fn GameAvatar(
             role: if decorative { None } else { Some("img") },
             aria_hidden: decorative.then_some("true"),
             aria_label: if decorative { None } else { Some(game.name.clone()) },
-            style: "--logo-a: {game.color}; --logo-b: {game.accent}; --avatar-size: {size}px; --avatar-font: {font}px",
+            style: "--logo-a: {game.color}; --logo-b: {game.accent}; --logo-on-a: {ink}; --avatar-size: {size}px; --avatar-font: {font}px",
             span { class: "game-avatar-initials", "{game.initials()}" }
         }
     }

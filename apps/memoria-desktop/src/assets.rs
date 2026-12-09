@@ -1,6 +1,8 @@
 //! Stylesheets, faces and the icon, compiled into the binary. The CSS goes
 //! into each window's `<head>` so the first paint is already Memoria's; the
-//! DM Sans faces are served from memory under `/fonts/` (no dx bundling).
+//! DM Sans faces and each look's own faces are served from memory under
+//! `/fonts/` (no dx bundling); a look's faces are declared only while it is
+//! in use or previewed.
 //!
 //! The main window takes memoria-ui's layered stylesheet (tokens, the eight
 //! looks, the eleven palettes, every place) plus the title bar and the
@@ -9,6 +11,7 @@
 
 use dioxus::desktop::wry::http::{Response, StatusCode};
 use dioxus::desktop::{AssetRequest, use_asset_handler};
+use memoria_ui::LookId;
 
 pub const TOKENS: &str = include_str!("../assets/tokens.css");
 pub const CHROME: &str = include_str!("../assets/chrome.css");
@@ -16,29 +19,72 @@ pub const DESKTOP: &str = include_str!("../assets/desktop.css");
 pub const SNIP: &str = include_str!("../assets/snip.css");
 pub const ICON: &[u8] = include_bytes!("../assets/memoria.ico");
 
-/// The weights the app loads (main.tsx), latin only.
-const FONTS: [(&str, u16, &[u8]); 4] = [
+/// One bundled face, latin only: its file under `/fonts/`, family, weight,
+/// style and bytes.
+#[derive(Clone, Copy, Debug)]
+pub struct Face {
+    pub file: &'static str,
+    pub family: &'static str,
+    pub weight: u16,
+    pub style: &'static str,
+    pub bytes: &'static [u8],
+}
+
+macro_rules! face {
+    ($file:literal, $family:literal, $weight:literal, $style:literal) => {
+        Face {
+            file: $file,
+            family: $family,
+            weight: $weight,
+            style: $style,
+            bytes: include_bytes!(concat!("../assets/fonts/", $file)),
+        }
+    };
+}
+
+/// The body face in the weights the app loads (main.tsx), 800 included for
+/// the looks' heavy headings. Declared in every window's `<head>`.
+pub const FONTS: [Face; 5] = [
+    face!("dm-sans-latin-400-normal.woff2", "DM Sans", 400, "normal"),
+    face!("dm-sans-latin-500-normal.woff2", "DM Sans", 500, "normal"),
+    face!("dm-sans-latin-600-normal.woff2", "DM Sans", 600, "normal"),
+    face!("dm-sans-latin-700-normal.woff2", "DM Sans", 700, "normal"),
+    face!("dm-sans-latin-800-normal.woff2", "DM Sans", 800, "normal"),
+];
+
+/// Each look's own faces (looks.ts `PARTS`): declared only while that look is
+/// in use or previewed (memoria-ui's `look_faces`), so the rest are never fetched.
+pub const LOOK_FONTS: [(LookId, Face); 7] = [
     (
-        "dm-sans-latin-400-normal.woff2",
-        400,
-        include_bytes!("../assets/fonts/dm-sans-latin-400-normal.woff2"),
+        LookId::Instrument,
+        face!("doto-latin-800-normal.woff2", "Doto", 800, "normal"),
     ),
     (
-        "dm-sans-latin-500-normal.woff2",
-        500,
-        include_bytes!("../assets/fonts/dm-sans-latin-500-normal.woff2"),
+        LookId::Instrument,
+        face!("space-mono-latin-400-normal.woff2", "Space Mono", 400, "normal"),
     ),
     (
-        "dm-sans-latin-600-normal.woff2",
-        600,
-        include_bytes!("../assets/fonts/dm-sans-latin-600-normal.woff2"),
+        LookId::Instrument,
+        face!("space-mono-latin-700-normal.woff2", "Space Mono", 700, "normal"),
     ),
     (
-        "dm-sans-latin-700-normal.woff2",
-        700,
-        include_bytes!("../assets/fonts/dm-sans-latin-700-normal.woff2"),
+        LookId::Arcade,
+        face!("pixelify-sans-latin-500-normal.woff2", "Pixelify Sans", 500, "normal"),
+    ),
+    (
+        LookId::Arcade,
+        face!("pixelify-sans-latin-700-normal.woff2", "Pixelify Sans", 700, "normal"),
+    ),
+    (
+        LookId::Paper,
+        face!("fraunces-latin-600-normal.woff2", "Fraunces", 600, "normal"),
+    ),
+    (
+        LookId::Paper,
+        face!("fraunces-latin-400-italic.woff2", "Fraunces", 400, "italic"),
     ),
 ];
+
 pub const FONT_ROUTE: &str = "fonts";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -56,15 +102,27 @@ impl Surface {
     }
 }
 
+fn font_face(face: &Face) -> String {
+    format!(
+        "@font-face{{font-family:'{family}';font-style:{style};font-display:swap;font-weight:{weight};\
+         src:url('/{FONT_ROUTE}/{file}') format('woff2');}}",
+        family = face.family,
+        style = face.style,
+        weight = face.weight,
+        file = face.file,
+    )
+}
+
 fn font_faces() -> String {
-    FONTS
+    FONTS.iter().map(font_face).collect()
+}
+
+/// A look's own `@font-face` rules; empty for a look that uses the body face.
+pub fn look_faces(look: LookId) -> String {
+    LOOK_FONTS
         .iter()
-        .map(|(file, weight, _)| {
-            format!(
-                "@font-face{{font-family:'DM Sans';font-style:normal;font-display:swap;font-weight:{weight};\
-                 src:url('/{FONT_ROUTE}/{file}') format('woff2');}}"
-            )
-        })
+        .filter(|(owner, _)| *owner == look)
+        .map(|(_, face)| font_face(face))
         .collect()
 }
 
@@ -96,8 +154,9 @@ pub fn font(path: &str) -> Option<&'static [u8]> {
         .strip_prefix('/')?;
     FONTS
         .iter()
-        .find(|(name, _, _)| *name == file)
-        .map(|(_, _, bytes)| *bytes)
+        .chain(LOOK_FONTS.iter().map(|(_, face)| face))
+        .find(|face| face.file == file)
+        .map(|face| face.bytes)
 }
 
 fn font_response(request: &AssetRequest) -> Response<Vec<u8>> {
@@ -178,7 +237,9 @@ mod tests {
             !head.contains("dataset.look"),
             "a look on <html> would root a second look scope"
         );
-        assert_eq!(head.matches("@font-face").count(), 4);
+        assert_eq!(head.matches("@font-face").count(), FONTS.len());
+        assert!(head.contains("url('/fonts/dm-sans-latin-800-normal.woff2')"));
+        assert!(!head.contains("font-family:'Doto'"), "a look's faces wait for the look");
         assert!(head.contains("url('/fonts/dm-sans-latin-600-normal.woff2')"));
         assert!(!head.contains("</style><style>"), "one stylesheet, one parse");
     }
@@ -201,7 +262,8 @@ mod tests {
             ".shell-strip",
             ".resize-edge.n",
             "[data-look='glass'] .window-chrome",
-            "--titlebar-h: 32px",
+            "--titlebar-h: 34px",
+            "--desktop-chrome-h: 34px",
         ] {
             assert!(DESKTOP.contains(selector), "{selector}");
         }
@@ -234,6 +296,22 @@ body {",
             .body(Vec::new())
             .unwrap();
         assert_eq!(font_response(&request).status(), StatusCode::NOT_FOUND);
+    }
+
+    #[test]
+    fn look_faces_are_declared_per_look_and_served() {
+        let instrument = look_faces(LookId::Instrument);
+        assert_eq!(instrument.matches("@font-face").count(), 3);
+        assert!(instrument.contains("font-family:'Doto'") && instrument.contains("font-weight:800"));
+        assert!(look_faces(LookId::Paper).contains("font-family:'Fraunces';font-style:italic"));
+        assert_eq!(look_faces(LookId::Arcade).matches("Pixelify Sans").count(), 2);
+        for look in [LookId::Classic, LookId::Clean, LookId::Glass, LookId::Hud, LookId::Neon] {
+            assert!(look_faces(look).is_empty(), "{look:?}");
+        }
+        for (_, face) in LOOK_FONTS {
+            let bytes = font(&format!("/fonts/{}", face.file)).unwrap();
+            assert_eq!(&bytes[..4], b"wOF2", "{}", face.file);
+        }
     }
 
     #[test]

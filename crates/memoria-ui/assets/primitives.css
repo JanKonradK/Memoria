@@ -18,8 +18,8 @@
 }
 
 .memoria-root :focus-visible {
-  outline: 2px solid var(--color-accent);
-  outline-offset: 2px;
+  outline: var(--focus-ring-width, 2px) solid var(--focus-ring-color, var(--color-accent));
+  outline-offset: var(--focus-ring-offset, 1px);
 }
 
 .sr-only {
@@ -62,6 +62,39 @@
   transform: rotate(90deg);
 }
 
+/* Shared press feedback: every control answers a hover with a fill and a
+   press with a slight give, on the motion ladder. */
+.btn,
+.pill,
+.popover-trigger,
+.sheet-close,
+.toast-close,
+.segmented-option {
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+.pill:not([aria-pressed='true']):hover:not(:disabled),
+.popover-trigger:hover,
+.sheet-close:hover,
+.toast-close:hover,
+.segmented-option:hover {
+  background: var(--color-fill-2);
+}
+
+.btn:active:not(:disabled),
+.pill:active:not(:disabled),
+.popover-trigger:active,
+.sheet-close:active,
+.toast-close:active,
+.segmented-option:active {
+  transform: scale(0.96);
+}
+
 /* Buttons */
 .btn {
   display: inline-flex;
@@ -75,13 +108,22 @@
   background: var(--color-fill-2);
   font-size: var(--text-meta);
   font-weight: 600;
-  transition:
-    background var(--dur-2),
-    border-color var(--dur-2);
 }
 
-.btn:hover {
+.btn:hover:not(:disabled) {
   background: var(--color-fill-3);
+}
+
+.btn[data-kind='primary']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-accent) 88%, var(--color-fg));
+}
+
+.btn[data-kind='quiet']:hover:not(:disabled) {
+  background: var(--color-fill-2);
+}
+
+.btn[data-kind='danger']:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--color-danger) 18%, var(--color-danger-bg));
 }
 
 .btn[data-size='sm'] {
@@ -194,7 +236,9 @@
   position: absolute;
   inset: 0;
   background: var(--color-scrim-veil);
-  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: var(--scrim-filter, none);
+  backdrop-filter: var(--scrim-filter, none);
+  animation: fadeIn var(--dur-2) var(--ease-enter);
 }
 
 .sheet {
@@ -280,6 +324,39 @@
   }
 }
 
+@keyframes sheet-fall {
+  to {
+    transform: translateY(16px);
+    opacity: 0;
+  }
+}
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes fadeOut {
+  to {
+    opacity: 0;
+  }
+}
+
+/* Leaving: the sheet stays mounted for --dur-1 while it goes, and takes no
+   more presses. */
+.sheet-layer[data-state='closed'] {
+  pointer-events: none;
+}
+
+.sheet-layer[data-state='closed'] .sheet-scrim {
+  animation: fadeOut var(--dur-1) var(--ease-exit) forwards;
+}
+
+.sheet-layer[data-state='closed'] .sheet {
+  animation: sheet-fall var(--dur-1) var(--ease-exit) forwards;
+}
+
 /* Popover */
 .popover {
   position: relative;
@@ -310,6 +387,19 @@
   border-radius: var(--radius-ui-md);
   background: var(--color-popover);
   box-shadow: var(--shadow-float);
+  transform-origin: top right;
+  animation: popoverOpen var(--dur-1) var(--ease-enter);
+}
+
+@keyframes popoverOpen {
+  from {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
 }
 
 .popover-options {
@@ -323,6 +413,12 @@
   border-radius: var(--radius-ui-sm);
   background: transparent;
   text-align: left;
+  transition: background-color var(--dur-fast) var(--ease-out);
+}
+
+.popover-option:hover,
+.popover-option:focus-visible {
+  background: var(--color-fill-2);
 }
 
 .popover-option[aria-pressed='true'] {
@@ -389,6 +485,7 @@
 
 /* Segmented control */
 .segmented {
+  position: relative;
   display: inline-flex;
   gap: 2px;
   padding: 3px;
@@ -406,6 +503,8 @@
 }
 
 .segmented-option {
+  position: relative;
+  z-index: 1;
   min-height: 2rem;
   padding: 0 0.85rem;
   border: 0;
@@ -417,12 +516,39 @@
   white-space: nowrap;
 }
 
-.segmented-option[aria-selected='true'] {
+.segmented-option[aria-checked='true'] {
   background: var(--color-surface-1);
   color: var(--color-fg);
   box-shadow:
     0 1px 3px rgba(0, 0, 0, 0.25),
     inset 0 0 0 1px var(--color-line-edge);
+}
+
+/* Once measured, one plate slides between the options instead of each
+   option painting its own. */
+.ui-pill-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 0;
+  border-radius: var(--radius-ui-full, 999px);
+  background: var(--color-surface-1);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.25),
+    inset 0 0 0 1px var(--color-line-edge);
+  pointer-events: none;
+}
+
+.segmented[data-thumb='slide'] .ui-pill-thumb {
+  transition:
+    transform var(--dur-base) var(--ease-move),
+    width var(--dur-base) var(--ease-move),
+    height var(--dur-base) var(--ease-move);
+}
+
+.segmented[data-thumb] .segmented-option[aria-checked='true'] {
+  background: transparent;
+  box-shadow: none;
 }
 
 /* Meters */
@@ -521,11 +647,10 @@
   border-radius: var(--avatar-radius, 30%);
   background: linear-gradient(135deg, var(--logo-a) 0 55%, var(--logo-b) 55% 100%);
   box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.12);
-  color: #fff;
+  color: var(--logo-on-a, #fff);
   font-size: var(--avatar-font, 14px);
   font-weight: 800;
   letter-spacing: -0.02em;
-  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
 }
 
 .game-avatar[data-paused] {
@@ -543,8 +668,8 @@
   border-radius: 999px;
   color: var(--color-fg-invert);
   transition:
-    background var(--dur-2),
-    border-color var(--dur-2);
+    background-color var(--dur-2) var(--ease-out),
+    border-color var(--dur-2) var(--ease-out);
 }
 
 .tick-face svg {
@@ -555,6 +680,22 @@
 .tick-face[data-checked] {
   border-color: var(--tick-ink, var(--color-accent));
   background: var(--tick-ink, var(--color-accent));
+}
+
+/* SVG transforms default to an origin of 0 0, the top-left of the viewport:
+   fill-box + center makes the check scale about itself. */
+@keyframes checkPop {
+  from {
+    transform: scale(0.85);
+    opacity: 0;
+  }
+}
+
+.check-pop,
+.tick-face[data-checked] svg {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: checkPop var(--dur-2) var(--ease-enter);
 }
 
 /* The page bar */
@@ -568,7 +709,8 @@
   gap: 0.5rem 0.75rem;
   padding: 0.75rem 0 0.75rem;
   background: color-mix(in srgb, var(--color-surface-0) 88%, transparent);
-  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: var(--bar-blur, none);
+  backdrop-filter: var(--bar-blur, none);
 }
 
 .page-title {

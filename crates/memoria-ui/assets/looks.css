@@ -47,16 +47,23 @@
   --font-figure: 'Doto', 'Space Mono', monospace;
   --font-label: 'Space Mono', ui-monospace, monospace;
   --label-case: uppercase;
-  --label-tracking: 0.06em;
+  --label-tracking: 0.14em;
   --radius-ui-sm: 10px;
   --radius-ui-md: 16px;
   --radius-ui-lg: 20px;
   --radius-ui-card: 24px;
   --icon-stroke: 1.5;
+  --rail-fill: var(--color-surface-0);
+  --dock-fill: var(--color-surface-0);
+  --dock-blur: none;
+  --dock-edge: var(--color-line-edge);
   --dock-radius: 18px;
+  --dock-pill: var(--color-fg);
+  --dock-pill-fg: var(--color-fg-invert);
   --dock-pill-radius: 10px;
-  --dock-pill: var(--color-fill-4);
-  --place-current-fill: var(--color-fill-4);
+  --place-current-fill: var(--color-fg);
+  --place-current-edge: transparent;
+  --place-current-fg: var(--color-fg-invert);
 }
 
 [data-look='instrument'] .today-step,
@@ -64,9 +71,14 @@
   background: var(--color-surface-1);
 }
 
+[data-look='instrument'] .progress,
+[data-look='instrument'] .progress-fill {
+  border-radius: 0;
+}
+
 [data-look='instrument'] .progress-fill,
 [data-look='instrument'] .look-preview-meter i {
-  background: var(--color-fg-soft);
+  background: var(--color-fg);
 }
 
 [data-look='instrument'] .capsule[data-tone='danger'] .capsule-left::before {
@@ -77,39 +89,92 @@
   margin-right: 4px;
   border-radius: 999px;
   background: var(--color-danger);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--color-danger) 20%, transparent);
   vertical-align: middle;
 }
 
-/* Soft HUD: dot grid, glow only on what is live. */
+/* Soft HUD: an accent dot grid, glow only on what is urgent. */
 [data-look='hud'] {
-  --ground-image: radial-gradient(circle at 1px 1px, var(--color-fill-3) 1px, transparent 0);
+  --ground-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--color-accent) 16%, transparent) 1px,
+    transparent 1.4px
+  );
   --ground-size: 16px 16px;
   --font-figure: 'Share Tech Mono', ui-monospace, monospace;
   --font-label: 'Share Tech Mono', ui-monospace, monospace;
   --label-case: uppercase;
-  --label-tracking: 0.08em;
+  --label-tracking: 0.16em;
   --display-weight: 800;
   --icon-stroke: 1.5;
+  --dock-fill: color-mix(in oklch, var(--color-surface-0) 82%, transparent);
+  --dock-edge: color-mix(in oklch, var(--color-accent) 22%, var(--color-line));
+  --dock-pill: color-mix(in oklch, var(--color-accent) 16%, transparent);
+  --dock-pill-edge: color-mix(in oklch, var(--color-accent) 55%, transparent);
   --dock-radius: 22px;
+  --dock-shadow: 0 0 0 1px color-mix(in oklch, var(--color-accent) 6%, transparent), 0 16px 36px -14px rgb(0 0 0 / 0.7);
+  --place-current-fill: color-mix(in oklch, var(--color-accent) 14%, transparent);
+  --place-current-edge: color-mix(in oklch, var(--color-accent) 50%, transparent);
 }
 
-[data-look='hud'] .today-step[data-tone='warn'],
+[data-theme='light'][data-look='hud'],
+[data-theme='light'] [data-look='hud'] {
+  --ground-image: radial-gradient(
+    circle at 1px 1px,
+    color-mix(in oklch, var(--color-fg) 12%, transparent) 1px,
+    transparent 1.4px
+  );
+  --dock-shadow: 0 14px 30px -16px rgb(20 24 40 / 0.35);
+}
+
+[data-look='hud'] .today-step,
+[data-look='hud'] .today-priority-row,
+[data-look='hud'] .cal-row {
+  background: color-mix(in oklch, var(--color-fg) 3.5%, transparent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklch, var(--color-fg) 7%, transparent);
+}
+
+/* The glow is kept for what is urgent; everything else is a quiet outline. */
 [data-look='hud'] .today-step[data-tone='danger'],
 [data-look='hud'] .cal-row[data-phase='ending-soon'] {
+  background: color-mix(in oklch, var(--step-ink, var(--row-ink)) 8%, transparent);
   box-shadow:
-    0 0 0 1px color-mix(in srgb, var(--step-ink, var(--row-ink)) 45%, transparent),
-    0 0 18px -4px color-mix(in srgb, var(--step-ink, var(--row-ink)) 55%, transparent);
+    inset 0 0 0 1px color-mix(in oklch, var(--step-ink, var(--row-ink)) 50%, transparent),
+    0 0 22px -8px color-mix(in oklch, var(--step-ink, var(--row-ink)) 60%, transparent);
 }
 
-/* Clean: flat tonal fills, heavy friendly type. */
+[data-theme='light'] [data-look='hud'] .today-step[data-tone='danger'],
+[data-theme='light'][data-look='hud'] .today-step[data-tone='danger'] {
+  box-shadow:
+    inset 0 0 0 1px color-mix(in oklch, var(--step-ink, var(--row-ink)) 55%, transparent),
+    0 6px 18px -10px color-mix(in oklch, var(--step-ink, var(--row-ink)) 55%, transparent);
+}
+
+[data-look='hud'] .progress-fill {
+  border-radius: 0;
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+}
+
+/* Clean: flat surface-1 fills, no lines, heavy friendly type. */
 [data-look='clean'] {
   --display-weight: 800;
   --display-tracking: -0.035em;
   --radius-ui-sm: 14px;
   --radius-ui-md: 22px;
+  --radius-ui-lg: 28px;
   --icon-stroke: 2;
-  --dock-radius: 28px;
+  --rail-fill: var(--color-surface-0);
   --rail-edge: transparent;
+  --dock-fill: var(--color-surface-1);
+  --dock-blur: none;
+  --dock-edge: transparent;
+  --dock-radius: 28px;
+  --dock-pill: var(--color-fg);
+  --dock-pill-fg: var(--color-fg-invert);
+  --place-current-fill: var(--color-fg);
+  --place-current-edge: transparent;
+  --place-current-fg: var(--color-fg-invert);
 }
 
 [data-look='clean'] .today-step,
@@ -117,46 +182,98 @@
 [data-look='clean'] .cal-row,
 [data-look='clean'] .roster-row {
   border-color: transparent;
-  background: color-mix(
-    in srgb,
-    var(--step-ink, var(--card-ink, var(--row-ink, var(--color-accent)))) 12%,
-    var(--color-surface-1)
-  );
+  border-radius: 22px;
+  background: var(--color-surface-1);
+  box-shadow: none;
 }
 
-/* Glass: frosted panels over the games' colours. */
+[data-look='clean'] .segmented {
+  background: var(--color-surface-1);
+}
+
+/* Glass: panels over a still glow of the games' colours. Rows take a dense
+   68% fill instead of a frost each, so body text holds 4.5:1 over the
+   brightest glow and only the dock and bars pay for a blur. */
 [data-look='glass'] {
   --radius-ui-md: 22px;
+  --radius-ui-lg: 28px;
   --dock-radius: 30px;
   --ground-image:
-    radial-gradient(60% 50% at 10% 0%, color-mix(in srgb, var(--color-accent) 18%, transparent), transparent),
-    radial-gradient(50% 40% at 100% 100%, color-mix(in srgb, var(--color-tag-banner) 14%, transparent), transparent);
-  --dock-blur: blur(28px) saturate(1.8);
+    radial-gradient(60% 45% at 12% 8%, color-mix(in oklch, var(--color-accent) 26%, transparent), transparent 70%),
+    radial-gradient(55% 45% at 92% 30%, color-mix(in oklch, var(--color-tag-banner) 22%, transparent), transparent 70%),
+    radial-gradient(70% 50% at 50% 105%, color-mix(in oklch, var(--color-accent) 14%, transparent), transparent 70%);
+  --dock-fill: color-mix(in oklch, var(--color-surface-1) 55%, transparent);
+  --dock-blur: blur(24px) saturate(1.6);
+  --dock-edge: color-mix(in oklch, var(--color-fg) 14%, transparent);
+  --dock-pill: color-mix(in oklch, var(--color-fg) 14%, transparent);
+  --dock-pill-edge: color-mix(in oklch, var(--color-fg) 20%, transparent);
+  --rail-fill: color-mix(in oklch, var(--color-surface-1) 45%, transparent);
+  --place-current-fill: color-mix(in oklch, var(--color-fg) 12%, transparent);
+  --place-current-edge: color-mix(in oklch, var(--color-fg) 18%, transparent);
 }
 
 [data-look='glass'] .today-step,
 [data-look='glass'] .today-priority-row,
-[data-look='glass'] .settings-pane,
 [data-look='glass'] .game-detail {
-  background: color-mix(in srgb, var(--color-surface-1) 62%, transparent);
-  backdrop-filter: blur(20px) saturate(1.4);
+  background: color-mix(in oklch, var(--color-surface-1) 68%, transparent);
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--color-fg) 12%, transparent),
+    inset 0 0 0 1px color-mix(in oklch, var(--color-fg) 6%, transparent);
 }
 
-/* Arcade: stepped corners, blocky meters. */
+[data-theme='light'] [data-look='glass'] .today-step,
+[data-theme='light'] [data-look='glass'] .today-priority-row,
+[data-theme='light'][data-look='glass'] .today-step,
+[data-theme='light'][data-look='glass'] .today-priority-row {
+  background: color-mix(in oklch, #fff 82%, transparent);
+}
+
+/* Arcade: stepped corners, blocky meters, pixel figures. */
 [data-look='arcade'] {
   --font-display: 'Pixelify Sans', var(--font-body);
+  --display-weight: 700;
   --display-tracking: 0.01em;
   --font-figure: 'Pixelify Sans', var(--font-body);
   --font-label: 'Pixelify Sans', var(--font-body);
   --label-case: uppercase;
+  --label-tracking: 0.08em;
   --radius-ui-sm: 0px;
   --radius-ui-md: 0px;
   --radius-ui-lg: 0px;
   --radius-ui-card: 0px;
   --avatar-radius: 0;
   --icon-stroke: 2;
+  --step: 6px;
+  --step-poly: polygon(
+    0 var(--step),
+    var(--step) var(--step),
+    var(--step) 0,
+    calc(100% - var(--step)) 0,
+    calc(100% - var(--step)) var(--step),
+    100% var(--step),
+    100% calc(100% - var(--step)),
+    calc(100% - var(--step)) calc(100% - var(--step)),
+    calc(100% - var(--step)) 100%,
+    var(--step) 100%,
+    var(--step) calc(100% - var(--step)),
+    0 calc(100% - var(--step))
+  );
+  --dock-fill: var(--color-surface-1);
+  --dock-blur: none;
+  --dock-edge: var(--color-fg-soft);
   --dock-radius: 0px;
+  --dock-pill: var(--color-accent);
+  --dock-pill-fg: var(--color-on-accent);
   --dock-pill-radius: 0px;
+  --dock-shadow: 4px 4px 0 0 rgb(0 0 0 / 0.55);
+  --place-current-fill: var(--color-accent);
+  --place-current-edge: transparent;
+  --place-current-fg: var(--color-on-accent);
+}
+
+[data-theme='light'][data-look='arcade'],
+[data-theme='light'] [data-look='arcade'] {
+  --dock-shadow: 4px 4px 0 0 color-mix(in oklch, var(--color-fg) 25%, transparent);
 }
 
 [data-look='arcade'] .progress,
@@ -165,27 +282,72 @@
 [data-look='arcade'] .btn,
 [data-look='arcade'] .segmented,
 [data-look='arcade'] .segmented-option,
+[data-look='arcade'] .ui-pill-thumb,
 [data-look='arcade'] .capsule {
   border-radius: 0;
 }
 
-[data-look='arcade'] .progress-fill {
-  -webkit-mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
-  mask: repeating-linear-gradient(90deg, #000 0 6px, transparent 6px 8px);
+[data-look='arcade'] .today-step,
+[data-look='arcade'] .today-priority-row,
+[data-look='arcade'] .cal-row,
+[data-look='arcade'] .segmented {
+  clip-path: var(--step-poly);
 }
 
-/* Paper: serif headings, ink rules. */
+[data-look='arcade'] .today-step,
+[data-look='arcade'] .today-priority-row {
+  background: var(--color-surface-1);
+  box-shadow: inset 0 0 0 2px var(--color-line-strong);
+}
+
+[data-look='arcade'] .today-step[data-tone='danger'] {
+  box-shadow: inset 0 0 0 2px var(--step-ink, var(--color-danger));
+}
+
+/* The coin becomes an octagon, the shape of a menu token. */
+[data-look='arcade'] .game-avatar,
+[data-look='arcade'] .look-preview-coin {
+  clip-path: polygon(30% 0, 70% 0, 100% 30%, 100% 70%, 70% 100%, 30% 100%, 0 70%, 0 30%);
+}
+
+[data-look='arcade'] .progress {
+  height: 8px;
+  background: var(--color-fill-2);
+  box-shadow: inset 0 0 0 1px var(--color-line-strong);
+}
+
+[data-look='arcade'] .progress-fill {
+  -webkit-mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+  mask: repeating-linear-gradient(90deg, #000 0 8px, transparent 8px 10px);
+}
+
+/* Paper: serif headings, 32px ruled hairlines, ink rules. */
 [data-look='paper'] {
   --font-display: 'Fraunces', Georgia, serif;
   --display-weight: 600;
+  --display-tracking: -0.01em;
   --font-label: 'Fraunces', Georgia, serif;
+  --label-tracking: 0;
   --radius-ui-sm: 6px;
   --radius-ui-md: 8px;
   --radius-ui-lg: 12px;
   --radius-ui-card: 16px;
   --icon-stroke: 1.4;
-  --ground-image: repeating-linear-gradient(0deg, transparent 0 27px, var(--color-fill-2) 27px 28px);
+  --ground-image: repeating-linear-gradient(
+    0deg,
+    transparent 0 31px,
+    color-mix(in oklch, var(--color-fg) 3%, transparent) 31px 32px
+  );
+  --dock-fill: var(--color-surface-0);
+  --dock-blur: none;
+  --dock-edge: var(--color-fg-soft);
   --dock-radius: 14px;
+  --dock-pill: transparent;
+  --dock-pill-edge: transparent;
+  --dock-pill-fg: var(--color-fg);
+  --dock-shadow: 0 10px 26px -18px rgb(0 0 0 / 0.55);
+  --place-current-fill: transparent;
+  --place-current-edge: transparent;
 }
 
 [data-look='paper'] .today-steps-rule,
@@ -197,11 +359,29 @@
 
 [data-look='paper'] .today-step,
 [data-look='paper'] .today-priority-row {
-  background: var(--color-surface-1);
-  box-shadow: 2px 2px 0 var(--color-line);
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
+  border-width: 0 0 1px;
+  border-color: var(--color-line);
 }
 
-/* Neon: game colours as neon outlines. */
+/* The current place is underlined in ink, like a chosen word. */
+[data-look='paper'] .nav-item[aria-current='page'] {
+  box-shadow: inset 0 -2px 0 var(--color-fg);
+}
+
+[data-look='paper'] .progress,
+[data-look='paper'] .progress-fill {
+  border-radius: 0;
+}
+
+[data-look='paper'] .progress {
+  height: 3px;
+  background: color-mix(in oklch, var(--color-fg) 14%, transparent);
+}
+
+/* Neon: game colours as 1px neon outlines; the glow only on what is urgent. */
 [data-look='neon'] {
   --font-display: 'Zen Dots', var(--font-body);
   --display-weight: 400;
@@ -209,19 +389,55 @@
   --font-figure: 'Zen Dots', var(--font-body);
   --font-label: 'Zen Dots', var(--font-body);
   --label-case: uppercase;
+  --label-tracking: 0.08em;
   --icon-stroke: 1.5;
+  --dock-fill: color-mix(in oklch, var(--color-surface-0) 80%, transparent);
+  --dock-edge: color-mix(in oklch, var(--color-accent) 45%, transparent);
+  --dock-pill: transparent;
+  --dock-pill-edge: color-mix(in oklch, var(--color-accent) 80%, transparent);
+  --dock-shadow:
+    0 0 18px -6px color-mix(in oklch, var(--color-accent) 55%, transparent), 0 16px 36px -14px rgb(0 0 0 / 0.7);
+  --place-current-fill: transparent;
+  --place-current-edge: color-mix(in oklch, var(--color-accent) 70%, transparent);
 }
 
 [data-look='neon'] .today-step,
 [data-look='neon'] .today-priority-row,
 [data-look='neon'] .cal-row {
-  border-color: var(--step-ink, var(--card-ink, var(--row-ink)));
-  background: var(--color-surface-0);
+  border-color: transparent;
+  background: color-mix(in oklch, var(--color-surface-0) 84%, transparent);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklch, var(--step-ink, var(--card-ink, var(--row-ink, var(--color-accent)))) 28%, transparent);
+}
+
+[data-look='neon'] .today-step[data-tone='danger'] {
   box-shadow:
-    0 0 12px -2px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 60%, transparent),
-    inset 0 0 10px -4px color-mix(in srgb, var(--step-ink, var(--card-ink, var(--row-ink))) 50%, transparent);
+    inset 0 0 0 1px var(--step-ink, var(--color-danger)),
+    0 0 16px -4px color-mix(in oklch, var(--step-ink, var(--color-danger)) 75%, transparent),
+    inset 0 0 14px -6px color-mix(in oklch, var(--step-ink, var(--color-danger)) 60%, transparent);
 }
 
 [data-look='neon'] .progress-fill {
-  box-shadow: 0 0 8px var(--meter-ink, var(--color-accent));
+  box-shadow: 0 0 10px var(--meter-ink, var(--color-accent));
+}
+
+[data-theme='light'] [data-look='neon'] .progress-fill,
+[data-theme='light'][data-look='neon'] .progress-fill {
+  box-shadow: none;
+}
+
+/* Touch screens and reduced transparency drop the dock's frost under every
+   look (a look's own --dock-blur would otherwise beat the shell's switch),
+   and take a denser fill so it still reads solid. */
+@media (pointer: coarse), (prefers-reduced-transparency: reduce) {
+  [data-look] {
+    --dock-blur: none;
+    --dock-fill: color-mix(in srgb, var(--color-surface-1) 96%, transparent);
+  }
+
+  [data-look='glass'] {
+    --dock-blur: none;
+    --dock-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
+    --rail-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
+  }
 }
