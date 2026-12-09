@@ -34,7 +34,7 @@ import { AppRail } from './components/shell/AppRail';
 import { Btn, focusSilently } from './components/ui';
 import { confirmDialog, ConfirmHost, SuspendDialogs } from './components/ConfirmDialog';
 import { ContextMenuHost } from './components/workspace/ContextMenu';
-import { holdWhileUsed, toastMotion } from './components/workspace/Toast';
+import { holdWhileUsed, toastMotion, ToastSlot } from './components/workspace/Toast';
 import { splashDone } from './splash';
 import { isNativeApp } from './native';
 
@@ -509,7 +509,10 @@ function WrapUpToastHost() {
   if (!shown) return null;
   return (
     <Suspense fallback={null}>
-      <WrapUpToast now={Date.now()} />
+      {/* The stack has no gap of its own: each notice carries its spacing. */}
+      <div className="pointer-events-none w-full pt-2">
+        <WrapUpToast now={Date.now()} />
+      </div>
     </Suspense>
   );
 }
@@ -730,7 +733,7 @@ function AppScreens({ hidden = false }: { hidden?: boolean }) {
         <SplashDone />
         <section className="glass gold-hairline w-full max-w-lg rounded-ui-card p-6" role="alert">
           <p className="text-meta font-bold uppercase tracking-widest text-danger-fg">Local data unavailable</p>
-          <h1 className="mt-2 text-heading font-black text-fg-soft">Could not open your data</h1>
+          <h1 className="mt-2 text-heading font-semibold tracking-tight text-fg-soft">Could not open your data</h1>
           <p className="mt-2 text-body text-muted">
             Retry first. Starting fresh deletes the data on this device; synced and exported copies are kept.
           </p>
@@ -866,107 +869,116 @@ function AppScreens({ hidden = false }: { hidden?: boolean }) {
       </main>
 
       {/* Phone notices clear the bottom navigation and the device safe area. */}
-      <div className="app-toasts pointer-events-none fixed inset-x-3 z-50 flex flex-col items-center gap-2 lg:left-auto lg:right-4 lg:w-[min(28rem,calc(100vw-2rem))] lg:items-end">
+      <div className="app-toasts pointer-events-none fixed inset-x-3 z-50 flex flex-col items-center lg:left-auto lg:right-4 lg:w-[min(28rem,calc(100vw-2rem))] lg:items-end">
         <AnimatePresence>
           {!online && !saveError && (
-            <m.div
-              key="offline"
-              variants={toastMotion}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              className="pointer-events-auto w-full rounded-ui-xl bg-popover/95 px-4 py-3 text-center text-meta font-semibold text-warn-fg shadow-float ring-1 ring-warn/25 backdrop-blur-md"
-              role="status"
-              aria-live="polite"
-            >
-              Offline. Changes are saved on this device.
-            </m.div>
+            <ToastSlot key="offline">
+              <m.div
+                variants={toastMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="pointer-events-auto w-full rounded-ui-xl bg-popover px-4 py-3 text-center text-meta font-semibold text-warn-fg shadow-float ring-1 ring-warn/25"
+                role="status"
+                aria-live="polite"
+              >
+                Offline. Changes are saved on this device.
+              </m.div>
+            </ToastSlot>
           )}
           {undoNotice && (
-            <m.div
-              key={`undo-${undoNotice.id}`}
-              variants={toastMotion}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              className="pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover/95 px-4 py-2 text-meta font-semibold text-fg-soft shadow-float ring-1 ring-line-strong backdrop-blur-md"
-              role="status"
-              aria-live="polite"
-              {...holdWhileUsed((held) => (held ? useUI.getState().pauseUndo() : useUI.getState().resumeUndo()))}
-            >
-              <span className="min-w-0 flex-1">{undoNotice.text}</span>
-              <button
-                type="button"
-                className="min-h-9 rounded-ui-md bg-accent/15 px-3 py-1 text-accent-fg ring-1 ring-accent/25"
-                onClick={() => {
-                  undoNotice.undo();
-                  useUI.getState().dismissUndo();
-                }}
+            <ToastSlot key={`undo-${undoNotice.id}`}>
+              <m.div
+                variants={toastMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover px-4 py-2 text-meta font-semibold text-fg-soft shadow-float ring-1 ring-line-strong"
+                role="status"
+                aria-live="polite"
+                {...holdWhileUsed((held) => (held ? useUI.getState().pauseUndo() : useUI.getState().resumeUndo()))}
               >
-                Undo
-              </button>
-            </m.div>
+                <span className="min-w-0 flex-1">{undoNotice.text}</span>
+                <button
+                  type="button"
+                  className="min-h-11 rounded-ui-md bg-accent/15 px-3 py-1 fine:min-h-9 text-accent-fg ring-1 ring-accent/25"
+                  onClick={() => {
+                    undoNotice.undo();
+                    useUI.getState().dismissUndo();
+                  }}
+                >
+                  Undo
+                </button>
+              </m.div>
+            </ToastSlot>
           )}
           {launchNotice && (
-            <m.div
-              key="launch"
-              variants={toastMotion}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              className={`pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover/95 px-4 py-2 text-meta font-semibold shadow-float ring-1 backdrop-blur-md ${
-                launchNotice.tone === 'error' ? 'text-danger-fg ring-danger/25' : 'text-fg-soft ring-line-strong'
-              }`}
-              role={launchNotice.tone === 'error' ? 'alert' : 'status'}
-            >
-              <span className="min-w-0 flex-1">{launchNotice.text}</span>
-              <button type="button" onClick={dismissLaunchNotice} className="min-h-9 px-2">
-                Dismiss
-              </button>
-            </m.div>
+            <ToastSlot key="launch">
+              <m.div
+                variants={toastMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className={`pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover px-4 py-2 text-meta font-semibold shadow-float ring-1 ${
+                  launchNotice.tone === 'error' ? 'text-danger-fg ring-danger/25' : 'text-fg-soft ring-line-strong'
+                }`}
+                role={launchNotice.tone === 'error' ? 'alert' : 'status'}
+              >
+                <span className="min-w-0 flex-1">{launchNotice.text}</span>
+                <button type="button" onClick={dismissLaunchNotice} className="min-h-11 px-3 fine:min-h-9">
+                  Dismiss
+                </button>
+              </m.div>
+            </ToastSlot>
           )}
           {connectorNotice && (
-            <m.div
-              key={`connector-${connectorNotice.id}`}
-              variants={toastMotion}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              className={`pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover/95 px-4 py-2 text-meta font-semibold shadow-float ring-1 backdrop-blur-md ${
-                connectorNotice.tone === 'error' ? 'text-danger-fg ring-danger/25' : 'text-warn-fg ring-warn/25'
-              }`}
-              role={connectorNotice.tone === 'error' ? 'alert' : 'status'}
-              {...holdWhileUsed(holdConnectorNotice)}
-            >
-              <span className="min-w-0 flex-1">{connectorNotice.text}</span>
-              <button type="button" onClick={() => setConnectorNotice(null)} className="min-h-9 px-2">
-                Dismiss
-              </button>
-            </m.div>
+            <ToastSlot key={`connector-${connectorNotice.id}`}>
+              <m.div
+                variants={toastMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className={`pointer-events-auto flex w-full items-center gap-2 rounded-ui-xl bg-popover px-4 py-2 text-meta font-semibold shadow-float ring-1 ${
+                  connectorNotice.tone === 'error' ? 'text-danger-fg ring-danger/25' : 'text-warn-fg ring-warn/25'
+                }`}
+                role={connectorNotice.tone === 'error' ? 'alert' : 'status'}
+                {...holdWhileUsed(holdConnectorNotice)}
+              >
+                <span className="min-w-0 flex-1">{connectorNotice.text}</span>
+                <button type="button" onClick={() => setConnectorNotice(null)} className="min-h-11 px-3 fine:min-h-9">
+                  Dismiss
+                </button>
+              </m.div>
+            </ToastSlot>
           )}
           {updateAvailable && (
-            <m.div
-              key="update"
-              variants={toastMotion}
-              initial="hidden"
-              animate="visible"
-              exit="exit"
-              className="pointer-events-auto flex w-full flex-wrap items-center justify-center gap-2 rounded-ui-xl bg-popover/95 px-4 py-2 text-meta font-semibold text-accent-fg shadow-float ring-1 ring-accent/25 backdrop-blur-md"
-              role="status"
-              aria-live="polite"
-            >
-              <span className="min-w-0 flex-1">New version ready.</span>
-              <button
-                type="button"
-                onClick={applyPwaUpdate}
-                className="min-h-9 rounded-ui-md bg-accent/15 px-3 py-1 text-accent-fg ring-1 ring-accent/25"
+            <ToastSlot key="update">
+              <m.div
+                variants={toastMotion}
+                initial="hidden"
+                animate="visible"
+                exit="exit"
+                className="pointer-events-auto flex w-full flex-wrap items-center justify-center gap-2 rounded-ui-xl bg-popover px-4 py-2 text-meta font-semibold text-accent-fg shadow-float ring-1 ring-accent/25"
+                role="status"
+                aria-live="polite"
               >
-                Update now
-              </button>
-              <button type="button" onClick={() => setUpdateAvailable(false)} className="min-h-9 px-2 text-accent-fg">
-                Later
-              </button>
-            </m.div>
+                <span className="min-w-0 flex-1">New version ready.</span>
+                <button
+                  type="button"
+                  onClick={applyPwaUpdate}
+                  className="min-h-11 rounded-ui-md bg-accent/15 px-3 py-1 fine:min-h-9 text-accent-fg ring-1 ring-accent/25"
+                >
+                  Update now
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setUpdateAvailable(false)}
+                  className="min-h-11 px-3 text-accent-fg fine:min-h-9"
+                >
+                  Later
+                </button>
+              </m.div>
+            </ToastSlot>
           )}
         </AnimatePresence>
         <WrapUpToastHost />

@@ -214,7 +214,7 @@ export function MomentTick({
         for (const event of all) if (done || !event.done) onToggleEvent(event);
       }}
     >
-      <Tick color="var(--color-ok)" checked={done} className="cal-tick-ring" />
+      <Tick color="var(--color-ok)" checked={done} className="cal-tick-ring" checkEnter="auto" />
     </button>
   );
 }

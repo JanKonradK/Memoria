@@ -44,8 +44,22 @@ it('marks an event done and takes it back', () => {
   show(<EventPeek open eventId="Story" />);
   fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
   expect(stored('Story').done).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Done — undo' }));
+  // The label holds; only the pressed state turns.
+  expect(screen.getByRole('button', { name: 'Mark done' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
   expect(stored('Story').done).toBe(false);
+});
+
+it('offers Undo after marking done from the quick view', () => {
+  seed([event('Story')]);
+  useUI.setState({ sheet: { kind: 'eventPeek', eventId: 'Story' } });
+  show(<EventPeek open eventId="Story" />);
+  fireEvent.click(screen.getByRole('button', { name: 'Mark done' }));
+  expect(useUI.getState().sheet).toBeNull();
+  const notice = useUI.getState().undoNotice;
+  expect(notice?.text).toBe('Story done');
+  notice?.undo();
+  expect(stored('Story').done).toBeFalsy();
 });
 
 it('pins and unpins an event', () => {
@@ -53,7 +67,8 @@ it('pins and unpins an event', () => {
   show(<EventPeek open eventId="Story" />);
   fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
   expect(stored('Story').pinned).toBe(true);
-  fireEvent.click(screen.getByRole('button', { name: 'Pinned' }));
+  expect(screen.getByRole('button', { name: 'Pin' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(screen.getByRole('button', { name: 'Pin' }));
   expect(stored('Story').pinned).toBe(false);
 });
 

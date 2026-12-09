@@ -397,11 +397,6 @@ function AllClearNote({
           'Every daily is done and nothing caps before then.'
         )}
       </p>
-      <p className="today-all-clear-rest say">
-        {isDesktopApp()
-          ? 'Everything is safe — tuck Memoria into the tray and live sync will keep every device aligned.'
-          : 'Everything is aligned — enjoy the quiet until the next reset.'}
-      </p>
       {folded && (
         <button
           type="button"
@@ -510,9 +505,9 @@ export function TodayPage({ now }: { now: number }) {
             )}
           </PageBarEnd>
         ) : (
+          // A wide bar: the view, then what narrows it, then the day's progress at the far end.
           <>
-            <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
-            {order.length > 0 && (
+            {order.length > 0 ? (
               <PageBarViews>
                 <Segmented
                   value={view}
@@ -522,23 +517,28 @@ export function TodayPage({ now }: { now: number }) {
                   className="view-switch"
                   options={tabOrder.map((tab) => ({ value: tab, label: tab === 'steps' ? 'Steps' : 'Games' }))}
                 />
+                <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
                 <ModeControl state={state} now={now} games={games.map((entry) => entry.game)} />
+                {view === 'steps' && <WidgetPicker />}
               </PageBarViews>
+            ) : (
+              <GameScopeChip value={scopedGame?.id ?? null} onChange={setScopedGameId} now={now} />
             )}
-            {order.length > 0 && view === 'steps' && <WidgetPicker />}
-            <SweepButton items={checklist} />
-            {plan.total > 0 && (
-              <PageBarEnd>
-                <span className="today-progress">
+            <PageBarEnd>
+              <SweepButton items={checklist} />
+              {plan.total > 0 && (
+                <span className="today-progress" data-complete={doneCount === plan.total || undefined}>
                   <span className="numeral">
-                    {doneCount} of {plan.total} done
+                    {doneCount}
+                    <span className="today-progress-total">/{plan.total}</span>
+                    <span className="sr-only"> done</span>
                   </span>
                   <span className="today-progress-tube" aria-hidden>
-                    <span style={{ transform: `scaleX(${doneCount / plan.total})` }} />
+                    <span style={{ transform: `translateX(${(doneCount / plan.total - 1) * 100}%)` }} />
                   </span>
                 </span>
-              </PageBarEnd>
-            )}
+              )}
+            </PageBarEnd>
           </>
         )}
       </PageBar>

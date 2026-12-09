@@ -36,7 +36,8 @@ import { closeTabSyncForTest, flushPersist, useApp } from '../src/store';
 import { useUI } from '../src/ui-store';
 import { useConnectors } from '../src/connectors';
 import type { ConnectorStatus, DesktopHost, HoyolabRedeemResult } from '../src/desktop-host';
-import { codesForGame, liveCodes } from '../src/codes';
+import { codesForGame, liveCodes, useRedeemed } from '../src/codes';
+import { useRemoteFeed } from '../src/data/remote-feed-state';
 import { GameCodes } from '../src/components/GameCodes';
 import { TodayCodes } from '../src/components/TodayCodes';
 
@@ -194,7 +195,9 @@ describe('GameCodes', () => {
 
     expect(screen.getByRole('status')).toHaveTextContent('Added 2 codes');
     expect(useUI.getState().undoNotice?.text).toBe('Added 2 codes to Genshin Impact');
-    expect(screen.queryByLabelText('Reward codes')).not.toBeInTheDocument();
+    // Saving folds the form away and hands focus back to + Add.
+    expect(add).toHaveFocus();
+    await waitFor(() => expect(screen.queryByLabelText('Reward codes')).not.toBeInTheDocument());
     const list = screen.getByRole('list', { name: 'Genshin Impact active codes' });
     expect(within(list).getByText('ALPHA1')).toBeInTheDocument();
     expect(within(list).getByRole('link', { name: 'Redeem ALPHA1' })).toHaveAttribute(
@@ -208,6 +211,7 @@ describe('GameCodes', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add code' }));
     expect(screen.getByRole('alert')).toHaveTextContent('Already added.');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(add).toHaveFocus();
 
     fireEvent.click(screen.getByRole('button', { name: 'Copy ALPHA1' }));
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('ALPHA1'));
@@ -228,6 +232,36 @@ describe('GameCodes', () => {
     undoLast();
     expect(await screen.findByText('ALPHA1')).toBeInTheDocument();
     expect(savedCodes(gameId).map((item) => item.code)).toEqual(['ALPHA1', 'beta2']);
+  });
+
+  it('marks a feed code redeemed with Undo and unmarks it from the redeemed list', () => {
+    localStorage.clear();
+    useRedeemed.setState({ redeemed: [] });
+    useRemoteFeed.setState({
+      codes: [
+        { game: 'genshin', code: 'FEEDCODE', rewards: '30 Primogems', expiresAt: new Date(NOW + DAY).toISOString() },
+      ],
+    });
+    try {
+      const gameId = addPreset('genshin');
+      render(<Harness gameId={gameId} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mark FEEDCODE redeemed' }));
+      expect(useRedeemed.getState().redeemed).toEqual(['genshin:FEEDCODE']);
+      expect(useUI.getState().undoNotice?.text).toBe('Marked FEEDCODE redeemed');
+      undoLast();
+      expect(useRedeemed.getState().redeemed).toEqual([]);
+      expect(screen.getByRole('button', { name: 'Mark FEEDCODE redeemed' })).toBeInTheDocument();
+
+      fireEvent.click(screen.getByRole('button', { name: 'Mark FEEDCODE redeemed' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Unmark FEEDCODE' }));
+      expect(useRedeemed.getState().redeemed).toEqual([]);
+      expect(screen.getByRole('button', { name: 'Mark FEEDCODE redeemed' })).toBeInTheDocument();
+      expect(useUI.getState().undoNotice?.text).toBe('Unmarked FEEDCODE');
+      undoLast();
+      expect(useRedeemed.getState().redeemed).toEqual(['genshin:FEEDCODE']);
+    } finally {
+      useRemoteFeed.setState({ codes: [] });
+    }
   });
 
   it('asks for a redeem link on games without an official page and refuses one that is not https', () => {
@@ -327,7 +361,7 @@ describe('GameCodes', () => {
 });
 
 describe('TodayCodes', () => {
-  it('lists active saved codes and hides them once redeemed or expired', () => {
+  it('lists active saved codes and hides them once redeemed or expired', async () => {
     const gameId = addPreset('wuwa');
     useApp.getState().addGameCodes(gameId, [
       { code: 'TODAYCODE', rewards: '50 Astrite' },
@@ -338,7 +372,8 @@ describe('TodayCodes', () => {
     expect(screen.getByText('TOMORROW')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Mark TODAYCODE redeemed' }));
-    expect(screen.queryByText('TODAYCODE')).not.toBeInTheDocument();
+    // The row takes its leaving beat before it goes.
+    await waitFor(() => expect(screen.queryByText('TODAYCODE')).not.toBeInTheDocument());
     expect(savedCodes(gameId).find((item) => item.code === 'TODAYCODE')?.redeemed).toBe(true);
     expect(useUI.getState().undoNotice?.text).toBe('Marked TODAYCODE redeemed');
     undoLast();

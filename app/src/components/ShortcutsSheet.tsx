@@ -1,23 +1,46 @@
 import { Fragment } from 'react';
+import { ALT_PLACES, type Place } from '../routes';
 import { useUI } from '../ui-store';
 import { Sheet } from './Sheet';
 
 /** One shortcut: the keys pressed together, then what they do. */
 type Shortcut = { keys: string[]; does: string };
 
+const PLACE_LABELS: Record<Place, string> = {
+  today: 'Today',
+  backlog: 'Backlog',
+  calendar: 'Calendar',
+  games: 'Games',
+  settings: 'Settings',
+};
+
+/** Alt+1–5, in the order the app answers them, so the sheet never drifts from the keys. */
+const ALT_SHORTCUTS: Shortcut[] = ALT_PLACES.map((place, index) => ({
+  keys: ['Alt', String(index + 1)],
+  does: PLACE_LABELS[place],
+}));
+
 const GROUPS: { title: string; hint?: string; items: Shortcut[] }[] = [
   {
     title: 'Navigation',
     items: [
-      { keys: ['Alt', '1'], does: 'Today' },
-      { keys: ['Alt', '2'], does: 'Calendar' },
-      { keys: ['Alt', '3'], does: 'Notes' },
-      { keys: ['Alt', '4'], does: 'Games' },
-      { keys: ['Alt', '5'], does: 'Settings' },
+      ...ALT_SHORTCUTS,
       { keys: ['Alt', '←'], does: 'Back from a game to Today' },
       { keys: ['Ctrl', '1–9'], does: 'Open your first to ninth game' },
-      { keys: ['Ctrl', 'K'], does: 'Command palette: go anywhere, tick, spend, add' },
+      { keys: ['Ctrl', 'K'], does: 'Command palette: go anywhere, tick, add' },
       { keys: ['?'], does: 'Show these shortcuts' },
+    ],
+  },
+  {
+    title: 'Backlog',
+    items: [{ keys: ['/'], does: 'Search' }],
+  },
+  {
+    title: 'Calendar',
+    items: [
+      { keys: ['['], does: 'Previous week' },
+      { keys: [']'], does: 'Next week' },
+      { keys: ['T'], does: 'Today' },
     ],
   },
   {

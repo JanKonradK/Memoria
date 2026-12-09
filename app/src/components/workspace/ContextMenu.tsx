@@ -78,6 +78,39 @@ export function closeContextMenu(restoreFocus = false): void {
 }
 
 const TEXT_CONTROL = 'input, textarea, select, [contenteditable]';
+/** The list a trigger lives in; focus falls back to it when the trigger's row is gone. */
+const FOCUS_SCOPE = '[role="tree"], [role="list"], [role="listbox"], [role="grid"], [data-focus-scope]';
+
+/** The rows beside the trigger that a keyboard could land on instead: same role, or other menu triggers. */
+function peersOf(scope: Element, trigger: HTMLElement): HTMLElement[] {
+  const role = trigger.getAttribute('role');
+  const selector = role ? `[role="${role}"]` : trigger.hasAttribute('data-holdable') ? '[data-holdable]' : null;
+  return selector ? [...scope.querySelectorAll<HTMLElement>(selector)] : [];
+}
+
+/**
+ * After an item chosen with the keyboard runs, focus goes back where the menu
+ * came from: the trigger, or — when the item removed it — the row now in its
+ * place (else the last row), else the list itself. Not when the item moved
+ * focus somewhere of its own, such as a sheet.
+ */
+function restoreAfterSelect(trigger: HTMLElement | null): () => void {
+  if (!trigger) return () => {};
+  const scope = trigger.closest<HTMLElement>(FOCUS_SCOPE);
+  const index = scope ? peersOf(scope, trigger).indexOf(trigger) : -1;
+  return () =>
+    requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active && active !== document.body && !active.closest('.ws-context-menu')) return;
+      if (trigger.isConnected) return focusSilently(trigger);
+      if (!scope?.isConnected) return;
+      const peers = peersOf(scope, trigger);
+      const peer = index >= 0 ? (peers[index] ?? peers.at(-1)) : undefined;
+      if (peer) return focusSilently(peer);
+      if (!scope.hasAttribute('tabindex')) scope.tabIndex = -1;
+      focusSilently(scope);
+    });
+}
 
 /** Composable context-menu & touch-hold props; preserves any existing handlers passed in. */
 export interface ContextMenuComposeHandlers<E extends HTMLElement = HTMLElement> {
@@ -301,7 +334,9 @@ function ContextMenuPanel({ menu }: { menu: MenuState }) {
           event.stopPropagation();
           closeContextMenu(true);
         } else if (event.key === 'Tab') {
-          closeContextMenu(false);
+          // A menu is not a stop in the page's order: Tab leaves it for the trigger.
+          event.preventDefault();
+          closeContextMenu(true);
         } else if (event.key === 'ArrowDown') {
           event.preventDefault();
           moveFocus(1);
@@ -330,9 +365,16 @@ function ContextMenuPanel({ menu }: { menu: MenuState }) {
             data-tone={entry.tone}
             data-checked={entry.checked || undefined}
             disabled={entry.disabled}
-            onClick={() => {
+            onPointerMove={(event) => {
+              if (document.activeElement !== event.currentTarget) event.currentTarget.focus({ preventScroll: true });
+            }}
+            onClick={(event) => {
+              // detail 0: Enter or Space, not a pointer.
+              const keyboard = menu.pointer === 'keyboard' || event.detail === 0;
+              const restore = keyboard ? restoreAfterSelect(menu.trigger) : null;
               closeContextMenu(false);
               entry.onSelect();
+              restore?.();
             }}
           >
             <span className="ws-context-check" aria-hidden>

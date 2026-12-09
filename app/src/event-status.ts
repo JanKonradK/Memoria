@@ -1,4 +1,5 @@
 import { eventMark, eventStatus, type AppState, type GameEvent } from '@memoria/shared';
+import { withUndo } from './codes';
 import { useApp } from './store';
 
 type EventsAndMarks = Pick<AppState, 'events' | 'questMarks'>;
@@ -45,4 +46,9 @@ export function useEvents(): GameEvent[] {
   const events = useApp((store) => store.state.events);
   const questMarks = useApp((store) => store.state.questMarks);
   return resolveEvents({ events, questMarks });
+}
+
+/** Marks an event done with Undo, the one way every quick tick finishes an event. */
+export function completeEvent(event: Pick<GameEvent, 'id' | 'name'>): void {
+  withUndo(`${event.name} done`, () => useApp.getState().setEventProgress(event.id, 'done'));
 }

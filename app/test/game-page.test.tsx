@@ -107,10 +107,11 @@ describe('game page event list', () => {
   it('lists finished events with a tick on the game page, struck through and checked', () => {
     strip([event('Open window'), event('Finished window', { done: true })], { onSetProgress: vi.fn() });
     expect(screen.getByRole('button', { name: /Finished window/ })).toBeInTheDocument();
-    expect(screen.getByText('Finished window')).toHaveClass('line-through');
+    // The strike is drawn (task-strike), so it can travel across the name with the tick.
+    expect(screen.getByText('Finished window')).toHaveAttribute('data-done', 'true');
     expect(screen.getByRole('checkbox', { name: 'Finished window: done' })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('checkbox', { name: 'Open window: done' })).toHaveAttribute('aria-checked', 'false');
-    expect(screen.getByText('Open window')).not.toHaveClass('line-through');
+    expect(screen.getByText('Open window')).toHaveAttribute('data-done', 'false');
   });
 
   it('orders unfinished events before finished ones within a section', () => {

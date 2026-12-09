@@ -78,7 +78,7 @@ budget(
 // Static `import '@fontsource/…'` / `@import '@fontsource/…'` load with the app; import() does not.
 const fontEntries = ['app/src/main.tsx', 'app/src/index.css'];
 const eagerFonts = fontEntries.reduce(
-  (sum, file) => sum + (read(file).match(/^\s*@?import\s+(?:url\()?['"]@fontsource\//gm) ?? []).length,
+  (sum, file) => sum + (read(file).match(/^\s*@?import\s+(?:url\()?['"]@fontsource(?:-variable)?\//gm) ?? []).length,
   0,
 );
 budget(

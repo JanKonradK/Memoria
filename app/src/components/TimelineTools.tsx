@@ -1,5 +1,5 @@
 import { TIMELINE_RANGES, type TimelineRangeKey } from '../timeline-window';
-import { Tooltip } from './ui';
+import { Segmented, Tooltip } from './ui';
 
 const ICON = {
   viewBox: '0 0 20 20',
@@ -51,6 +51,11 @@ export function TimelineTools({
   );
 }
 
+const RANGE_OPTIONS = (Object.keys(TIMELINE_RANGES) as TimelineRangeKey[]).map((key) => ({
+  value: key,
+  label: TIMELINE_RANGES[key].label,
+}));
+
 /** Week, 4 weeks or Season: how much time the timeline spans. */
 export function RangeSwitch({
   range,
@@ -60,13 +65,14 @@ export function RangeSwitch({
   onRange: (range: TimelineRangeKey) => void;
 }) {
   return (
-    <div role="group" aria-label="Range" className="view-switch">
-      {(Object.keys(TIMELINE_RANGES) as TimelineRangeKey[]).map((key) => (
-        <button key={key} type="button" aria-pressed={range === key} onClick={() => onRange(key)}>
-          {TIMELINE_RANGES[key].label}
-        </button>
-      ))}
-    </div>
+    <Segmented
+      ariaLabel="Range"
+      className="view-switch"
+      layout="fit"
+      options={RANGE_OPTIONS}
+      value={range}
+      onChange={onRange}
+    />
   );
 }
 

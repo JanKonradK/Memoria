@@ -229,7 +229,7 @@ describe('Meter', () => {
     expect(meter).toHaveAttribute('aria-valuemax', '200');
     expect(meter).toHaveAttribute('aria-valuenow', '200');
     expect(meter).toHaveAttribute('data-full', 'true');
-    expect((meter.firstChild as HTMLElement).style.transform).toBe('scaleX(1)');
+    expect((meter.firstChild as HTMLElement).style.transform).toBe('translateX(0%)');
 
     rerender(<Meter value={100} max={200} color="#44aaee" variant="ring" label="Resin ring" valueText="100/200" />);
     const ring = screen.getByRole('meter', { name: 'Resin ring' });

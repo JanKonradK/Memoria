@@ -60,9 +60,6 @@
     --look-switch-active-shadow: inset 0 -2px 0 var(--color-fg);
     --look-switch-active-style: italic;
   }
-  .page-bar {
-    border-bottom: 2px solid var(--color-fg);
-  }
   .today-step-why b {
     font-style: italic;
     font-weight: 500;

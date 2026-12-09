@@ -11,6 +11,7 @@ const COMMANDS: &[&str] = &[
     "window_exit_compact",
     "window_set_compact_pin",
     "window_surface",
+    "surface_painted",
     "launch_list",
     "launch_choose",
     "launch_clear",
@@ -56,6 +57,7 @@ const COMMANDS: &[&str] = &[
     "connector_screenshot_capture",
     "connector_screenshot_set_shortcut",
     "screenshot_snip_data",
+    "screenshot_snip_shown",
     "screenshot_snip_commit",
     "screenshot_snip_cancel",
 ];

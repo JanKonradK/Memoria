@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useCallback, useState, type ComponentProps } from 'react';
 import type { Game, Resource, ResourceKind } from '@memoria/shared';
 import { effectiveReserveRegenMinutes } from '@memoria/shared';
 import { useApp } from '../../store';
@@ -12,11 +12,55 @@ const RESOURCE_KINDS: Array<{ value: ResourceKind; label: string }> = [
   { value: 'counter', label: 'Manual count (no regen)' },
 ];
 
+/**
+ * A number typed as text and saved on leaving the field or Enter, so it can be
+ * cleared and retyped without the saved value snapping back between keys.
+ */
+function DraftNumInput({
+  value,
+  onCommit,
+  ...props
+}: { value: string; onCommit: (text: string) => void } & Omit<
+  ComponentProps<typeof NumInput>,
+  'value' | 'onChange' | 'onBlur'
+>) {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => {
+    if (draft === null) return;
+    setDraft(null);
+    if (draft !== value) onCommit(draft);
+  };
+  return (
+    <NumInput
+      {...props}
+      value={draft ?? value}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={(event) => {
+        props.onKeyDown?.(event);
+        if (event.key === 'Enter') {
+          event.preventDefault();
+          commit();
+        }
+      }}
+    />
+  );
+}
+
 export function ResourceEditor({ game, resources }: { game: Game; resources: Resource[] }) {
   const upsertResource = useApp((store) => store.upsertResource);
   const moveResource = useApp((store) => store.moveResource);
   const deleteResource = useApp((store) => store.deleteResource);
   const [reserveOpen, setReserveOpen] = useState<Record<string, boolean>>({});
+  // The ids there were when Add resource was pressed: the one not among them is the new one,
+  // which opens with its name focused, ready to be renamed.
+  const [addedAfter, setAddedAfter] = useState<string[] | null>(null);
+  const added = addedAfter ? resources.find((r) => !addedAfter.includes(r.id))?.id : undefined;
+  const focusName = useCallback((node: HTMLInputElement | null) => {
+    if (!node) return;
+    node.focus();
+    node.select();
+  }, []);
 
   return (
     <div className="space-y-3">
@@ -28,16 +72,27 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
           <TrackingItem
             key={r.id}
             name={r.name || 'Untitled resource'}
-            defaultOpen={index === 0}
+            defaultOpen={index === 0 || r.id === added}
             summary={`${r.cap} capacity · ${kind === 'regen' ? `${r.regenMinutes} min / point` : kind === 'weekly' ? 'Weekly refill' : 'Manual counter'}`}
           >
             <div className="mb-3 flex flex-wrap items-center gap-2">
-              <Btn disabled={index === 0} onClick={() => moveResource(r.id, -1)} aria-label={`Move up: ${r.name}`}>
+              {/* At an end a move does nothing but stays focusable, so focus is not dropped mid-reorder. */}
+              <Btn
+                aria-disabled={index === 0 || undefined}
+                className="aria-disabled:opacity-50"
+                onClick={() => {
+                  if (index > 0) moveResource(r.id, -1);
+                }}
+                aria-label={`Move up: ${r.name}`}
+              >
                 ↑ Move up
               </Btn>
               <Btn
-                disabled={index === resources.length - 1}
-                onClick={() => moveResource(r.id, 1)}
+                aria-disabled={index === resources.length - 1 || undefined}
+                className="aria-disabled:opacity-50"
+                onClick={() => {
+                  if (index < resources.length - 1) moveResource(r.id, 1);
+                }}
                 aria-label={`Move down: ${r.name}`}
               >
                 ↓ Move down
@@ -47,6 +102,7 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
             <div className="flex flex-wrap items-end gap-2">
               <Field label="Name" className="min-w-32 flex-[2_1_10rem]">
                 <TextInput
+                  ref={r.id === added ? focusName : undefined}
                   value={r.name}
                   aria-label="Resource name"
                   onChange={(e) => upsertResource({ id: r.id, gameId: game.id, name: e.target.value })}
@@ -66,21 +122,17 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
                 </Select>
               </Field>
               <Field label="Cap" className="w-24 shrink-0">
-                <NumInput
+                <DraftNumInput
                   value={String(r.cap)}
-                  onChange={(e) => upsertResource({ id: r.id, gameId: game.id, cap: intOr(e.target.value, r.cap) })}
+                  onCommit={(text) => upsertResource({ id: r.id, gameId: game.id, cap: intOr(text, r.cap) })}
                 />
               </Field>
               <Field label="Minutes per point" className="w-40 shrink-0">
-                <NumInput
+                <DraftNumInput
                   value={String(r.regenMinutes)}
                   disabled={kind !== 'regen'}
-                  onChange={(e) =>
-                    upsertResource({
-                      id: r.id,
-                      gameId: game.id,
-                      regenMinutes: intOr(e.target.value, r.regenMinutes),
-                    })
+                  onCommit={(text) =>
+                    upsertResource({ id: r.id, gameId: game.id, regenMinutes: intOr(text, r.regenMinutes) })
                   }
                 />
               </Field>
@@ -94,14 +146,10 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
             {showReserveFields && (
               <div className="mt-3 flex flex-wrap items-end gap-2 border-t border-line-hairline pt-2">
                 <Field label="Reserve cap" className="w-28 shrink-0">
-                  <NumInput
+                  <DraftNumInput
                     value={String(r.reserveCap)}
-                    onChange={(e) =>
-                      upsertResource({
-                        id: r.id,
-                        gameId: game.id,
-                        reserveCap: intOr(e.target.value, r.reserveCap),
-                      })
+                    onCommit={(text) =>
+                      upsertResource({ id: r.id, gameId: game.id, reserveCap: intOr(text, r.reserveCap) })
                     }
                   />
                 </Field>
@@ -114,11 +162,11 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
                   />
                 </Field>
                 <Field label="Reserve minutes per point" className="w-52 shrink-0">
-                  <NumInput
+                  <DraftNumInput
                     value={r.reserveRegenMinutes == null ? '' : String(r.reserveRegenMinutes)}
                     placeholder={String(effectiveReserveRegenMinutes(r))}
-                    onChange={(e) => {
-                      const value = e.target.value.trim();
+                    onCommit={(text) => {
+                      const value = text.trim();
                       upsertResource({
                         id: r.id,
                         gameId: game.id,
@@ -133,7 +181,14 @@ export function ResourceEditor({ game, resources }: { game: Game; resources: Res
           </TrackingItem>
         );
       })}
-      <Btn onClick={() => upsertResource({ gameId: game.id, name: 'Energy' })}>Add resource</Btn>
+      <Btn
+        onClick={() => {
+          setAddedAfter(resources.map((r) => r.id));
+          upsertResource({ gameId: game.id, name: 'Energy' });
+        }}
+      >
+        Add resource
+      </Btn>
     </div>
   );
 }

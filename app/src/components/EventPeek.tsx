@@ -25,7 +25,7 @@ import { useIdentityColors } from './roster';
 import { Sheet, SheetFooter } from './Sheet';
 import { Btn, Segmented } from './ui';
 import '../event-peek.css';
-import { resolveEvents } from '../event-status';
+import { completeEvent, resolveEvents } from '../event-status';
 
 /** A pin, drawn small beside a pinned event's name wherever it is listed. */
 export function PinMark({ className = '' }: { className?: string }) {
@@ -102,24 +102,26 @@ export function EventPeek({ open, eventId }: { open: boolean; eventId: string })
         <SheetFooter
           start={<Btn onClick={() => openSheet({ kind: 'event', eventId: event.id, gameId: event.gameId })}>Edit</Btn>}
         >
+          {/* Toggles: the pressed state says on or off, so the labels never change under it. */}
           <Btn
             className="inline-flex items-center justify-center gap-2"
             aria-pressed={Boolean(event.pinned)}
             onClick={() => togglePinned(event)}
           >
             <PinMark className="h-4 w-4" />
-            {event.pinned ? 'Pinned' : 'Pin'}
+            Pin
           </Btn>
           <Btn
             kind="primary"
             aria-pressed={Boolean(event.done)}
             onClick={() => {
-              setProgress(event.done ? 'none' : 'done');
-              // Marking done is the last thing you do here; undoing keeps the sheet open.
-              if (!event.done) closeSheet();
+              if (event.done) return setProgress('none');
+              // Marking done is the last thing you do here, so it leaves with Undo; reopening keeps the sheet.
+              completeEvent(event);
+              closeSheet();
             }}
           >
-            {event.done ? 'Done — undo' : 'Mark done'}
+            Mark done
           </Btn>
         </SheetFooter>
       }

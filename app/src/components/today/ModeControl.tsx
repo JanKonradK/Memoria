@@ -5,7 +5,7 @@ import { useUI } from '../../ui-store';
 import { openGame } from '../../workspace-navigation';
 import { fmtDur } from '../../util';
 import { Chevron, Popover } from '../primitives';
-import { Btn, Segmented } from '../ui';
+import { Btn, Segmented, Tooltip } from '../ui';
 
 const PACE_LABELS: Record<Exclude<TodayPace, 'focus'>, string> = {
   full: 'Full',
@@ -168,22 +168,37 @@ export function ModeOptions({
 export function ModeControl({ state, now, games }: { state: AppState; now: number; games: readonly Game[] }) {
   const pace = useUI((ui) => ui.todayPace);
   const focusId = useUI((ui) => ui.todayFocusGameId);
+  const budget = useUI((ui) => ui.todayBudgetMinutes);
   const awayUntil = useUI((ui) => ui.awayUntil);
   const zone = state.settings.localTz;
   const focus = games.find((game) => game.id === focusId);
   const away = awayUntil != null && awayUntil > now;
 
+  // The pace, then only what is on: a budget, Away. One chevron closes the pill.
   return (
     <Popover
       label="Today mode"
       align="end"
       className="today-mode-panel"
       trigger={(props) => (
-        <button type="button" className="today-mode" data-pace={pace} data-away={away || undefined} {...props}>
-          <span>{paceLabel(pace, focus)}</span>
-          <Chevron open={false} className="ws-scope-chevron text-muted" />
-          <span className="today-mode-away"> · {awayLabel(awayUntil, now, zone)}</span>
-        </button>
+        // The pill names the mode; when Away is on, the tip says until when, once.
+        <Tooltip content={away ? awayLabel(awayUntil, now, zone) : undefined}>
+          <button
+            type="button"
+            className="today-mode"
+            data-pace={pace}
+            data-away={away || undefined}
+            aria-label={`Today mode: ${[paceLabel(pace, focus), budget != null ? `${budget}m` : '', away ? 'Away' : '']
+              .filter(Boolean)
+              .join(', ')}`}
+            {...props}
+          >
+            <span>{paceLabel(pace, focus)}</span>
+            {budget != null && <span className="today-mode-flag numeral"> · {budget}m</span>}
+            {away && <span className="today-mode-away"> · Away</span>}
+            <Chevron open={false} className="ws-scope-chevron text-muted" />
+          </button>
+        </Tooltip>
       )}
     >
       <ModeOptions state={state} now={now} games={games} />

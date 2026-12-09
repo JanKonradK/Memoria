@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { type AppAction, type ChecklistItem } from '@memoria/shared';
 import { isHoyolabLinked, useConnectors } from '../../connectors-state';
 import type { HoyolabCheckInResult } from '../../desktop-host';
@@ -25,6 +25,8 @@ export function sweepTargets(items: readonly ChecklistItem[]): ChecklistItem[] {
 }
 
 const CAPTCHA_MESSAGE = 'HoYoLAB asked for a check. Claim the rest on its page.';
+/** How long the captcha note stays beside the button before it clears itself. */
+export const SWEEP_NOTE_MS = 8_000;
 
 /**
  * Claims each target's check-in in turn, `spacingMs` apart, ticking its daily
@@ -104,13 +106,19 @@ export function SweepButton({
   useConnectors((store) => store.status);
   const [state, setState] = useState<SweepState>({ kind: 'idle' });
   const targets = sweepTargets(items);
+  const note = state.kind === 'idle' ? state.message : undefined;
+  useEffect(() => {
+    if (!note) return;
+    const timer = window.setTimeout(() => setState({ kind: 'idle' }), SWEEP_NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [note]);
   if (state.kind === 'reconnect')
     return (
       <Btn size="sm" onClick={() => useUI.getState().openSettings('connections')}>
         Reconnect
       </Btn>
     );
-  const message = state.kind === 'idle' ? state.message : undefined;
+  const message = note;
   if (!targets.length && state.kind === 'idle' && !message) return null;
 
   const run = async () => {
@@ -131,7 +139,14 @@ export function SweepButton({
   return (
     <span className="today-sweep">
       {(targets.length > 0 || state.kind === 'busy') && (
-        <Btn size="sm" kind="primary" disabled={state.kind === 'busy'} onClick={() => void run()} data-sweep>
+        <Btn
+          size="sm"
+          kind="primary"
+          className="today-sweep-btn"
+          disabled={state.kind === 'busy'}
+          onClick={() => void run()}
+          data-sweep
+        >
           {state.kind === 'busy'
             ? `Claiming ${Math.min(state.done + 1, state.total)}/${state.total}…`
             : `Claim all (${targets.length})`}

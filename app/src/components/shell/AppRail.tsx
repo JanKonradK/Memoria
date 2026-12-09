@@ -16,7 +16,7 @@ import { todayStepsLeft, useDerived } from '../../selectors';
 import { useApp } from '../../store';
 import { useUI } from '../../ui-store';
 import { ALT_PLACES, type Place } from '../../routes';
-import { closeWorkspace, openGame } from '../../workspace-navigation';
+import { goToToday, openGame } from '../../workspace-navigation';
 import { isDesktopApp } from '../../desktop-host';
 import { launchGame, useGameLaunch } from '../../game-launch';
 import { gameInk, gameSupport } from '../../game-color';
@@ -94,6 +94,8 @@ export interface RailEnergy {
 }
 
 const fraction = (value: number | null, cap: number) => (value == null || cap <= 0 ? 0 : Math.min(1, value / cap));
+/** A meter fill slid in from the left rather than squashed, so its curved end keeps its shape. */
+const fillAt = (part: number) => ({ transform: `translateX(${(part - 1) * 100}%)` });
 
 /** "Original Resin 137 of 200, Condensed Resin 3 of 5": the meters, said. */
 export function railEnergyText(energy: RailEnergy): string {
@@ -212,11 +214,11 @@ function RailGame({
         {energy && (
           <span aria-hidden className="rail-meters" data-banked={energy.bank ? true : undefined}>
             <span className="rail-meter" data-full={energy.value >= energy.cap || undefined}>
-              <i style={{ transform: `scaleX(${fraction(energy.value, energy.cap)})` }} />
+              <i style={fillAt(fraction(energy.value, energy.cap))} />
             </span>
             {energy.bank && (
               <span className="rail-meter rail-meter-bank" data-full={energy.bank.full || undefined}>
-                <i style={{ transform: `scaleX(${fraction(energy.bank.value, energy.bank.cap)})` }} />
+                <i style={fillAt(fraction(energy.bank.value, energy.bank.cap))} />
               </span>
             )}
           </span>
@@ -353,6 +355,13 @@ export function AppRail() {
     .map((game) => ({ ...game, ...(identity[game.id] ?? {}) }));
   // What Today still asks for: the same steps its own bar counts.
   const open = todayStepsLeft(derived);
+  // The count arrives once, then bumps on each change (CSS, keyed on the value).
+  const [shownOpen, setShownOpen] = useState(open);
+  const [badgeMotion, setBadgeMotion] = useState<'enter' | 'bump'>('enter');
+  if (open !== shownOpen) {
+    setShownOpen(open);
+    setBadgeMotion(shownOpen > 0 ? 'bump' : 'enter');
+  }
   const currentGame = tab === 'home' ? focusedGameId : null;
   const order = games.map((game) => game.id).join(' ');
 
@@ -403,10 +412,8 @@ export function AppRail() {
         const live = order.split(' ');
         const id = live.includes(ui.lastGameId ?? '') ? ui.lastGameId : live[0];
         if (id) openGame(id);
-      } else if (place === 'today') {
-        if (ui.tab === 'home') closeWorkspace();
-        else ui.setTab('today');
-      } else if (place === 'backlog') ui.openBacklog({ preset: 'all' });
+      } else if (place === 'today') goToToday();
+      else if (place === 'backlog') ui.openBacklog({ preset: 'all' });
       else ui.setTab('settings');
     };
     document.addEventListener('keydown', go);
@@ -526,13 +533,13 @@ export function AppRail() {
         label="Today"
         icon="today"
         current={tab === 'today'}
-        onClick={() => (tab === 'home' ? closeWorkspace() : setTab('today'))}
+        onClick={goToToday}
         keyShortcuts={tab === 'home' ? `${altKey('today')} Alt+ArrowLeft` : altKey('today')}
         describedBy={open > 0 ? 'rail-today-left' : undefined}
         badge={
           open > 0 ? (
             <>
-              <span aria-hidden className="rail-badge numeral">
+              <span key={open} aria-hidden className="rail-badge numeral" data-motion={badgeMotion}>
                 {open}
               </span>
               <span id="rail-today-left" hidden>

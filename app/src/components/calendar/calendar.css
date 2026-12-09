@@ -20,7 +20,7 @@
 }
 .cal-name {
   overflow: hidden;
-  font-size: 0.9375rem;
+  font-size: var(--text-body);
   font-weight: 600;
   line-height: 1.3;
   color: var(--color-fg);
@@ -221,21 +221,6 @@
 .cal-row-nested .cal-row-main > :nth-child(2) {
   opacity: 0.6;
 }
-.cal-when {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.15;
-}
-.cal-when b {
-  font-size: 0.9375rem;
-  font-weight: 700;
-  font-variant-numeric: tabular-nums;
-}
-.cal-when span {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: var(--color-muted);
-}
 .cal-row .cal-name,
 .cal-row .cal-sub {
   white-space: nowrap;
@@ -423,7 +408,7 @@
 }
 .cal-month-title {
   min-width: 10rem;
-  font-size: 1.125rem;
+  font-size: var(--text-title);
   font-weight: 650;
   text-align: center;
 }
@@ -483,6 +468,20 @@
 .cal-weekdays span {
   padding-inline-start: 0.625rem;
 }
+/* The month arrives as a whole and turns from the side it came from. */
+.cal-month {
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
+.cal-weeks[data-direction='1'] {
+  animation: pageEnterForward var(--dur-3) var(--ease-enter);
+}
+.cal-weeks[data-direction='-1'] {
+  animation: pageEnterBack var(--dur-3) var(--ease-enter);
+}
+/* A chosen day's lists ease in, so the change of day is seen in the panel. */
+.cal-panel-lists {
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
 /* A week: seven days, each as tall as its busiest neighbour needs. */
 .cal-week {
   display: grid;
@@ -501,7 +500,9 @@
   padding: 6px 6px 8px;
   border-inline-start: 1px solid var(--color-line-hairline);
   text-align: start;
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-1) var(--ease-move);
 }
 .cal-cell:first-child {
   border-inline-start: 0;
@@ -688,7 +689,7 @@
 }
 .cal-panel-title {
   margin: 0 0 0.25rem;
-  font-size: 1.125rem;
+  font-size: var(--text-title);
   font-weight: 650;
 }
 .cal-panel-sub {
@@ -817,8 +818,14 @@
   .cal-row-main,
   .cal-item-main,
   .cal-fold-name,
-  .cal-cell {
+  .cal-cell,
+  .cal-col {
     transition: none;
+  }
+  .cal-month,
+  .cal-weeks[data-direction],
+  .cal-panel-lists {
+    animation: none;
   }
 }
 
@@ -832,224 +839,5 @@
   }
   .cal-game-short {
     display: inline;
-  }
-}
-
-/* ---- Ending soon: getting ahead ---- */
-
-.soon-ahead {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1.15fr);
-  gap: 1rem 2.5rem;
-  margin: 0.25rem 0 1.25rem;
-  padding-bottom: 1.25rem;
-  border-bottom: 1px solid var(--color-line);
-}
-.soon-head {
-  grid-column: 1 / -1;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 1.25rem;
-}
-.soon-headline {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 700;
-  color: var(--color-fg);
-}
-.soon-headline[data-tone='now'] {
-  color: var(--color-rose);
-}
-.soon-week {
-  margin: 0;
-  color: var(--color-muted);
-  font-size: var(--text-meta);
-}
-.soon-week b {
-  color: var(--color-fg);
-}
-.soon-week-pile {
-  color: var(--color-warn-fg);
-  font-weight: 600;
-}
-
-/* The next fortnight, a column a day: unfinished endings stacked in their
-   games' colours, finished ones faint, a pile-up's number in rose. */
-.soon-load {
-  display: grid;
-  grid-template-columns: repeat(14, minmax(0, 1fr));
-  align-items: end;
-  gap: 4px;
-  align-self: start;
-}
-.soon-load-cell {
-  display: grid;
-  min-width: 0;
-}
-.soon-load-day {
-  display: grid;
-  justify-items: center;
-  gap: 4px;
-  min-width: 0;
-  padding: 4px 0 2px;
-  border-radius: 10px;
-  color: var(--color-muted);
-  transition: background-color var(--dur-fast) var(--ease-out);
-}
-@media (hover: hover) {
-  .soon-load-day:hover {
-    background: var(--color-fill-2);
-  }
-}
-/* Fourteen days share a phone's width, so a day is narrow; it is never short. */
-@media (pointer: coarse) {
-  .soon-load-day {
-    min-height: 44px;
-  }
-}
-.soon-load-bar {
-  display: flex;
-  flex-direction: column-reverse;
-  gap: 2px;
-  width: min(100%, 18px);
-  height: 72px;
-}
-.soon-load-bar i {
-  display: block;
-  min-height: 0;
-  border-radius: 4px;
-}
-.soon-load-bar .soon-load-done {
-  background: var(--color-fill-3);
-}
-.soon-load-bar b {
-  display: block;
-  flex-basis: 0;
-  min-height: 0;
-}
-.soon-load-day:not(:has(i)) .soon-load-bar {
-  background: linear-gradient(to top, var(--color-line) 0 2px, transparent 2px);
-}
-.soon-load-n {
-  min-height: 1.1em;
-  color: var(--color-fg-soft);
-  font-size: var(--text-caption);
-  font-weight: 700;
-  line-height: 1.1;
-}
-.soon-load-day[data-pile] .soon-load-n {
-  color: var(--color-rose);
-}
-.soon-load-date {
-  display: grid;
-  justify-items: center;
-  font-size: 0.6875rem;
-  line-height: 1.2;
-}
-.soon-load-d {
-  color: var(--color-fg-soft);
-  font-weight: 600;
-}
-.soon-load-day[data-weekend] .soon-load-wd {
-  color: var(--color-dim);
-}
-.soon-load-day[data-today] {
-  background: color-mix(in oklab, var(--color-accent) 12%, transparent);
-}
-.soon-load-day[data-today] .soon-load-d,
-.soon-load-day[data-today] .soon-load-wd {
-  color: var(--color-accent-fg, var(--color-accent));
-}
-
-.soon-picks-title {
-  margin: 0 0 0.375rem;
-  font-size: var(--text-meta);
-  font-weight: 650;
-  color: var(--color-fg-soft);
-}
-.soon-picks-list {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 8px;
-}
-.soon-pick {
-  padding: 8px 6px 8px 10px;
-  border-radius: var(--radius-ui-md);
-  background: color-mix(in oklab, var(--pick-ink) 9%, var(--color-fill-1));
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--pick-ink) 24%, transparent);
-}
-.soon-pick-top {
-  display: flex;
-  align-items: flex-start;
-  gap: 0.25rem;
-}
-.soon-pick .cal-item-main {
-  padding-block: 0.125rem;
-}
-.soon-pick-why {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin: 4px 0 0 42px;
-}
-.soon-reason {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--color-fill-2);
-  color: var(--color-fg-soft);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.soon-reason[data-kind='ends']::before {
-  content: '';
-  display: inline-block;
-  width: 6px;
-  height: 6px;
-  margin-inline-end: 5px;
-  border-radius: 50%;
-  background: var(--tone, var(--color-muted));
-  vertical-align: 0.1em;
-}
-.soon-reason[data-kind='pileup'] {
-  background: color-mix(in oklab, var(--color-warn) 16%, transparent);
-  color: var(--color-fg);
-}
-.soon-reason[data-kind='reward'] {
-  background: color-mix(in oklab, var(--color-accent) 14%, transparent);
-  color: var(--color-fg);
-}
-.soon-reason[data-kind='started'] {
-  background: color-mix(in oklab, var(--color-ok) 16%, transparent);
-  color: var(--color-fg);
-}
-
-@media (max-width: 1279px) {
-  .soon-ahead {
-    grid-template-columns: minmax(0, 1fr);
-  }
-}
-@media (max-width: 639px) {
-  .soon-load {
-    gap: 2px;
-  }
-  .soon-load-bar {
-    height: 52px;
-  }
-  .soon-load-wd {
-    display: none;
-  }
-  .soon-picks-list {
-    grid-template-columns: minmax(0, 1fr);
-  }
-  .soon-pick-why {
-    margin-left: 0;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .soon-load-day,
-  .cal-col {
-    transition: none;
   }
 }

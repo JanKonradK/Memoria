@@ -111,7 +111,7 @@
   .rail-badge {
     border-radius: 4px;
     background: var(--color-danger);
-    color: #fff;
+    color: var(--color-fg-invert);
     font-family: var(--font-label);
   }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import type { Game } from '@memoria/shared';
-import { useRedeemed, withUndo } from '../codes';
+import { markFeedCodeRedeemed, withUndo } from '../codes';
 import { useHoyolabLinked } from '../connectors-state';
 import type { HoyolabRedeemResult } from '../desktop-host';
 import { useApp } from '../store';
@@ -26,11 +26,11 @@ const FAILED: Record<Exclude<HoyolabRedeemResult['status'], 'redeemed' | 'alread
   failed: 'Failed',
 };
 
-/** Marks a code redeemed: a saved one with Undo, a feed one on this device. */
+/** Marks a code redeemed with Undo: a saved one in its game, a feed one on this device. */
 export function markCodeRedeemed(gameId: string, item: ClaimableCode, text: string): void {
   const id = item.customId;
   if (id) withUndo(text, () => useApp.getState().toggleGameCodeRedeemed(gameId, id));
-  else useRedeemed.getState().mark(item.key, item.code);
+  else markFeedCodeRedeemed(item.key, item.code, text);
 }
 
 /**
@@ -133,7 +133,10 @@ export function CodeClaim({
         </>
       )}
       {failure && (
-        <p className="row-arrive flex basis-full items-center gap-2 text-caption">
+        <p
+          role={failure.tone === 'danger' ? 'alert' : 'status'}
+          className="row-arrive flex basis-full items-center gap-2 text-caption"
+        >
           <Pill variant={failure.tone}>{failure.label}</Pill>
           <span className={failure.tone === 'warn' ? 'text-warn-fg' : 'text-danger-fg'}>{failure.message}</span>
         </p>

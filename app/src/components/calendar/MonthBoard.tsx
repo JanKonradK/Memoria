@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
 import {
   dayDigest,
@@ -12,6 +12,7 @@ import {
   type GameEvent,
 } from '@memoria/shared';
 import { endTone } from '../../util';
+import { useMediaQuery, useReducedMotion } from '../../hooks';
 import { SwipeRow } from '../../swipe-row';
 import { Btn } from '../ui';
 import type { CalendarViewProps } from './types';
@@ -34,6 +35,8 @@ const KEY_STEPS: Record<string, number> = { ArrowLeft: -1, ArrowRight: 1, ArrowU
 const CELL_NAMES = 3;
 /** Rows of Still running before the rest fold away. */
 const RUNNING_SHOWN = 6;
+/** Where the panel stacks under the grid (calendar.css): a tapped day brings its panel into view. */
+const PHONE = '(max-width: 639px)';
 
 interface DayCell {
   /** What ends on the day (its last playable day), soonest first. */
@@ -51,10 +54,33 @@ interface DayCell {
  * fills the panel: what ends, what starts, what else happens, and what is still
  * running that could be done on it. On a phone the names become dots.
  */
-export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, onToggleEvent }: CalendarViewProps) {
+export function MonthBoard({
+  games,
+  events,
+  now,
+  localTz,
+  morning,
+  showFinished,
+  onOpenEvent,
+  onToggleEvent,
+}: CalendarViewProps) {
   const calendar = useCalendarGames(games);
   const headingId = useId();
   const gridRef = useRef<HTMLDivElement>(null);
+  const panelTitleRef = useRef<HTMLHeadingElement>(null);
+  const phone = useMediaQuery(PHONE);
+  const reducedMotion = useReducedMotion();
+  // Ticked here, so they stay in place, struck through, until the page is left.
+  const [kept, setKept] = useState<ReadonlySet<string>>(new Set());
+  const toggleEvent = useCallback(
+    (event: GameEvent) => {
+      if (!event.done) setKept((current) => new Set(current).add(event.id));
+      onToggleEvent(event);
+    },
+    [onToggleEvent],
+  );
+  // Which way the month last turned, so the new weeks slide in from that side.
+  const [direction, setDirection] = useState<1 | -1 | undefined>(undefined);
   const focusNext = useRef<string | null>(null);
   const todayIso = DateTime.fromMillis(now, { zone: localTz }).toISODate()!;
   const [selected, setSelected] = useState(todayIso);
@@ -62,7 +88,10 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
   const minute = Math.floor(now / 60_000);
   const hour = Math.floor(minute / 60);
 
-  const shown = useMemo(() => events.filter((event) => calendar.gameOf(event)), [events, calendar]);
+  const shown = useMemo(
+    () => events.filter((event) => calendar.gameOf(event) && (showFinished || !event.done || kept.has(event.id))),
+    [events, calendar, showFinished, kept],
+  );
   const weeks = useMemo(() => monthWeeks(cursor.year, cursor.month, localTz), [cursor, localTz]);
 
   // Every day's endings, starts and marks, keyed by ISO date.
@@ -152,9 +181,14 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
     focusNext.current = null;
   });
 
+  const turnTo = (start: DateTime) => {
+    if (start.hasSame(cursor, 'month')) return;
+    setDirection(start > cursor ? 1 : -1);
+    setCursor(start);
+  };
   const showMonth = (month: DateTime) => {
     const start = month.startOf('month');
-    setCursor(start);
+    turnTo(start);
     // The chosen day follows into the month shown: today if it is there, else the 1st.
     if (!selectedDay.hasSame(start, 'month'))
       setSelected(
@@ -165,8 +199,17 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
     setSelected(iso);
     setAllRunning(false);
     if (!weeks.some((week) => week.days.some((day) => day.date === iso)))
-      setCursor(DateTime.fromISO(iso, { zone: localTz }).startOf('month'));
+      turnTo(DateTime.fromISO(iso, { zone: localTz }).startOf('month'));
     if (focus) focusNext.current = iso;
+  };
+  // On a phone the panel sits under the grid: a tapped day brings its title up if it is out of sight.
+  const revealPanel = () => {
+    if (!phone) return;
+    requestAnimationFrame(() => {
+      const title = panelTitleRef.current;
+      if (!title || title.getBoundingClientRect().top < window.innerHeight) return;
+      title.scrollIntoView?.({ block: 'nearest', behavior: reducedMotion ? 'auto' : 'smooth' });
+    });
   };
   const onCellKey = (event: KeyboardEvent<HTMLButtonElement>, iso: string) => {
     const day = DateTime.fromISO(iso, { zone: localTz });
@@ -182,7 +225,7 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
   };
 
   const isToday = selected === todayIso;
-  const rowProps = { games: calendar, now, localTz, morning, onOpenEvent, onToggleEvent };
+  const rowProps = { games: calendar, now, localTz, morning, onOpenEvent, onToggleEvent: toggleEvent };
   const runningShown = allRunning ? running : running.slice(0, RUNNING_SHOWN);
 
   return (
@@ -246,87 +289,92 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
               <span key={name}>{name}</span>
             ))}
           </div>
-          {weeks.map((week) => (
-            <div key={week.start} className="cal-week">
-              {week.days.map((day) => {
-                const info = days.get(day.date);
-                const ends = info?.ends ?? [];
-                const open = ends.filter((event) => isWork(event) && !event.done && event.end > now).length;
-                const today = day.date === todayIso;
-                const past = day.date < todayIso;
-                const date = DateTime.fromMillis(day.start, { zone: localTz });
-                const startCount = info?.starts.length ?? 0;
-                const rest = [
-                  date.toFormat('LLLL'),
-                  today && 'today',
-                  ends.length > 0 &&
-                    `${ends.length} ${ends.length === 1 ? 'ends' : 'end'}${open ? `, ${open} not done` : ''}`,
-                  startCount > 0 && `${startCount} ${startCount === 1 ? 'starts' : 'start'}`,
-                  info?.down && 'maintenance',
-                  info?.live && 'livestream',
-                ]
-                  .filter(Boolean)
-                  .join(', ');
-                const startGames = [...new Set((info?.starts ?? []).map((event) => event.gameId))];
-                return (
-                  <button
-                    key={day.date}
-                    type="button"
-                    data-date={day.date}
-                    data-load={past ? undefined : Math.min(3, open) || undefined}
-                    data-past={past || undefined}
-                    className={`cal-cell ${day.inMonth ? '' : 'cal-cell-out'} ${day.weekend ? 'cal-cell-we' : ''} ${today ? 'cal-cell-today' : ''}`}
-                    aria-pressed={day.date === selected}
-                    aria-current={today ? 'date' : undefined}
-                    tabIndex={day.date === selected ? 0 : -1}
-                    onClick={() => choose(day.date, false)}
-                    onKeyDown={(event) => onCellKey(event, day.date)}
-                  >
-                    <span className="cal-cell-head">
-                      <span className="sr-only">{date.toFormat('cccc')}</span>{' '}
-                      <span className="cal-cell-n">{day.day}</span> <span className="sr-only">{rest}</span>
-                      <span className="cal-cell-marks" aria-hidden>
-                        {info?.live && (
-                          <i className="cal-diamond" style={{ background: calendar.ink(info.live.gameId) }} />
-                        )}
-                        {info?.down && <i className="cal-hatch" />}
-                      </span>
-                    </span>
-                    <span className="cal-ends" aria-hidden>
-                      {ends.slice(0, CELL_NAMES).map((event) => (
-                        <span
-                          key={event.id}
-                          className="cal-end"
-                          data-done={event.done || undefined}
-                          data-banner={event.type === 'banner' || undefined}
-                          style={{ ['--end-ink' as string]: calendar.ink(event.gameId) }}
-                        >
-                          {event.name}
+          <div key={cursor.toISODate()} className="cal-weeks" data-direction={direction}>
+            {weeks.map((week) => (
+              <div key={week.start} className="cal-week">
+                {week.days.map((day) => {
+                  const info = days.get(day.date);
+                  const ends = info?.ends ?? [];
+                  const open = ends.filter((event) => isWork(event) && !event.done && event.end > now).length;
+                  const today = day.date === todayIso;
+                  const past = day.date < todayIso;
+                  const date = DateTime.fromMillis(day.start, { zone: localTz });
+                  const startCount = info?.starts.length ?? 0;
+                  const rest = [
+                    date.toFormat('LLLL'),
+                    today && 'today',
+                    ends.length > 0 &&
+                      `${ends.length} ${ends.length === 1 ? 'ends' : 'end'}${open ? `, ${open} not done` : ''}`,
+                    startCount > 0 && `${startCount} ${startCount === 1 ? 'starts' : 'start'}`,
+                    info?.down && 'maintenance',
+                    info?.live && 'livestream',
+                  ]
+                    .filter(Boolean)
+                    .join(', ');
+                  const startGames = [...new Set((info?.starts ?? []).map((event) => event.gameId))];
+                  return (
+                    <button
+                      key={day.date}
+                      type="button"
+                      data-date={day.date}
+                      data-load={past ? undefined : Math.min(3, open) || undefined}
+                      data-past={past || undefined}
+                      className={`cal-cell ${day.inMonth ? '' : 'cal-cell-out'} ${day.weekend ? 'cal-cell-we' : ''} ${today ? 'cal-cell-today' : ''}`}
+                      aria-pressed={day.date === selected}
+                      aria-current={today ? 'date' : undefined}
+                      tabIndex={day.date === selected ? 0 : -1}
+                      onClick={() => {
+                        choose(day.date, false);
+                        revealPanel();
+                      }}
+                      onKeyDown={(event) => onCellKey(event, day.date)}
+                    >
+                      <span className="cal-cell-head">
+                        <span className="sr-only">{date.toFormat('cccc')}</span>{' '}
+                        <span className="cal-cell-n">{day.day}</span> <span className="sr-only">{rest}</span>
+                        <span className="cal-cell-marks" aria-hidden>
+                          {info?.live && (
+                            <i className="cal-diamond" style={{ background: calendar.ink(info.live.gameId) }} />
+                          )}
+                          {info?.down && <i className="cal-hatch" />}
                         </span>
-                      ))}
-                      {ends.length > CELL_NAMES && <span className="cal-end-more">+{ends.length - CELL_NAMES}</span>}
-                    </span>
-                    {startCount > 0 && (
-                      <span className="cal-starts" aria-hidden>
-                        <svg viewBox="0 0 10 10" className="cal-starts-mark">
-                          <path d="M3 2.2v5.6L7.6 5z" fill="currentColor" />
-                        </svg>
-                        {startCount}
-                        {startGames.slice(0, 4).map((gameId) => (
+                      </span>
+                      <span className="cal-ends" aria-hidden>
+                        {ends.slice(0, CELL_NAMES).map((event) => (
+                          <span
+                            key={event.id}
+                            className="cal-end"
+                            data-done={event.done || undefined}
+                            data-banner={event.type === 'banner' || undefined}
+                            style={{ ['--end-ink' as string]: calendar.ink(event.gameId) }}
+                          >
+                            {event.name}
+                          </span>
+                        ))}
+                        {ends.length > CELL_NAMES && <span className="cal-end-more">+{ends.length - CELL_NAMES}</span>}
+                      </span>
+                      {startCount > 0 && (
+                        <span className="cal-starts" aria-hidden>
+                          <svg viewBox="0 0 10 10" className="cal-starts-mark">
+                            <path d="M3 2.2v5.6L7.6 5z" fill="currentColor" />
+                          </svg>
+                          {startCount}
+                          {startGames.slice(0, 4).map((gameId) => (
+                            <i key={gameId} style={{ background: calendar.ink(gameId) }} />
+                          ))}
+                        </span>
+                      )}
+                      <span className="cal-dots" aria-hidden>
+                        {[...new Set(ends.map((event) => event.gameId))].slice(0, 4).map((gameId) => (
                           <i key={gameId} style={{ background: calendar.ink(gameId) }} />
                         ))}
                       </span>
-                    )}
-                    <span className="cal-dots" aria-hidden>
-                      {[...new Set(ends.map((event) => event.gameId))].slice(0, 4).map((gameId) => (
-                        <i key={gameId} style={{ background: calendar.ink(gameId) }} />
-                      ))}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          ))}
+                    </button>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
           <p className="cal-month-key" aria-hidden>
             <span className="cal-key-swatch" data-load="1" />
             <span className="cal-key-swatch" data-load="2" />
@@ -336,60 +384,68 @@ export function MonthBoard({ games, events, now, localTz, morning, onOpenEvent, 
         </section>
 
         <aside className="cal-panel" aria-labelledby={`${headingId}-day`}>
-          <h2 id={`${headingId}-day`} className="cal-panel-title">
+          <h2 id={`${headingId}-day`} ref={panelTitleRef} className="cal-panel-title">
             {isToday ? 'Today · ' : ''}
             {selectedDay.toFormat(selectedDay.year === cursor.year ? 'cccc d LLLL' : 'cccc d LLLL yyyy')}
           </h2>
-          <PanelSection title="Ends" count={digest.ends.length}>
-            {digest.ends.map((moment) => (
-              <PanelRow key={moment.key} moment={moment} game={calendar.gameOf(moment.events[0]!)!} {...rowProps} />
-            ))}
-          </PanelSection>
-          <PanelSection title="Starts" count={starts.length}>
-            {starts.map((moment) => (
-              <PanelRow key={moment.key} moment={moment} game={calendar.gameOf(moment.events[0]!)!} {...rowProps} />
-            ))}
-          </PanelSection>
-          <PanelSection title="Also" count={digest.marks.length}>
-            {digest.marks.map((event) => (
-              <PanelRow
-                key={event.id}
-                moment={{
-                  key: event.id,
-                  kind: event.type === 'livestream' ? 'live' : 'down',
-                  at: event.start,
-                  gameId: event.gameId,
-                  events: [event],
-                }}
-                game={calendar.gameOf(event)!}
-                {...rowProps}
-              />
-            ))}
-          </PanelSection>
-          {digest.ends.length + starts.length + digest.marks.length === 0 && (
-            <p className="cal-col-none">Nothing ends or starts{isToday ? ' today' : ''}.</p>
-          )}
-          <PanelSection title={isToday ? 'Running now' : 'Still running'} count={running.length} hint="ends later">
-            {runningShown.map((event) => (
-              <PanelRow
-                key={event.id}
-                moment={{ key: `run:${event.id}`, kind: 'ends', at: event.end, gameId: event.gameId, events: [event] }}
-                game={calendar.gameOf(event)!}
-                running
-                {...rowProps}
-              />
-            ))}
-          </PanelSection>
-          {running.length > RUNNING_SHOWN && (
-            <button
-              type="button"
-              className="cal-fold"
-              aria-expanded={allRunning}
-              onClick={() => setAllRunning(!allRunning)}
-            >
-              {allRunning ? 'Show fewer' : `Show all ${running.length}`}
-            </button>
-          )}
+          <div key={selected} className="cal-panel-lists">
+            <PanelSection title="Ends" count={digest.ends.length}>
+              {digest.ends.map((moment) => (
+                <PanelRow key={moment.key} moment={moment} game={calendar.gameOf(moment.events[0]!)!} {...rowProps} />
+              ))}
+            </PanelSection>
+            <PanelSection title="Starts" count={starts.length}>
+              {starts.map((moment) => (
+                <PanelRow key={moment.key} moment={moment} game={calendar.gameOf(moment.events[0]!)!} {...rowProps} />
+              ))}
+            </PanelSection>
+            <PanelSection title="Also" count={digest.marks.length}>
+              {digest.marks.map((event) => (
+                <PanelRow
+                  key={event.id}
+                  moment={{
+                    key: event.id,
+                    kind: event.type === 'livestream' ? 'live' : 'down',
+                    at: event.start,
+                    gameId: event.gameId,
+                    events: [event],
+                  }}
+                  game={calendar.gameOf(event)!}
+                  {...rowProps}
+                />
+              ))}
+            </PanelSection>
+            {digest.ends.length + starts.length + digest.marks.length === 0 && (
+              <p className="cal-col-none">Nothing ends or starts{isToday ? ' today' : ''}.</p>
+            )}
+            <PanelSection title={isToday ? 'Running now' : 'Still running'} count={running.length} hint="ends later">
+              {runningShown.map((event) => (
+                <PanelRow
+                  key={event.id}
+                  moment={{
+                    key: `run:${event.id}`,
+                    kind: 'ends',
+                    at: event.end,
+                    gameId: event.gameId,
+                    events: [event],
+                  }}
+                  game={calendar.gameOf(event)!}
+                  running
+                  {...rowProps}
+                />
+              ))}
+            </PanelSection>
+            {running.length > RUNNING_SHOWN && (
+              <button
+                type="button"
+                className="cal-fold"
+                aria-expanded={allRunning}
+                onClick={() => setAllRunning(!allRunning)}
+              >
+                {allRunning ? 'Show fewer' : `Show all ${running.length}`}
+              </button>
+            )}
+          </div>
         </aside>
       </div>
     </div>

@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, renderHook } from '@testing-library/react';
 import type { PointerEvent } from 'react';
-import { nextGameStop, useTabSwipe } from '../src/gestures';
-import { scrubStep, scrubValue } from '../src/scrub';
+import { claimPointer, isClaimedByOther, nextGameStop, releasePointer, useTabSwipe } from '../src/gestures';
+import { scrubStep, scrubValue, useScrub } from '../src/scrub';
 import { swipeCommitPx, swipeFollow, swipeOutcome } from '../src/swipe-row';
 import { longAge, shortAge } from '../src/components/Ago';
 import { BUZZ_PATTERN, canBuzz } from '../src/haptics';
@@ -67,6 +67,52 @@ describe('swiping a game page', () => {
   it('treats a tab the game does not show as its first', () => {
     expect(nextGameStop(tabs, 'quests', 1)).toBe('events');
     expect(nextGameStop(tabs, 'quests', -1)).toBeNull();
+  });
+});
+
+describe('pointer claims', () => {
+  const row = Symbol('row');
+  const bar = Symbol('bar');
+
+  it('lets a pointer go only for the owner that holds it', () => {
+    claimPointer(5, row);
+    expect(isClaimedByOther(5, bar)).toBe(true);
+    expect(isClaimedByOther(5, row)).toBe(false);
+    expect(isClaimedByOther(6, bar)).toBe(false);
+    // A late release from a gesture that lost the pointer frees nothing.
+    releasePointer(5, bar);
+    expect(isClaimedByOther(5, bar)).toBe(true);
+    releasePointer(5, row);
+    expect(isClaimedByOther(5, bar)).toBe(false);
+  });
+
+  it('leaves a scrub off a pointer a row or a long press already holds', () => {
+    const onDraft = vi.fn();
+    const { result } = renderHook(() =>
+      useScrub({ cap: 100, value: 50, mode: 'relative', onDraft, onCommit: vi.fn() }),
+    );
+    const node = document.createElement('div');
+    node.getBoundingClientRect = () => ({ left: 0, width: 200 }) as DOMRect;
+    const event = (x: number) =>
+      ({
+        pointerType: 'touch',
+        isPrimary: true,
+        pointerId: 9,
+        button: 0,
+        clientX: x,
+        clientY: 0,
+        currentTarget: node,
+      }) as unknown as PointerEvent<HTMLElement>;
+    claimPointer(9, row);
+    act(() => result.current.onPointerDown(event(0)));
+    act(() => result.current.onPointerMove(event(40)));
+    act(() => result.current.onPointerMove(event(80)));
+    expect(onDraft).not.toHaveBeenCalled();
+    expect(node).not.toHaveAttribute('data-scrubbing');
+    act(() => result.current.onPointerUp(event(80)));
+    // The row still holds it: the scrub never released another's claim.
+    expect(isClaimedByOther(9, bar)).toBe(true);
+    releasePointer(9, row);
   });
 });
 

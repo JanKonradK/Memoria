@@ -1,6 +1,6 @@
 import '../today.css';
 import './game-tabs/game-tabs.css';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { DateTime } from 'luxon';
 import type { Game } from '@memoria/shared';
 import { useApp } from '../store';
@@ -15,7 +15,7 @@ import { gameInk } from '../game-color';
 import { useGround } from '../theme';
 import { EventTags } from './EventTags';
 import { CalendarBehindNote } from './CalendarBehind';
-import { Btn, Segmented, TextInput, Tooltip } from './ui';
+import { Btn, SearchInput, Segmented, Tooltip } from './ui';
 import { resolveEvents } from '../event-status';
 
 /** Every event of one game, to add, find and edit. It sits on the page, under one toolbar. */
@@ -48,16 +48,27 @@ export function GameEvents({
   };
   const [filter, setFilter] = useState('current');
   const [query, setQuery] = useState('');
-  const events = sortTimelineEvents(resolveEvents(state).filter((event) => event.gameId === game.id && !event.deleted));
-  const finished = events.filter((event) => event.done || event.end <= now).length;
+  // Sorting follows the events; the clock and the filters only re-split what is already sorted.
+  const { events: allEvents, questMarks } = state;
+  const events = useMemo(
+    () =>
+      sortTimelineEvents(
+        resolveEvents({ events: allEvents, questMarks }).filter((event) => event.gameId === game.id && !event.deleted),
+      ),
+    [allEvents, questMarks, game.id],
+  );
   const match = query.trim().toLocaleLowerCase();
-  const shown = events.filter((event) => {
-    const isFinished = event.done || event.end <= now;
-    return (
-      (filter === 'all' || (filter === 'finished' ? isFinished : !isFinished)) &&
-      (!match || event.name.toLocaleLowerCase().includes(match))
-    );
-  });
+  const { finished, shown } = useMemo(() => {
+    const isFinished = (event: (typeof events)[number]) => event.done || event.end <= now;
+    return {
+      finished: events.filter(isFinished).length,
+      shown: events.filter(
+        (event) =>
+          (filter === 'all' || (filter === 'finished' ? isFinished(event) : !isFinished(event))) &&
+          (!match || event.name.toLocaleLowerCase().includes(match)),
+      ),
+    };
+  }, [events, now, filter, match]);
   const zone = state.settings.localTz;
 
   return (
@@ -77,11 +88,10 @@ export function GameEvents({
           ]}
         />
         {events.length > 0 && (
-          <TextInput
-            type="search"
+          <SearchInput
             aria-label="Find event"
             placeholder="Find event"
-            className="game-events-search"
+            containerClassName="game-events-search"
             value={query}
             onChange={(event) => setQuery(event.target.value)}
           />
@@ -94,7 +104,13 @@ export function GameEvents({
       <div className="mt-5">
         {shown.length === 0 ? (
           <p className="py-2 text-meta text-muted">
-            {match ? 'No matches.' : filter === 'finished' ? 'No finished events.' : 'No events.'}
+            {match
+              ? 'No matches.'
+              : filter === 'finished'
+                ? 'No finished events.'
+                : filter === 'current'
+                  ? 'Nothing running or coming.'
+                  : 'No events.'}
           </p>
         ) : (
           groupGameEvents(game, shown).map((group) => (
@@ -118,6 +134,7 @@ export function GameEvents({
                           ? fmtDur(event.end - now)
                           : `Ends in ${fmtDur(event.end - now)}`;
                   const mark = (to: 'done' | 'none') => () => setProgress(event.id, to);
+                  const hasMeta = Boolean(status || event.dailyTouch || event.type !== 'event');
                   return (
                     <SwipeRow
                       as="li"
@@ -130,22 +147,22 @@ export function GameEvents({
                       <button type="button" className="game-events-row" onClick={() => void openEvent(event.id)}>
                         <span className="min-w-0">
                           <span
-                            className={`block break-words text-body font-semibold ${event.done ? 'text-muted line-through' : 'text-fg-soft'}`}
+                            className={`block break-words text-body font-semibold ${event.done ? 'text-muted' : 'text-fg-soft'}`}
                           >
-                            <span className="sr-only">Edit {game.name} event:</span> {event.name}
+                            <span className="sr-only">Edit {game.name} event:</span>{' '}
+                            <span className="task-strike" data-done={Boolean(event.done)}>
+                              {event.name}
+                            </span>
                           </span>
-                          {(status || event.dailyTouch || event.type !== 'event') && (
-                            <span
-                              className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-muted"
-                              aria-hidden
-                            >
+                          {hasMeta && (
+                            <span className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-muted">
                               <EventTags game={game} event={event} />
                               {status && <span>{status}</span>}
                               {event.dailyTouch && <span>Daily check-in</span>}
                             </span>
                           )}
                         </span>
-                        <span className="game-events-when numeral inline-flex items-center gap-1.5" aria-hidden>
+                        <span className="game-events-when numeral inline-flex items-center gap-1.5">
                           {!event.notify && (
                             <Tooltip content="Not on Today or in reminders">
                               <span

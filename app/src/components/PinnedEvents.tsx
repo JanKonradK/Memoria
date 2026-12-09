@@ -1,11 +1,13 @@
 import { useMemo } from 'react';
-import type { Game, GameEvent } from '@memoria/shared';
+import { morningOf, shownEnd, type Game, type GameEvent } from '@memoria/shared';
 import { useFlip } from '../flip';
+import { useApp } from '../store';
 import { gameTitleInk } from '../game-color';
 import { useGround } from '../theme';
 import { fmtDur } from '../util';
 import { useIdentityColors } from './roster';
 import { PinMark } from './EventPeek';
+import { NightMark } from './NightMark';
 import '../today.css';
 import '../pinned.css';
 
@@ -39,6 +41,9 @@ export interface PinnedEventsProps {
 /** Pinned events above the Calendar's views, so a marked event is found without scrolling a lane. */
 export function PinnedEvents({ events, games, now, onOpen }: PinnedEventsProps) {
   const ground = useGround();
+  const settings = useApp((s) => s.state.settings);
+  const localTz = settings.localTz;
+  const morning = morningOf(settings);
   const identityColors = useIdentityColors(games);
   const gamesById = useMemo(() => new Map(games.map((game) => [game.id, game])), [games]);
   const pinned = useMemo(() => pinnedEventsNeedingYou(events, games, now), [events, games, now]);
@@ -64,7 +69,10 @@ export function PinnedEvents({ events, games, now, onOpen }: PinnedEventsProps) 
           if (!game) return null;
           const colors = identityColors[game.id] ?? game;
           const running = event.start <= now;
-          const remaining = running ? event.end - now : event.start - now;
+          // A running event's deadline is its last play day: an end in the small hours counts on the night before.
+          const end = shownEnd(event.end, now, localTz, morning);
+          const overnight = running && end < event.end;
+          const remaining = running ? end - now : event.start - now;
           return (
             <button
               key={event.id}
@@ -79,7 +87,8 @@ export function PinnedEvents({ events, games, now, onOpen }: PinnedEventsProps) 
               <span className="min-w-0 max-w-[28ch] truncate text-fg">
                 <span className="sr-only">Open pinned {game.name} event:</span> {event.name}
               </span>
-              <span className="numeral shrink-0 whitespace-nowrap text-fg-soft" aria-hidden>
+              <span className="numeral inline-flex shrink-0 items-center whitespace-nowrap text-fg-soft" aria-hidden>
+                {overnight && <NightMark at={event.end} tz={localTz} />}
                 {running ? fmtDur(remaining) : `in ${fmtDur(remaining)}`}
               </span>
             </button>

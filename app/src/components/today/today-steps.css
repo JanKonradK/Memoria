@@ -1,30 +1,45 @@
 /* Today's Steps view: the Bento Command Deck, a 2-column nested pastel card
    grid across games, and a compact side column of what is coming. */
 
-/* The page bar: the progress figure and its slim tube. */
+/* The page bar: the progress figure and its smooth pill tube. */
 .today-progress {
   display: flex;
   align-items: center;
   gap: 10px;
+  padding-left: 4px;
   font-size: var(--text-meta);
-  color: var(--color-fg-soft);
+  font-weight: 650;
+  color: var(--color-fg);
+}
+.today-progress-total {
+  font-weight: 500;
+  color: var(--color-muted);
 }
 .today-progress-tube {
-  width: 120px;
+  width: 96px;
   height: 6px;
   border-radius: 999px;
-  background: var(--color-inset);
-  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+  background: var(--progress-track);
+  isolation: isolate;
   overflow: hidden;
 }
-/* Scaled, not resized, so a tick moves on the compositor without a layout pass. */
+/* Slid, not scaled: the fill keeps its round end, and a tick moves on the compositor. */
 .today-progress-tube > span {
   display: block;
   width: 100%;
   height: 100%;
-  background: linear-gradient(90deg, color-mix(in oklab, var(--color-ok) 78%, var(--color-surface-1)), var(--color-ok));
-  transform-origin: left;
-  transition: transform var(--dur-4) var(--ease-move);
+  border-radius: inherit;
+  background: var(--color-accent);
+  transition:
+    transform var(--dur-4) var(--ease-move),
+    background-color var(--dur-fast) var(--ease-out);
+}
+/* The last tick lands first; only then does the fill turn to done. */
+.today-progress[data-complete] .today-progress-tube > span {
+  background: var(--color-ok);
+  transition:
+    transform var(--dur-4) var(--ease-move),
+    background-color var(--dur-2) var(--ease-move) var(--dur-3);
 }
 @media (max-width: 767px) {
   .today-bar .page-bar-end .today-progress {
@@ -40,11 +55,6 @@
    ========================================================================== */
 .today-widgets-btn {
   gap: 6px;
-}
-.today-widgets-count {
-  font-size: var(--text-label);
-  font-weight: 600;
-  color: var(--color-muted);
 }
 .today-widgets-panel {
   width: min(340px, calc(100vw - 24px));
@@ -127,10 +137,16 @@
 .today-pinboard {
   display: flex;
   flex-wrap: wrap;
+  /* A short widget keeps its own height beside a tall one: no empty voids. */
+  align-items: start;
   gap: 12px;
   max-width: 1400px;
   margin: 4px auto 16px;
   animation: orrery-arrive var(--dur-2) var(--ease-enter) both;
+}
+/* Arrived once: a later update (a widget shown again) never replays it. */
+.today-pinboard[data-arrived] {
+  animation: none;
 }
 /* Phone pinboard: compact horizontal snap-scroll rail of the real widgets so the first step lands above the fold. */
 @media (max-width: 767px) {
@@ -218,15 +234,12 @@
   display: flex;
   flex-direction: column;
   gap: 10px;
-  flex: 1 1 350px;
+  flex: 1 1 300px;
   min-width: 0;
-  padding: 13px 15px;
+  padding: 14px 16px;
   border-radius: var(--radius-ui-xl);
-  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  background: var(--color-surface-1);
+  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
   cursor: grab;
   transition:
     box-shadow var(--dur-fast) var(--ease-out),
@@ -241,10 +254,7 @@
 }
 .pin-widget[data-drag-over],
 .today-side > [data-drag-over] {
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 2px var(--color-accent),
-    0 1px 0 0 var(--ledge);
+  box-shadow: inset 0 0 0 2px var(--color-accent);
 }
 
 .pin-head {
@@ -256,9 +266,9 @@
 }
 .pin-title {
   font-size: var(--text-label);
-  font-weight: 700;
-  letter-spacing: 0.015em;
-  color: var(--color-fg-soft);
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--color-muted);
 }
 .pin-head-end {
   display: inline-flex;
@@ -267,13 +277,9 @@
   min-width: 0;
 }
 .pin-badge {
-  padding: 2px 8px;
-  border-radius: var(--radius-ui-full);
-  background: var(--color-fill-1);
-  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
   font-size: var(--text-label);
   font-weight: 600;
-  color: var(--color-fg-soft);
+  color: var(--color-muted);
   white-space: nowrap;
 }
 .pin-unpin {
@@ -331,29 +337,21 @@
   display: block;
   height: 5px;
   border-radius: 999px;
-  background: var(--color-inset);
-  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
+  background: var(--progress-track);
+  isolation: isolate;
   overflow: hidden;
 }
 .pin-bar > i {
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  transform-origin: left;
   transition: transform var(--dur-4) var(--ease-move);
 }
 
 /* Widget 1: Daily Pulse */
 .pin-pulse[data-complete] {
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--color-ok) 12%, var(--color-surface-1)),
-    var(--color-surface-1) 75%
-  );
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-ok) 26%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
+  background: color-mix(in oklab, var(--color-ok) 6%, var(--color-surface-1));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ok) 24%, var(--color-line-hairline));
 }
 .pin-pulse-top {
   display: flex;
@@ -423,46 +421,31 @@
 /* Widget 2: Energy Radar */
 .pin-energy-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 140px), 1fr));
-  gap: 6px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 150px), 1fr));
+  gap: 2px 12px;
 }
+/* Rows on the widget, not tiles inside it: a soft fill only under the pointer. */
 .pin-energy-cell {
   display: grid;
-  grid-template-columns: 30px minmax(0, 1fr);
+  grid-template-columns: 26px minmax(0, 1fr);
   align-items: center;
-  gap: 8px;
+  gap: 10px;
   min-width: 0;
   padding: 6px 8px;
-  border-radius: var(--radius-ui-lg);
-  background: var(--tile);
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  margin-inline: -8px;
+  border-radius: var(--radius-ui-md);
   text-align: left;
   transition:
-    transform var(--dur-fast) var(--ease-enter),
-    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
-}
-.pin-energy-cell[data-full] {
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-danger-fg) 40%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
 }
 @media (hover: hover) {
   .pin-energy-cell:hover {
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px var(--color-line-edge),
-      0 1px 0 0 var(--ledge);
+    background: var(--color-fill-1);
   }
 }
 .pin-energy-cell:active {
   scale: 0.98;
-  transform: none;
 }
 .pin-energy-info {
   display: grid;
@@ -518,7 +501,7 @@
 .today-deck-marks {
   display: flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 2px 12px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -531,47 +514,24 @@
 .today-deck-pill {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  width: 100%;
+  gap: 5px;
+  width: calc(100% + 16px);
   min-width: 0;
-  padding: 8px 10px;
-  border-radius: var(--radius-ui-lg);
-  background: var(--tile);
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  padding: 7px 8px;
+  margin-inline: -8px;
+  border-radius: var(--radius-ui-md);
   text-align: left;
   transition:
     background-color var(--dur-fast) var(--ease-out),
-    box-shadow var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-enter),
     scale var(--dur-fast) var(--ease-out);
-}
-.today-deck-mark[data-tone='rose'] .today-deck-pill {
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-rose) 36%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
-}
-.today-deck-mark[data-tone='warn'] .today-deck-pill {
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-warn) 38%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
 }
 @media (hover: hover) {
   .today-deck-pill:hover {
-    transform: translateY(-1.5px);
-    box-shadow:
-      inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px var(--color-line-edge),
-      0 1px 0 0 var(--ledge);
+    background: var(--color-fill-1);
   }
 }
 .today-deck-pill:active {
   scale: 0.98;
-  transform: none;
 }
 .today-deck-pill-top {
   display: flex;
@@ -630,16 +590,14 @@
   gap: 3px;
 }
 .today-strip-faces > .game-logo {
-  box-shadow:
-    0 0 0 1.5px var(--tile),
-    0 1px 0 0 var(--ledge);
+  box-shadow: 0 0 0 1.5px var(--color-surface-1);
 }
 
 /* Widgets 4, 5 & 6: Drops & Banners, Redeem Codes, Story Queue */
 .pin-list,
 .pin-codes-list {
   display: grid;
-  gap: 6px;
+  gap: 2px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -648,34 +606,25 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  gap: 9px;
-  width: 100%;
-  min-height: 40px;
-  padding: 6px 9px;
-  border-radius: var(--radius-ui-lg);
-  background: var(--tile);
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  gap: 10px;
+  box-sizing: border-box;
+  width: calc(100% + 16px);
+  min-height: 44px;
+  padding: 5px 8px;
+  margin-inline: -8px;
+  border-radius: var(--radius-ui-md);
   text-align: left;
   transition:
-    transform var(--dur-fast) var(--ease-enter),
-    box-shadow var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
 }
 @media (hover: hover) {
   .pin-list-row:hover {
-    transform: translateY(-1px);
-    box-shadow:
-      inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px var(--color-line-edge),
-      0 1px 0 0 var(--ledge);
+    background: var(--color-fill-1);
   }
 }
 .pin-list-row:active {
   scale: 0.985;
-  transform: none;
 }
 .pin-list-copy {
   display: grid;
@@ -703,7 +652,10 @@
   color: var(--color-muted);
 }
 .pin-list-right {
+  min-width: 5.5ch;
   font-size: var(--text-label);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
   font-weight: 650;
   color: var(--color-fg-soft);
   white-space: nowrap;
@@ -718,25 +670,22 @@
   line-height: 1.25;
 }
 .pin-tag[data-kind='bonus'] {
-  background: color-mix(in oklab, var(--color-ok) 15%, var(--tile));
+  background: color-mix(in oklab, var(--color-ok) 15%, var(--color-surface-1));
   color: var(--color-ok-fg);
 }
 .pin-tag[data-kind='banner'] {
-  background: color-mix(in oklab, var(--color-accent) 14%, var(--tile));
+  background: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface-1));
   color: var(--color-accent-fg);
 }
 .pin-code-row {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 6px 8px;
-  padding: 7px 9px;
-  border-radius: var(--radius-ui-lg);
-  background: var(--tile);
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  gap: 6px 10px;
+  padding: 7px 0;
+}
+.pin-code-row + .pin-code-row {
+  border-top: 1px solid var(--color-line-hairline);
 }
 .pin-code-actions {
   display: inline-flex;
@@ -753,7 +702,9 @@
 }
 .pin-story-open {
   flex: 1;
+  width: auto;
   min-width: 0;
+  margin-inline: 0 -8px;
 }
 
 /* ==========================================================================
@@ -784,28 +735,38 @@
   margin-top: 18px;
   animation: orrery-arrive var(--dur-2) var(--ease-enter) both;
 }
-.today-steps-group:first-child {
+.today-steps-group:nth-child(1 of .today-steps-group) {
   margin-top: 6px;
 }
 .today-steps-group[data-quiet] {
   margin-top: 12px;
 }
-.today-steps-group[data-quiet]:first-child {
+.today-steps-group[data-quiet]:nth-child(1 of .today-steps-group) {
   margin-top: 4px;
 }
-.today-steps-group:nth-child(2) {
+.today-steps-group:nth-child(2 of .today-steps-group) {
   animation-delay: var(--stagger);
 }
-.today-steps-group:nth-child(3) {
+.today-steps-group:nth-child(3 of .today-steps-group) {
   animation-delay: calc(var(--stagger) * 2);
 }
-.today-steps-group:nth-child(n + 4) {
+.today-steps-group:nth-child(n + 4 of .today-steps-group) {
   animation: none;
+}
+/* A checkpoint jump lands the group's heading clear of the sticky page bar. */
+@media (min-width: 768px) {
+  .today-steps-group {
+    scroll-margin-top: calc(var(--app-bar-h, 60px) + 12px);
+  }
+}
+/* While the page itself arrives (page-arrival.ts) its fade carries the motion: no second slide. */
+[data-page-arriving] {
+  --orrery-y: 0px;
 }
 @keyframes orrery-arrive {
   from {
     opacity: 0.82;
-    transform: translateY(4px);
+    transform: translateY(var(--orrery-y, 4px));
   }
   to {
     opacity: 1;
@@ -856,10 +817,10 @@
   background: var(--color-line-hairline);
 }
 
-/* 2-Column Nested Pastel Card Grid (Image 1 inspired) */
+/* Two calm columns on a wide window: room for every name and reading, never cut. */
 .today-steps-list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 305px), 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 380px), 1fr));
   gap: 12px;
   margin: 0;
   padding: 0;
@@ -871,8 +832,8 @@
    reading sit beside it with no box inside the card. */
 .today-step {
   --step-logo: 44px;
-  --step-gap: 12px;
-  --step-wash: 9%;
+  --step-gap: 14px;
+  --step-wash: 5.5%;
   /* The reading's band, and how far its pair (the note, the bank) tucks into it. */
   --reading-h: 32px;
   --pair-pull: 0px;
@@ -882,21 +843,18 @@
   gap: var(--step-gap);
   min-width: 0;
   margin: 0;
-  padding: 12px 14px 10px;
+  padding: 14px 16px;
   border-radius: var(--radius-ui-xl);
   background: color-mix(in oklab, var(--step-ink, var(--color-accent)) var(--step-wash), var(--color-surface-1));
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 20%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 14%, var(--color-line-hairline));
   transition:
     background var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-enter),
     scale var(--dur-fast) var(--ease-out);
 }
 :root[data-theme='light'] .today-step {
-  --step-wash: 7%;
+  --step-wash: 4.5%;
 }
 /* Under a finger the reading keeps a full 44px band; what sits under it tucks into the band's slack. */
 @media (pointer: coarse) {
@@ -910,23 +868,11 @@
 }
 @media (hover: hover) {
   .today-step:hover {
-    --step-wash: 13%;
-    box-shadow:
-      inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 32%, var(--color-line-edge)),
-      0 1px 0 0 var(--ledge);
-    transform: translateY(-1px);
+    --step-wash: 9%;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--step-ink, var(--color-line-edge)) 26%, var(--color-line-edge));
   }
   :root[data-theme='light'] .today-step:hover {
-    --step-wash: 11%;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .today-step:hover,
-  .today-deck-pill:hover,
-  .pin-energy-cell:hover,
-  .pin-list-row:hover {
-    transform: none;
+    --step-wash: 7%;
   }
 }
 .today-step[data-done] {
@@ -940,13 +886,9 @@
    under the caret must not move. `scale`, so it never fights a FLIP glide. */
 .today-step:not(:has(input:focus)):active {
   scale: 0.985;
-  transform: none;
 }
 .today-step:focus-within {
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1.5px color-mix(in oklab, var(--step-ink, var(--color-accent)) 55%, var(--color-line-edge)),
-    0 1px 0 0 var(--ledge);
+  box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--step-ink, var(--color-accent)) 55%, var(--color-line-edge));
 }
 
 /* The portrait: the card's anchor, level with the game's name. */
@@ -1019,31 +961,24 @@
   flex: none;
   line-height: 1;
 }
+/* A sleek capsule: the countdown, then its clock in quieter ink. No box, no rule. */
 .today-step-when-pill {
   position: relative;
   display: inline-grid;
-  grid-template-columns: 7.4ch 5.8ch;
+  grid-auto-flow: column;
+  grid-auto-columns: auto;
   align-items: stretch;
-  height: 24px;
+  height: 22px;
   border-radius: var(--radius-ui-full);
-  background: var(--tile);
+  background: var(--color-fill-1);
   overflow: hidden;
-}
-.today-step-when-pill::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
-  pointer-events: none;
-}
-.today-step-when-ask {
-  grid-template-columns: 13.2ch;
 }
 .today-step-when-left {
   display: grid;
+  min-width: 7ch;
   place-items: center;
-  padding-inline: 7px;
+  padding-inline: 8px;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-caption);
   font-weight: 700;
   color: var(--color-fg);
@@ -1051,14 +986,16 @@
 }
 .today-step-when-clock {
   display: grid;
+  min-width: 5.5ch;
   place-items: center;
-  padding-inline: 6px;
-  border-left: 1px solid var(--color-line-hairline);
+  padding-inline: 6px 8px;
+  font-variant-numeric: tabular-nums;
   font-size: var(--text-caption);
-  font-weight: 600;
-  color: var(--color-fg-soft);
+  font-weight: 500;
+  color: var(--color-muted);
   white-space: nowrap;
 }
+/* A toned countdown tints only its own segment; every tone keeps the same padding, so nothing shifts. */
 .today-step-when[data-tone='danger'] .today-step-when-left {
   background: var(--color-danger-bg);
   color: var(--color-danger-fg);
@@ -1067,7 +1004,7 @@
   color: var(--color-danger-fg);
 }
 .today-step-when[data-tone='rose'] .today-step-when-left {
-  background: color-mix(in oklab, var(--color-rose) 14%, var(--tile));
+  background: color-mix(in oklab, var(--color-rose) 14%, var(--color-surface-1));
   color: var(--color-rose);
 }
 .today-step-when[data-tone='rose'][data-past] .today-step-when-clock {
@@ -1078,7 +1015,7 @@
   color: var(--color-warn-fg);
 }
 .today-step[data-done] .today-step-when-left {
-  background: color-mix(in oklab, var(--color-ok) 14%, var(--tile));
+  background: color-mix(in oklab, var(--color-ok) 14%, var(--color-surface-1));
   color: var(--color-ok-fg);
 }
 .today-step[data-done] .today-step-when-clock {
@@ -1211,30 +1148,44 @@
   padding-left: 3px;
   color: var(--color-muted);
 }
+/* The − and + fold to nothing at rest, so the reading sits flush right and the
+   step's name keeps the width. They open under the pointer or with focus in the card. */
 .today-step-energy .energy-step {
-  width: 30px;
-  height: 30px;
+  width: 0;
+  min-width: 0;
+  height: 28px;
+  margin: 0;
+  overflow: hidden;
   border-radius: 999px;
+  opacity: 0;
   visibility: hidden;
+  transition:
+    width var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    visibility 0s linear var(--dur-fast);
 }
 .today-step:hover .today-step-energy .energy-step,
 .today-step:focus-within .today-step-energy .energy-step {
+  width: 28px;
+  opacity: 0.9;
   visibility: visible;
+  transition:
+    width var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
+}
+.today-step-energy .energy-step:is(:hover, :focus-visible) {
+  opacity: 1;
 }
 @media (hover: none) {
-  .today-step:hover .today-step-energy .energy-step {
+  .today-step:hover:not(:focus-within) .today-step-energy .energy-step {
+    width: 0;
+    opacity: 0;
     visibility: hidden;
   }
   .today-step:focus-within .today-step-energy .energy-step {
-    visibility: visible;
-  }
-  .today-step-energy .energy-step {
     width: 44px;
     height: 44px;
   }
-}
-.today-step-energy .energy-step:not(:hover, :focus-visible) {
-  opacity: 0.9;
 }
 
 /* Ticks: a 28px ring in a full-size 44px target. */
@@ -1328,14 +1279,14 @@
   rotate: 90deg;
 }
 .today-steps-done .today-steps-list {
-  margin-top: 8px;
-  animation: doneReveal var(--dur-base) var(--ease-out);
+  padding-top: 8px;
 }
-@keyframes doneReveal {
-  from {
-    opacity: 0;
-    transform: translateY(-4px);
-  }
+/* The folded summary gives way to the list it names. */
+.today-steps-done-summary {
+  transition: opacity var(--dur-1) var(--ease-move);
+}
+.today-steps-done-toggle[aria-expanded='true'] .today-steps-done-summary {
+  opacity: 0;
 }
 
 /* The side column: clean Apple porcelain/obsidian section cards. */
@@ -1351,11 +1302,8 @@
 .today-side > section {
   padding: 14px 16px;
   border-radius: var(--radius-ui-xl);
-  background: linear-gradient(180deg, var(--panel-hi), var(--panel-lo));
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    0 0 0 1px var(--color-line-hairline),
-    0 1px 0 0 var(--ledge);
+  background: var(--color-surface-1);
+  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
   cursor: grab;
   transition:
     box-shadow var(--dur-fast) var(--ease-out),
@@ -1394,7 +1342,7 @@
   content: '';
   flex: 1;
   height: 1px;
-  background: var(--color-line);
+  background: var(--color-line-hairline);
 }
 .today-side-row {
   display: grid;
@@ -1481,21 +1429,18 @@
   .today-steps-group {
     margin-top: 12px;
   }
-  .today-steps-group:first-child {
+  .today-steps-group:nth-child(1 of .today-steps-group) {
     margin-top: 4px;
   }
   .today-steps-group[data-quiet] {
     margin-top: 6px;
   }
-  .today-steps-group[data-quiet]:first-child {
+  .today-steps-group[data-quiet]:nth-child(1 of .today-steps-group) {
     margin-top: 2px;
   }
   .today-steps-rule {
     gap: 8px;
     margin: 0 2px 6px;
-  }
-  .today-steps-rule h2 {
-    font-size: 0.9375rem;
   }
   .today-steps-list {
     grid-template-columns: minmax(0, 1fr);
@@ -1503,8 +1448,8 @@
   }
   .today-step {
     --step-logo: 38px;
-    --step-gap: 10px;
-    padding: 10px 12px 8px;
+    --step-gap: 12px;
+    padding: 12px 14px 10px;
   }
   .today-step-what {
     display: -webkit-box;
@@ -1539,6 +1484,9 @@
   .pin-list-row,
   .today-side-row,
   .today-step-energy .energy-value-box::before,
+  .today-step-energy .energy-step,
+  .today-step:hover .today-step-energy .energy-step,
+  .today-step:focus-within .today-step-energy .energy-step,
   .today-steps-done-toggle > svg {
     transition: none;
   }
@@ -1549,8 +1497,8 @@
   .today-side-row:active {
     scale: none;
   }
-  .today-steps-done .today-steps-list {
-    animation: none;
+  .today-steps-done-summary {
+    transition: none;
   }
 }
 
@@ -1559,8 +1507,64 @@
   display: grid;
   grid-template-columns: auto auto auto;
   align-items: center;
-  column-gap: 4px;
+  /* No gap: a folded ± leaves no hole; an open one brings its own breathing room. */
+  column-gap: 0;
   row-gap: 0;
+}
+.today-step:is(:hover, :focus-within) .today-step-energy {
+  column-gap: 2px;
+}
+@media (hover: none) {
+  .today-step:hover:not(:focus-within) .today-step-energy {
+    column-gap: 0;
+  }
+}
+/* A fine pointer: the − and + keep their 28px columns at rest, so revealing them moves nothing. */
+@media (hover: hover) and (pointer: fine) {
+  .today-step-energy,
+  .today-step:is(:hover, :focus-within) .today-step-energy {
+    column-gap: 2px;
+  }
+  .today-step-energy .energy-step {
+    width: 28px;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transform: scale(0.85);
+    transition:
+      opacity var(--dur-1) var(--ease-exit),
+      transform var(--dur-1) var(--ease-exit),
+      scale var(--dur-1) var(--ease-enter),
+      visibility 0s linear var(--dur-1);
+  }
+  .today-step:is(:hover, :focus-within) .today-step-energy .energy-step {
+    width: 28px;
+    opacity: 0.9;
+    visibility: visible;
+    pointer-events: auto;
+    transform: scale(1);
+    transition:
+      opacity var(--dur-1) var(--ease-enter),
+      transform var(--dur-1) var(--ease-enter),
+      scale var(--dur-1) var(--ease-enter),
+      visibility 0s;
+  }
+  .today-step-energy .energy-step:is(:hover, :focus-visible) {
+    opacity: 1;
+  }
+}
+/* A held step stays pressed while it repeats. */
+.today-step-energy .energy-step[data-holding] {
+  scale: 0.94;
+}
+@media (prefers-reduced-motion: reduce) {
+  .today-step-energy .energy-step,
+  .today-step:is(:hover, :focus-within) .today-step-energy .energy-step,
+  .today-step-energy .energy-step[data-holding] {
+    transform: none;
+    scale: none;
+    transition: none;
+  }
 }
 .today-step-energy .energy-value-stepper {
   display: contents;
@@ -1611,12 +1615,12 @@
   font-weight: 500;
 }
 
-/* The order waits while the list is in use; this says so and offers it now. */
-.today-steps-paused {
+/* The order waits while the list is in use; this says so and offers it now.
+   The live region stays put; only the row inside it folds open and shut. */
+.today-steps-paused-row {
   display: flex;
   justify-content: flex-end;
-  margin: 0 4px 6px;
-  animation: trayIn var(--dur-fast) var(--ease-out);
+  padding: 0 4px 6px;
 }
 .today-steps-paused button {
   min-height: 32px;
@@ -1672,7 +1676,7 @@
   color: var(--color-fg-soft);
   transition:
     background-color var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-out);
+    scale var(--dur-1) var(--ease-enter);
 }
 .today-step-chip[data-quick-set] {
   background: none;
@@ -1694,7 +1698,6 @@
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .today-steps-paused,
   .today-step-tray {
     animation: none;
   }

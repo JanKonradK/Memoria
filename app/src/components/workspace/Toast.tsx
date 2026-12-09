@@ -1,4 +1,5 @@
 import { useEffect, useState, type FocusEvent, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'motion/react';
 import { useReducedMotion } from '../../hooks';
 import { duration, easing } from '../../motion';
@@ -10,6 +11,25 @@ export const toastMotion = {
   visible: { opacity: 1, y: 0, scale: 1, transition: { duration: duration.fast, ease: easing.out } },
   exit: { opacity: 0, y: 8, scale: 0.98, transition: { duration: duration.fast, ease: easing.out } },
 };
+
+/**
+ * The slot a toast stands in, in the app's stack of notices. Unpadded and
+ * unclipped while shown, so the toast's shadow and outline show whole; on the
+ * way out it folds its height and the 8px gap inside it, so the notices around
+ * it close up smoothly instead of jumping.
+ */
+export const toastSlotMotion = {
+  exit: { height: 0, opacity: 0, overflow: 'hidden', transition: { duration: duration[1], ease: easing.exit } },
+};
+
+/** The slot around one toast in a stack: spacing lives inside it, so it leaves with it. */
+export function ToastSlot({ children }: { children: ReactNode }) {
+  return (
+    <m.div className="pointer-events-none w-full" exit={toastSlotMotion.exit}>
+      <div className="pointer-events-none flex w-full flex-col items-center pt-2 lg:items-end">{children}</div>
+    </m.div>
+  );
+}
 
 const stillMotion = {
   hidden: { opacity: 0 },
@@ -63,41 +83,48 @@ export function Toast({
 }) {
   const reduced = useReducedMotion();
   const [held, setHeld] = useState(false);
+  // A new message, or the same one shown again, starts unheld.
+  useEffect(() => setHeld(false), [id, open]);
   useEffect(() => {
     if (!open || held || shownMs <= 0) return;
     const timer = setTimeout(onDismiss, shownMs);
     return () => clearTimeout(timer);
   }, [open, held, shownMs, onDismiss, id]);
-  return (
+  // Shown in the app's stack of notices, above the fold and the bottom bar, wherever it was rendered from.
+  const host = typeof document === 'undefined' ? null : (document.querySelector('.app-toasts') ?? document.body);
+  if (!host) return null;
+  return createPortal(
     <AnimatePresence>
       {open && (
-        <m.div
-          key={id ?? 'toast'}
-          role={tone === 'error' ? 'alert' : 'status'}
-          className="ws-toast"
-          data-tone={tone}
-          variants={reduced ? stillMotion : toastMotion}
-          initial="hidden"
-          animate="visible"
-          exit="exit"
-          {...holdWhileUsed(setHeld)}
-        >
-          <span className="ws-toast-text">{children}</span>
-          {action && (
-            <Btn
-              size="sm"
-              kind="quiet"
-              onClick={() => {
-                action.run();
-                setHeld(false);
-                onDismiss();
-              }}
-            >
-              {action.label}
-            </Btn>
-          )}
-        </m.div>
+        <ToastSlot key={id ?? 'toast'}>
+          <m.div
+            role={tone === 'error' ? 'alert' : 'status'}
+            className="ws-toast"
+            data-tone={tone}
+            variants={reduced ? stillMotion : toastMotion}
+            initial="hidden"
+            animate="visible"
+            exit="exit"
+            {...holdWhileUsed(setHeld)}
+          >
+            <span className="ws-toast-text">{children}</span>
+            {action && (
+              <Btn
+                size="sm"
+                kind="quiet"
+                onClick={() => {
+                  action.run();
+                  setHeld(false);
+                  onDismiss();
+                }}
+              >
+                {action.label}
+              </Btn>
+            )}
+          </m.div>
+        </ToastSlot>
       )}
-    </AnimatePresence>
+    </AnimatePresence>,
+    host,
   );
 }

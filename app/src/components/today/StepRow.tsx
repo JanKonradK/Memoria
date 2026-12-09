@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import {
-  endsOvernight,
   EVENT_STEPS,
   eventPartsDone,
   eventRef,
   morningOf,
+  shownEnd,
   type EnergyBank,
   type EnergyStep,
   type EventStep,
@@ -172,7 +172,7 @@ function TrayStepChip({ delta, name, onStep }: { delta: number; name: string; on
  *
  * On a phone the ± buttons never squeeze in beside the reading, which shifted
  * the row sideways as it took focus. While the field has focus a tray opens
- * under the row instead: ±10 and ±1, then Spent all and Full, set apart.
+ * under the row instead: ±10 and ±1, then 0 and Full, set apart.
  */
 function EnergyControl({
   step,
@@ -283,12 +283,12 @@ function EnergyControl({
             type="button"
             className="today-step-chip"
             data-quick-set
-            aria-label={`Spent all ${step.name}`}
+            aria-label={`${step.name} to 0`}
             onPointerDown={keepFocus}
             onMouseDown={keepFocus}
             onClick={() => runWithUndo(`${step.name} set to 0`, () => commit(0))}
           >
-            Spent all
+            0
           </button>
           <button
             type="button"
@@ -351,6 +351,7 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
             segments={{ current: item.countDone, total: item.countTarget }}
             color={ink}
             className="today-tick-face"
+            checkEnter="auto"
           />
         </button>
       </span>
@@ -381,6 +382,7 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
           fraction={!item.done && item.timerRunning && total > 0 ? clamp(1 - left / total, 0, 1) : undefined}
           color={ink}
           className="today-tick-face"
+          checkEnter="auto"
         />
       </button>
     );
@@ -417,7 +419,7 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
             checkIn.claim();
           }}
         >
-          <Tick checked={false} color={ink} className="today-tick-face" />
+          <Tick checked={false} color={ink} className="today-tick-face" checkEnter="auto" />
         </button>
       </span>
     );
@@ -433,7 +435,7 @@ function TaskControl({ step, ink, what, now }: { step: TaskStep; ink: string; wh
         setTaskDone(item.taskId, item.periodKey, !item.done);
       }}
     >
-      <Tick checked={item.done} color={ink} className="today-tick-face" />
+      <Tick checked={item.done} color={ink} className="today-tick-face" checkEnter="auto" />
     </button>
   );
 }
@@ -565,6 +567,7 @@ export function StepRow({
   const tone = stepTone(step, group, settings, now);
   const swipes = useStepSwipes(step);
   const unmeasured = step.kind === 'energy' && step.unmeasured === true;
+  const morning = morningOf(settings);
   const menu = useContextMenu<HTMLLIElement>(() => {
     const items: ContextMenuEntry[] = [];
     const ui = useUI.getState();
@@ -596,10 +599,10 @@ export function StepRow({
             input?.select();
           },
         },
-        { id: 'zero', label: 'Spent all (0)', onSelect: () => setReading(0, `${step.name} set to 0`) },
+        { id: 'zero', label: '0', onSelect: () => setReading(0, `${step.name} set to 0`) },
         {
           id: 'full',
-          label: `Set to full (${step.cap})`,
+          label: `Full ${step.cap}`,
           onSelect: () => setReading(step.cap, `${step.name} set to full`),
         },
         ...openLinks,
@@ -689,7 +692,7 @@ export function StepRow({
       <div className="today-step-main">
         <div className="today-step-head">
           {/* The short name at every width, as the rail and pinboard say it: it always fits beside the capsule. */}
-          <span className="today-step-brand" aria-hidden title={game.game.name}>
+          <span className="today-step-brand" aria-hidden>
             <span className="today-step-brand-name">{game.game.short || game.game.name}</span>
             {game.account && <span className="today-step-brand-account">{game.account}</span>}
           </span>
@@ -706,7 +709,7 @@ export function StepRow({
               </span>
             ) : (
               <>
-                {step.kind === 'event' && !step.done && endsOvernight(step.at, zone, morningOf(settings)) && (
+                {step.kind === 'event' && !step.done && shownEnd(step.at, now, zone, morning) < step.at && (
                   <NightMark at={step.at} tz={zone} />
                 )}
                 <span className="today-step-when-pill">
@@ -766,7 +769,11 @@ export function StepRow({
                   <span className="today-step-text">
                     <span className="today-step-what">{extra.name}</span>
                     <span className="today-step-why">
-                      <b style={{ color: game.text }}>ends · {hhmm(extra.end, zone)}</b>
+                      <b style={{ color: game.text }}>
+                        ends ·{' '}
+                        {shownEnd(extra.end, now, zone, morning) < extra.end && <NightMark at={extra.end} tz={zone} />}
+                        {hhmm(extra.end, zone)}
+                      </b>
                     </span>
                   </span>
                 </button>

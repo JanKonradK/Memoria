@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { TreeList, treeWindow, type TreeListRow } from '../src/components/workspace/TreeList';
 
@@ -16,7 +16,7 @@ function makeRow(index: number, overrides: Partial<TreeListRow> = {}): TreeListR
 }
 
 describe('TreeList', () => {
-  it('bounds mounted DOM rows via virtualization and shifts the window on scroll', () => {
+  it('bounds mounted DOM rows via virtualization and shifts the window on scroll', async () => {
     expect(treeWindow(0, 0, 480)).toEqual({ start: 0, end: 0 });
 
     const rows = Array.from({ length: 300 }, (_, index) => makeRow(index));
@@ -40,10 +40,99 @@ describe('TreeList', () => {
     expect(within(tree).queryByRole('treeitem', { name: /^Node 100$/ })).not.toBeInTheDocument();
 
     fireEvent.scroll(tree, { target: { scrollTop: 4400 } });
+    // The window follows on the next frame, read once per frame.
+    await waitFor(() => expect(within(tree).getByRole('treeitem', { name: /Node 100/ })).toBeInTheDocument());
     const scrolledItems = within(tree).getAllByRole('treeitem');
-    expect(scrolledItems.length).toBeLessThanOrEqual(25);
-    expect(within(tree).getByRole('treeitem', { name: /Node 100/ })).toBeInTheDocument();
-    expect(within(tree).queryByRole('treeitem', { name: /^Node 0$/ })).not.toBeInTheDocument();
+    // The window, plus the row holding the Tab stop (the first, until another is chosen).
+    expect(scrolledItems.length).toBeLessThanOrEqual(26);
+    expect(within(tree).queryByRole('treeitem', { name: /^Node 1$/ })).not.toBeInTheDocument();
+  });
+
+  it('keeps the focused row mounted as the one Tab stop when it scrolls out of the window', async () => {
+    const rows = Array.from({ length: 300 }, (_, index) => makeRow(index));
+    render(
+      <TreeList
+        label="Backlog"
+        rows={rows}
+        rowHeight={44}
+        overscan={5}
+        viewportHeight={440}
+        onTick={vi.fn()}
+        onToggleExpand={vi.fn()}
+        onZoom={vi.fn()}
+      />,
+    );
+    const tree = screen.getByRole('tree', { name: 'Backlog' });
+    fireEvent.keyDown(tree, { key: 'ArrowDown' });
+    fireEvent.keyDown(tree, { key: 'ArrowDown' });
+    const active = within(tree).getByRole('treeitem', { name: /^Node 2$/ });
+    expect(active).toHaveFocus();
+
+    fireEvent.scroll(tree, { target: { scrollTop: 4400 } });
+    await waitFor(() => expect(within(tree).getByRole('treeitem', { name: /^Node 100$/ })).toBeInTheDocument());
+    // Still in the page, first in index order, and still the only tabbable row.
+    const items = within(tree).getAllByRole('treeitem');
+    expect(items[0]).toHaveAccessibleName(/^Node 2$/);
+    expect(items[0]).toHaveFocus();
+    expect(items.filter((item) => item.getAttribute('tabindex') === '0')).toEqual([items[0]]);
+  });
+
+  it('climbs out of a zoom with ArrowLeft at the top level and hands focus to the branch it left', () => {
+    const onZoom = vi.fn();
+    const rows = [makeRow(0, { title: 'Act one' }), makeRow(1, { title: 'Act two' })];
+    const crumbs = [
+      { ref: null, label: 'All story' },
+      { ref: 'ser:archon', label: 'Archon Quest' },
+      { ref: 'ch-1', label: 'Chapter I' },
+    ];
+    const { rerender } = render(
+      <TreeList
+        label="Story"
+        rows={rows}
+        breadcrumbs={crumbs}
+        onTick={vi.fn()}
+        onToggleExpand={vi.fn()}
+        onZoom={onZoom}
+      />,
+    );
+    const tree = screen.getByRole('tree', { name: 'Story' });
+    fireEvent.keyDown(tree, { key: 'ArrowLeft' });
+    expect(onZoom).toHaveBeenCalledWith('ser:archon', 'ch-1');
+
+    // The view that replaced it receives the branch as focusRef and focuses it.
+    const handled = vi.fn();
+    rerender(
+      <TreeList
+        label="Story"
+        rows={[makeRow(0, { ref: 'ch-0', title: 'Chapter 0' }), makeRow(1, { ref: 'ch-1', title: 'Chapter I' })]}
+        breadcrumbs={crumbs.slice(0, 2)}
+        focusRef="ch-1"
+        onFocusHandled={handled}
+        onTick={vi.fn()}
+        onToggleExpand={vi.fn()}
+        onZoom={onZoom}
+      />,
+    );
+    const chapter = screen.getByRole('treeitem', { name: /Chapter I$/ });
+    expect(chapter).toHaveFocus();
+    expect(chapter).toHaveAttribute('tabindex', '0');
+    expect(handled).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not climb at the top of an unzoomed tree', () => {
+    const onZoom = vi.fn();
+    render(
+      <TreeList
+        label="Story"
+        rows={[makeRow(0)]}
+        breadcrumbs={[{ ref: null, label: 'All story' }]}
+        onTick={vi.fn()}
+        onToggleExpand={vi.fn()}
+        onZoom={onZoom}
+      />,
+    );
+    fireEvent.keyDown(screen.getByRole('tree', { name: 'Story' }), { key: 'ArrowLeft' });
+    expect(onZoom).not.toHaveBeenCalled();
   });
 
   it('caps indentation at 2 levels and supports zoom controls and breadcrumbs', () => {

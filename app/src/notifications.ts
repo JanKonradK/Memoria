@@ -16,7 +16,7 @@ import { useRemoteFeed } from './data/remote-feed-state';
 import type { WindowsToastSetting } from './desktop-host';
 import { isNativeApp } from './native';
 import { useApp } from './store';
-import { useUI } from './ui-store';
+import { goToToday } from './workspace-navigation';
 import { isEventDone } from './event-status';
 
 const KEY = 'memoria-device-notifications';
@@ -555,7 +555,7 @@ export function initNotifications(): () => void {
       void snooze(event.notification);
       return;
     }
-    useUI.getState().setTab('today');
+    goToToday();
     if (event.actionId === 'dailies-done' && extra.gameId)
       whenLoaded(() => useApp.getState().completeDailies(extra.gameId!));
     if (event.actionId === 'events-done' && extra.gameId && extra.eventIds?.length)

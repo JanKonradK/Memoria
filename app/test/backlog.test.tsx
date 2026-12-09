@@ -5,7 +5,7 @@ import { makeGame } from '../../shared/test/helpers';
 import { BacklogPage } from '../src/components/Backlog';
 import { TooltipProvider } from '../src/components/ui';
 import { useApp } from '../src/store';
-import { useUI } from '../src/ui-store';
+import { DEFAULT_BACKLOG_VIEW, useUI } from '../src/ui-store';
 
 // The drawer's parts belong to the game page; here they only show which one is open.
 vi.mock('../src/components/workspace/DrawerResources', () => ({
@@ -132,7 +132,7 @@ const tickRow = async (ref: string) => {
 beforeEach(() => {
   confirm.mockReset();
   confirm.mockResolvedValue(true);
-  useUI.setState({ undoNotice: null });
+  useUI.setState({ undoNotice: null, backlogView: DEFAULT_BACKLOG_VIEW });
   seed();
 });
 
@@ -232,6 +232,82 @@ describe('BacklogPage tree', () => {
     expect(loose).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(loose);
     expect(item('my:c1')).toBeInTheDocument();
+  });
+});
+
+describe('BacklogPage view state and search', () => {
+  it('climbs out of a zoom with ArrowLeft and focuses the branch it left', () => {
+    page({ scopedGameId: 'g' });
+    fireEvent.click(document.querySelector('[data-zoom="ser:chapter-vii"]')!);
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole('tree', { name: 'Chapter VII in Genshin Impact' }), { key: 'ArrowLeft' });
+    // One level up, on the branch just left.
+    expect(item('ser:chapter-vii')).toHaveFocus();
+    expect(item('ser:chapter-vii')).toHaveAttribute('tabindex', '0');
+    // And on out to the top, focus still on a row of the tree.
+    for (let step = 0; step < 3 && screen.queryByRole('navigation', { name: 'Breadcrumb' }); step += 1)
+      fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
+    expect(screen.queryByRole('navigation', { name: 'Breadcrumb' })).toBeNull();
+    expect(document.activeElement).toHaveAttribute('role', 'treeitem');
+  });
+
+  it('counts only the matching unfinished rows while searching, and offers Clear when nothing matches', () => {
+    page({ scopedGameId: 'g' });
+    const story = () => screen.getByRole('heading', { name: /^Story/ });
+    const unfiltered = story().querySelector('.ws-section-count')!.textContent;
+    const field = screen.getByRole('searchbox', { name: 'Search the backlog' });
+    fireEvent.change(field, { target: { value: 'act6 part 2' } });
+    const shown = within(screen.getByRole('tree', { name: 'Story in Genshin Impact' })).getAllByRole('treeitem');
+    expect(story().querySelector('.ws-section-count')).toHaveTextContent(String(shown.length));
+    expect(story().querySelector('.ws-section-count')!.textContent).not.toBe(unfiltered);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide done' }));
+    fireEvent.change(field, { target: { value: 'no such quest anywhere' } });
+    expect(screen.getByRole('status')).toHaveTextContent('Nothing matches “no such quest anywhere”');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear' }));
+    const cleared = screen.getByRole('searchbox', { name: 'Search the backlog' });
+    expect(cleared).toHaveValue('');
+    expect(cleared).toHaveFocus();
+    expect(screen.getByRole('button', { name: 'Hide done' })).toHaveAttribute('aria-pressed', 'false');
+    expect(useUI.getState().backlogView).toMatchObject({
+      lane: 'all',
+      hideDone: false,
+      newOnly: false,
+      achMode: 'missable',
+    });
+    expect(story().querySelector('.ws-section-count')).toHaveTextContent(unfiltered!);
+  });
+
+  it('focuses the search with / unless a field already has the keys', () => {
+    page({ scopedGameId: 'g' });
+    const field = screen.getByRole('searchbox', { name: 'Search the backlog' });
+    fireEvent.keyDown(document.body, { key: '/' });
+    expect(field).toHaveFocus();
+    field.blur();
+    const other = document.createElement('input');
+    document.body.append(other);
+    other.focus();
+    fireEvent.keyDown(other, { key: '/' });
+    expect(other).toHaveFocus();
+    other.remove();
+  });
+
+  it('keeps open branches, the lane and the filters when the page is left and opened again', () => {
+    const first = page({ scopedGameId: 'g' });
+    twisty('ser:chapter-vii');
+    fireEvent.click(screen.getByRole('button', { name: 'New this patch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'New this patch' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Hide done' }));
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the backlog' }), { target: { value: 'act5' } });
+    first.unmount();
+
+    page({ scopedGameId: 'g' });
+    expect(screen.getByRole('button', { name: 'Hide done' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'New this patch' })).toHaveAttribute('aria-pressed', 'false');
+    expect(item('ser:chapter-vii')).toHaveAttribute('aria-expanded', 'true');
+    expect(item('archon-ch7-act5')).toBeInTheDocument();
+    // The search is the one thing that starts afresh.
+    expect(screen.getByRole('searchbox', { name: 'Search the backlog' })).toHaveValue('');
   });
 });
 

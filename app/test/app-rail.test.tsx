@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ReactElement } from 'react';
 import { AppRail } from '../src/components/shell/AppRail';
 import { railCountdown } from '../src/components/shell/rail-countdown';
@@ -8,6 +8,7 @@ import { emptyState } from '@memoria/shared';
 import { useApp } from '../src/store';
 import { makeGame } from '../../shared/test/helpers';
 import { useUI } from '../src/ui-store';
+import { closeWorkspace, initWorkspaceHistory, recordWorkspaceHistory } from '../src/workspace-navigation';
 import { serverRegionLabel } from '../src/server-region';
 import { syncNow } from '../src/sync';
 import { cloudSyncNow } from '../src/cloud-sync';
@@ -299,4 +300,128 @@ it('marks Backlog current on the old Notes place too', () => {
   renderRail();
   const nav = within(screen.getByRole('navigation', { name: 'Primary' }));
   expect(nav.getByRole('button', { name: 'Backlog' })).toHaveAttribute('aria-current', 'page');
+});
+
+describe('Today goes to Today at once', () => {
+  let stopHistory: () => void = () => undefined;
+  beforeEach(() => {
+    // A page outside the app lies below its base entry, so a Back past Today is visible.
+    history.replaceState({ outside: true }, '');
+    history.pushState(null, '');
+    stopHistory = initWorkspaceHistory();
+    vi.mocked(window.scrollTo).mockClear();
+  });
+  afterEach(() => {
+    stopHistory();
+    vi.restoreAllMocks();
+    document.querySelectorAll('.focus-workspace').forEach((node) => node.remove());
+  });
+
+  /** Today's list, then game A, then game B opened over it: the history a rail click must not step back through. */
+  function openTwoGames() {
+    withGames();
+    recordWorkspaceHistory('first');
+    recordWorkspaceHistory('second');
+    useUI.setState({ tab: 'home', focusedGameId: 'second' });
+    const page = document.createElement('div');
+    page.className = 'focus-workspace';
+    document.body.append(page);
+  }
+
+  /** Settles once history reaches the app's base entry, which names no game. */
+  const atBase = () =>
+    waitFor(() =>
+      expect(history.state).toMatchObject({ memoriaWorkspace: null, memoriaDepth: 0, memoriaTab: 'today' }),
+    );
+  /** Browser Back, resolved once its popstate has been handled. */
+  const pressBack = () =>
+    new Promise<void>((resolve) => {
+      window.addEventListener('popstate', () => setTimeout(resolve, 0), { once: true });
+      history.back();
+    });
+
+  it('lands on Today from a game opened over another, without a Back step onto the first game', async () => {
+    openTwoGames();
+    const back = vi.spyOn(history, 'back');
+    renderRail();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: 'Today' }));
+    // Synchronous: the route changes in the click; history unwinds behind it.
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+    expect(back).not.toHaveBeenCalled();
+    await atBase();
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+  });
+
+  it('T → A → Today → Back leaves the app instead of reopening A', async () => {
+    withGames();
+    recordWorkspaceHistory('first');
+    useUI.setState({ tab: 'home', focusedGameId: 'first' });
+    renderRail();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: 'Today' }));
+    await atBase();
+    await pressBack();
+    expect(history.state).toEqual({ outside: true });
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+  });
+
+  it('T → A → B → Today → Back lands on neither game', async () => {
+    openTwoGames();
+    renderRail();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: 'Today' }));
+    await atBase();
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+    await pressBack();
+    expect(history.state).toEqual({ outside: true });
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+  });
+
+  it('closes the drawer and the shelf, and on Today returns to its top', () => {
+    withGames();
+    useUI.setState({ tab: 'today', focusedGameId: null, drawerOpen: true, drawerGameId: 'first', shelfOpen: true });
+    renderRail();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: 'Today' }));
+    expect(useUI.getState()).toMatchObject({ tab: 'today', drawerOpen: false, shelfOpen: false });
+    expect(window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: 'instant' });
+  });
+
+  it('goes from another place to Today without touching its saved scroll', () => {
+    useUI.setState({ tab: 'timeline', focusedGameId: 'first' });
+    renderRail();
+    fireEvent.click(within(screen.getByRole('navigation', { name: 'Primary' })).getByRole('button', { name: 'Today' }));
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+    expect(window.scrollTo).not.toHaveBeenCalled();
+  });
+
+  it('goes to Today with Alt+1 from a game opened over another', () => {
+    openTwoGames();
+    const back = vi.spyOn(history, 'back');
+    renderRail();
+    fireEvent.keyDown(document, { key: '1', altKey: true });
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+    expect(back).not.toHaveBeenCalled();
+  });
+
+  it('leaves a game opened over another for Today, not for the first game', async () => {
+    openTwoGames();
+    const back = vi.spyOn(history, 'back');
+    closeWorkspace();
+    expect(back).not.toHaveBeenCalled();
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+    await atBase();
+    await pressBack();
+    expect(history.state).toEqual({ outside: true });
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
+  });
+
+  it('still lets Back own leaving a single game opened from Today', () => {
+    withGames();
+    recordWorkspaceHistory('first');
+    useUI.setState({ tab: 'home', focusedGameId: 'first' });
+    const page = document.createElement('div');
+    page.className = 'focus-workspace';
+    document.body.append(page);
+    const back = vi.spyOn(history, 'back').mockImplementation(() => undefined);
+    closeWorkspace();
+    expect(back).toHaveBeenCalledOnce();
+  });
 });

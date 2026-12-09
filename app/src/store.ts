@@ -1827,11 +1827,23 @@ export const useApp = create<AppStore>((set, get) => ({
 
   addReminder(message, at, gameId, repeatDays, style) {
     const repeat = repeatDays && repeatDays >= 1 ? { repeatDays: Math.min(365, Math.round(repeatDays)) } : {};
+    // A repeating reminder set in the past starts at its next turn still to come.
+    const t = now();
+    const every = (repeat.repeatDays ?? 0) * 86_400_000;
+    const first = every && at <= t ? at + Math.ceil((t - at + 1) / every) * every : at;
     get().mutate((s) => ({
       ...s,
       reminders: [
         ...s.reminders,
-        { id: uid(), gameId, message, at, ...repeat, ...(style ? { style } : {}), updatedAt: now() } satisfies Reminder,
+        {
+          id: uid(),
+          gameId,
+          message,
+          at: first,
+          ...repeat,
+          ...(style ? { style } : {}),
+          updatedAt: now(),
+        } satisfies Reminder,
       ],
     }));
   },

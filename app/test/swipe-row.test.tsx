@@ -1,5 +1,6 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { claimPointer, isClaimedByOther, releasePointer } from '../src/gestures';
 import { SwipeRow } from '../src/swipe-row';
 
 const touch = { pointerId: 1, pointerType: 'touch', isPrimary: true };
@@ -63,15 +64,33 @@ it('settles on the slide ending, not on a child scale or fade ending', () => {
   const row = screen.getByTestId('row');
   swipe(row, 30);
   fireEvent.pointerUp(row, { ...touch, clientX: 30, clientY: 0 });
-  const ended = (propertyName: string) => {
+  const ended = (propertyName: string, target: Element = row) => {
     const event = new Event('transitionend', { bubbles: true });
     Object.defineProperty(event, 'propertyName', { value: propertyName });
-    row.dispatchEvent(event);
+    target.dispatchEvent(event);
   };
   ended('scale');
-  expect(row).toHaveAttribute('data-swiping');
   ended('translate');
+  // The offset is the row's own: a child's ending, even of the same property, is not it.
+  ended('--swipe-x', screen.getByText('Daily'));
+  expect(row).toHaveAttribute('data-swiping');
+  ended('--swipe-x');
   expect(row).not.toHaveAttribute('data-swiping');
+});
+
+it('leaves a pointer another gesture already holds', () => {
+  const run = vi.fn();
+  const other = Symbol('long press');
+  render(<Row onRight={run} />);
+  const row = screen.getByTestId('row');
+  claimPointer(touch.pointerId, other);
+  swipe(row, 200);
+  expect(row).not.toHaveAttribute('data-swiping');
+  fireEvent.pointerUp(row, { ...touch, clientX: 200, clientY: 0 });
+  expect(run).not.toHaveBeenCalled();
+  // Its own claim is still the other's: the row never let it go for them.
+  expect(isClaimedByOther(touch.pointerId, Symbol('page'))).toBe(true);
+  releasePointer(touch.pointerId, other);
 });
 
 it('swallows the click a swipe ends with, and only that one', () => {

@@ -131,6 +131,7 @@
   color: var(--color-muted);
   transition:
     background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out),
     transform var(--dur-fast) var(--ease-out);
 }
@@ -201,10 +202,6 @@
     box-shadow: inset 0 0 0 1px var(--color-line-hairline);
     color: var(--color-fg);
   }
-  .rail-game:hover .game-logo {
-    transform: translateY(-1px) scale(1.04);
-    transition: transform var(--dur-fast) var(--ease-enter);
-  }
 }
 .rail-view:active:not(:disabled),
 .rail-game:active {
@@ -244,6 +241,18 @@
   font-weight: 700;
   line-height: 20px;
   text-align: center;
+}
+/* A count arrives like a popover and, keyed on its value, bumps once when it changes. */
+.rail-badge[data-motion='enter'] {
+  animation: popoverOpen var(--dur-fast) var(--ease-out);
+}
+.rail-badge[data-motion='bump'] {
+  animation: railBadgeBump var(--dur-2) var(--ease-enter);
+}
+@keyframes railBadgeBump {
+  50% {
+    scale: 1.12;
+  }
 }
 .rail-dot {
   position: absolute;
@@ -297,7 +306,11 @@
 /* Under a pointer the coin leans forward a touch: this one is about to open. */
 @media (hover: hover) {
   .rail-game:hover .rail-game-logo {
-    transform: scale(1.05);
+    transform: translateY(-1px) scale(1.05);
+    transition:
+      opacity var(--dur-fast) var(--ease-out),
+      filter var(--dur-fast) var(--ease-out),
+      transform var(--dur-1) var(--ease-enter);
   }
 }
 .rail-game[data-paused] .rail-game-logo {
@@ -343,6 +356,7 @@
   position: relative;
   height: 3px;
   overflow: hidden;
+  isolation: isolate;
   border-radius: var(--meter-radius, 999px);
   background: var(--color-fill-3);
 }
@@ -352,7 +366,6 @@
   border-radius: inherit;
   background: var(--rail-ink);
   opacity: 0.85;
-  transform-origin: left;
   transition: transform var(--dur-4) var(--ease-move);
 }
 .rail-meter-bank i {
@@ -408,8 +421,12 @@
   .rail-game:hover .rail-game-logo {
     transform: none;
   }
-  .rail-game-logo {
+  .rail-game-logo,
+  .rail-game:hover .rail-game-logo {
     transition: none;
+  }
+  .rail-badge[data-motion] {
+    animation: none;
   }
 }
 
@@ -449,11 +466,11 @@
 }
 @media (orientation: landscape) and (min-width: 64rem) {
   :root[data-look='classic'] {
-    --canvas-gap: 10px;
+    --canvas-gap: 8px;
     --canvas-radius: var(--radius-ui-xl);
     --shell: color-mix(
       in oklab,
-      var(--color-surface-0) 90%,
+      var(--color-surface-0) 94%,
       color-mix(in oklab, var(--color-fg) 58%, var(--color-accent))
     );
   }
@@ -483,19 +500,59 @@
       ),
       var(--color-surface-0);
   }
+  /* Dark: no wash from above; a quiet horizon of the palette's own hues rests
+     along the canvas's lower edge instead. Each tint stays at 4-6% over the
+     ground, so text anywhere on the canvas keeps its measured contrast. */
+  :root[data-look='classic']:not([data-theme='light']) .app-frame::before {
+    background:
+      radial-gradient(
+        ellipse 46% 26% at 16% 104%,
+        color-mix(in oklab, var(--aurora-a, var(--color-accent)) 6%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 42% 22% at 52% 106%,
+        color-mix(in oklab, var(--aurora-b, var(--color-ok)) 4%, transparent),
+        transparent 72%
+      ),
+      radial-gradient(
+        ellipse 46% 26% at 86% 104%,
+        color-mix(in oklab, var(--color-accent-2) 5%, transparent),
+        transparent 72%
+      ),
+      var(--color-surface-0);
+  }
+  /* The canvas edge is one hairline: no rim light, no bevel. */
   :root[data-look='classic'] .app-frame::after {
     z-index: 36;
     contain: strict;
     box-shadow:
       0 0 0 100vmax var(--shell),
-      inset 0 0 0 1px var(--canvas-edge),
-      inset 0 1px 0 var(--rim-hi);
+      inset 0 0 0 1px var(--canvas-edge);
   }
+  /* The rail is the shell itself, flat, so it meets the window chrome above
+     with no seam and frames the canvas as one surface. */
   :root[data-look='classic'] .app-rail {
-    background:
-      radial-gradient(150% 42% at 0% 0%, color-mix(in oklab, var(--color-accent) 8%, transparent), transparent 72%),
-      linear-gradient(180deg, var(--sheen), transparent 34%), var(--rail-fill);
+    background: var(--shell);
     border-right: 0;
+  }
+  /* Pills in the rail are flat plates: a fill and a hairline, no rim or ledge. */
+  [data-look='classic'][data-look] {
+    --pill-rim: transparent;
+    --pill-ledge: transparent;
+  }
+  :root[data-look='classic'] .rail-game[aria-current='page'] {
+    box-shadow: inset 0 0 0 1px var(--pill-edge);
+  }
+  @media (hover: hover) {
+    :root[data-look='classic'] .rail-game:hover:not([aria-current='page']) {
+      background: var(--color-fill-1);
+      box-shadow: none;
+    }
+  }
+  /* A count's ring is cut from the rail it sits on. */
+  :root[data-look='classic'] :is(.rail-places, .rail-foot) .rail-badge {
+    box-shadow: 0 0 0 2px var(--shell);
   }
 }
 @supports (corner-shape: superellipse(1.5)) {
@@ -570,7 +627,7 @@
       inset 0 1px 0 var(--pill-rim, transparent),
       inset 0 0 0 1px var(--dock-pill-edge),
       0 1px 0 0 var(--pill-ledge, transparent);
-    transform: translateX(-50%) scaleX(0.6);
+    transform: translateX(-50%) scale(0.92);
     opacity: 0;
     transition:
       transform var(--dur-base) var(--ease-out),
@@ -739,7 +796,7 @@
      they sink and are covered first, then the room closes. */
   .rail-shelf {
     grid-area: shelf;
-    transition: grid-template-rows 0s linear var(--dur-base);
+    transition: grid-template-rows 0s linear var(--dur-2);
   }
   .rail-games {
     flex-direction: row;
@@ -757,19 +814,20 @@
     mask-image: linear-gradient(90deg, transparent, #000 8px, #000 calc(100% - 22px), transparent);
     transform: translateY(10px);
     clip-path: inset(100% 0 0 0);
+    /* Folding leaves on the exit curve: faded in one step, sunk and covered in two. */
     transition:
-      opacity var(--dur-fast) var(--ease-out),
-      transform var(--dur-base) var(--ease-out),
-      clip-path var(--dur-base) var(--ease-out),
-      visibility 0s linear var(--dur-base);
+      opacity var(--dur-1) var(--ease-exit),
+      transform var(--dur-2) var(--ease-exit),
+      clip-path var(--dur-2) var(--ease-exit),
+      visibility 0s linear var(--dur-2);
   }
   .app-rail[data-shelf] .rail-games {
     transform: none;
     clip-path: inset(0);
     transition:
-      opacity var(--dur-fast) var(--ease-out),
-      transform var(--dur-base) var(--ease-out),
-      clip-path var(--dur-base) var(--ease-out),
+      opacity var(--dur-3) var(--ease-enter),
+      transform var(--dur-3) var(--ease-enter),
+      clip-path var(--dur-3) var(--ease-enter),
       visibility 0s;
   }
   .rail-games::-webkit-scrollbar {
@@ -869,7 +927,7 @@
       inset 0 1px 0 var(--pill-rim, transparent),
       inset 0 0 0 1px var(--dock-pill-edge),
       0 1px 0 0 var(--pill-ledge, transparent);
-    transform: translateX(-50%) scaleX(0.6);
+    transform: translateX(-50%) scale(0.92);
     opacity: 0;
     transition:
       transform var(--dur-base) var(--ease-out),
@@ -891,7 +949,7 @@
   }
   /* An open shelf over another page lights Games without taking the place. */
   :is(.rail-places, .rail-foot) .rail-place-games[aria-expanded='true']:not([aria-current='page'])::before {
-    transform: translateX(-50%) scaleX(0.82);
+    transform: translateX(-50%) scale(0.92);
     opacity: 0.45;
   }
   :is(.rail-places, .rail-foot) .rail-view:active:not(:disabled) {
@@ -970,14 +1028,14 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 10px 18px;
-  min-height: 68px;
+  gap: 10px 14px;
+  min-height: 60px;
   margin: 0 calc(-1 * var(--page-gutter)) 20px;
   padding: max(10px, env(safe-area-inset-top)) var(--page-gutter) 10px;
   /* A frosted glass pane over the canvas under fine pointers; solid on touch & reduced transparency. */
   background: color-mix(in oklab, var(--backdrop-ground, var(--color-surface-0)) 82%, transparent);
   backdrop-filter: var(--look-bar-blur, var(--bar-blur));
-  border-bottom: 1px solid var(--color-line-hairline);
+  border-bottom: 1px solid color-mix(in oklab, var(--color-line-hairline) 70%, transparent);
 }
 @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
   .page-bar {
@@ -988,15 +1046,15 @@
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 4px 12px;
+  gap: 4px 10px;
   min-width: 0;
 }
 .page-title h1 {
   margin: 0;
   font-size: 1.375rem;
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: -0.01em;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
   color: var(--color-fg);
 }
 .page-title h1:focus {
@@ -1004,6 +1062,7 @@
 }
 .page-title-sub {
   font-size: var(--text-meta);
+  font-weight: 500;
   color: var(--color-muted);
 }
 .page-bar-end {
@@ -1074,7 +1133,19 @@
   }
 }
 
-/* A page's own views: Apple pill track with floating porcelain/smoked active pill. */
+/* Every control on a page bar shares one rhythm: --control-h tall, a full
+   pill, one quiet hairline, the meta type step. Btn, the scope chip (ws-scope,
+   workspace.css), Today's mode pill (today.css) and the view switches below
+   all resolve to the same box, so a row of them reads as one line. */
+.page-bar .btn-ui.btn-size-md {
+  font-size: var(--text-meta);
+  padding-inline: 14px;
+}
+
+/* A page's own views: a pill track with one calm plate on the chosen view.
+   On desktop the track and its buttons are both --control-h (36px) tall so
+   every pill on the page bar aligns to the pixel while keeping a full 36px
+   hit target; the sliding plate insets 3px inside the track. */
 .view-switch {
   display: inline-flex;
   gap: 2px;
@@ -1086,6 +1157,10 @@
   max-width: 100%;
   overflow-x: auto;
   scrollbar-width: none;
+}
+.ui-segmented.view-switch {
+  padding: 0;
+  gap: 0;
 }
 .view-switch button {
   flex: none;
@@ -1110,14 +1185,35 @@
     color: var(--color-fg);
   }
 }
-/* Pressed (a toggle row), selected (tabs) or checked (a radio group): one elevated Apple pill. */
+/* Pressed (a toggle row), selected (tabs) or checked (a radio group): one flat
+   plate with a hairline edge and a one-pixel ledge for lift, no rim light. */
 .view-switch button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
   background: var(--pill-fill);
   box-shadow:
-    inset 0 1px 0 var(--rim-hi),
     inset 0 0 0 1px var(--pill-edge),
     0 1px 0 0 var(--ledge);
   color: var(--color-fg);
+}
+/* Segmented's sliding thumb on a page bar wears the same plate inset 3px inside
+   the full-height track. Touch keeps its own 7px/3px inset plate (index.css). */
+.ui-segmented.view-switch .ui-pill-thumb {
+  background: transparent;
+  box-shadow: none;
+}
+.ui-segmented.view-switch .ui-pill-thumb::before {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: var(--radius-ui-full);
+  background: var(--pill-fill);
+  box-shadow:
+    inset 0 0 0 1px var(--pill-edge),
+    0 1px 0 0 var(--ledge);
+}
+@media (pointer: coarse) {
+  .ui-segmented.view-switch:not([data-layout='scroll']) .ui-pill-thumb::before {
+    inset: 7px 3px;
+  }
 }
 @media (max-width: 767px) {
   .view-switch button {
@@ -1228,12 +1324,12 @@
 @media (hover: hover) {
   .game-tab:hover {
     color: var(--color-fg);
-    background: var(--color-fill-2);
+    background: var(--color-fill-1);
   }
 }
+/* The sliding underline alone marks the chosen tab; a box would switch instantly under it. */
 .game-tab[aria-selected='true'] {
   color: var(--color-fg);
-  background: var(--color-fill-3);
 }
 /* The chosen tab's underline in the game's colour: one line for the strip,
    placed over the chosen tab and slid to the next (useSlidingIndicator in

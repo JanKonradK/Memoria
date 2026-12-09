@@ -1,9 +1,8 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { emptyState, type AppState } from '@memoria/shared';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import { makeEvent, makeGame } from '../../shared/test/helpers';
 import { TimelinePage } from '../src/components/Timeline';
-import { TimelineList } from '../src/components/TimelineList';
 import { TooltipProvider } from '../src/components/ui';
 import { useApp } from '../src/store';
 import { useUI } from '../src/ui-store';
@@ -104,20 +103,4 @@ describe.each(['lanes', 'month'] as const)('paused games in %s', (view) => {
     expect(screen.queryByText('Main')).not.toBeInTheDocument();
     expect(screen.queryByText(/Use Add → Event/)).not.toBeInTheDocument();
   });
-});
-
-it('the list excludes paused accounts even when a caller supplies their events', () => {
-  const { container } = render(
-    <TimelineList
-      games={[paused]}
-      events={events}
-      now={NOW}
-      localTz="Europe/London"
-      showFinished
-      onOpenEvent={vi.fn()}
-      onToggleEvent={vi.fn()}
-    />,
-  );
-  expect(container.querySelectorAll('[data-list-event]')).toHaveLength(0);
-  expect(screen.getByText('All games are paused.')).toBeInTheDocument();
 });

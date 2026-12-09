@@ -843,7 +843,9 @@ export function openScreenshotOcr(payload: {
     const rank = RANK[candidate.confidence];
     if (gameId && (!best || rank > best.rank)) best = { gameId, rank };
   }
-  const focused = useUI.getState().focusedGameId;
+  // The open game, else the one last open: a capture from Calendar still lands on the game just left.
+  const { focusedGameId, lastGameId } = useUI.getState();
+  const focused = focusedGameId ?? lastGameId;
   const gameId =
     named ??
     best?.gameId ??

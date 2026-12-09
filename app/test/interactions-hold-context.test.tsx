@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import { act, fireEvent, render, renderHook, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import * as haptics from '../src/haptics';
-import { useHoldStep, useLongPress } from '../src/hold';
+import { isClaimedByOther } from '../src/gestures';
+import { HOLD_PROGRESS_VAR, useHoldStep, useLongPress } from '../src/hold';
 import { closeContextMenu, ContextMenuHost, useContextMenu } from '../src/components/workspace/ContextMenu';
 import { Popover, Tick } from '../src/components/primitives';
 import { TreeList, type TreeListRow } from '../src/components/workspace/TreeList';
@@ -121,6 +123,46 @@ describe('useLongPress', () => {
     act(() => vi.advanceTimersByTime(500));
     expect(onLongPress).not.toHaveBeenCalled();
   });
+
+  it('times the hold cue from hold.ts and drops it when the press fires', () => {
+    vi.useFakeTimers();
+    vi.spyOn(haptics, 'buzz').mockImplementation(() => {});
+    render(<Probe onLongPress={vi.fn()} />);
+    const row = screen.getByTestId('row');
+    fireEvent.pointerDown(row, touch({ pointerId: 6 }));
+    act(() => vi.advanceTimersByTime(120));
+    expect(row.style.getPropertyValue(HOLD_PROGRESS_VAR)).toBe('310ms');
+    act(() => vi.advanceTimersByTime(310));
+    expect(row.style.getPropertyValue(HOLD_PROGRESS_VAR)).toBe('');
+  });
+
+  it('holds the pointer from firing until the finger lifts, so no swipe takes it as the menu opens', () => {
+    vi.useFakeTimers();
+    vi.spyOn(haptics, 'buzz').mockImplementation(() => {});
+    const view = render(<Probe onLongPress={vi.fn()} />);
+    const row = screen.getByTestId('row');
+    const other = Symbol('swipe');
+
+    fireEvent.pointerDown(row, touch({ pointerId: 7 }));
+    act(() => vi.advanceTimersByTime(430));
+    expect(isClaimedByOther(7, other)).toBe(true);
+    fireEvent.pointerUp(row, touch({ pointerId: 7 }));
+    expect(isClaimedByOther(7, other)).toBe(false);
+
+    // Never lifted (the event was lost): the fallback lets it go.
+    fireEvent.pointerDown(row, touch({ pointerId: 8 }));
+    act(() => vi.advanceTimersByTime(430));
+    expect(isClaimedByOther(8, other)).toBe(true);
+    act(() => vi.advanceTimersByTime(3000));
+    expect(isClaimedByOther(8, other)).toBe(false);
+
+    // Gone mid-hold: unmounting lets it go.
+    fireEvent.pointerDown(row, touch({ pointerId: 9 }));
+    act(() => vi.advanceTimersByTime(430));
+    expect(isClaimedByOther(9, other)).toBe(true);
+    view.unmount();
+    expect(isClaimedByOther(9, other)).toBe(false);
+  });
 });
 
 describe('ContextMenuHost and useContextMenu', () => {
@@ -203,6 +245,84 @@ describe('ContextMenuHost and useContextMenu', () => {
     expect(screen.getByRole('menu')).toBeInTheDocument();
     fireEvent.pointerDown(screen.getByRole('button', { name: 'Outside' }));
     expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  const nextFrame = () =>
+    act(async () => {
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+    });
+
+  it('closes on Tab back to the trigger instead of tabbing on from the menu', async () => {
+    render(<Demo onRun={vi.fn()} />);
+    const trigger = screen.getByTestId('trigger');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'F10', shiftKey: true });
+    const menu = screen.getByRole('menu');
+    // false: the default (moving focus on through the page) was prevented.
+    expect(fireEvent.keyDown(menu, { key: 'Tab' })).toBe(false);
+    expect(screen.queryByRole('menu')).toBeNull();
+    await nextFrame();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('returns focus to the trigger after a keyboard choice, and follows the pointer with focus', async () => {
+    const onRun = vi.fn();
+    render(<Demo onRun={onRun} />);
+    const trigger = screen.getByTestId('trigger');
+    trigger.focus();
+    fireEvent.keyDown(trigger, { key: 'F10', shiftKey: true });
+    const deleteItem = screen.getByRole('menuitem', { name: 'Delete' });
+    fireEvent.pointerMove(deleteItem);
+    expect(deleteItem).toHaveFocus();
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark done' }));
+    expect(onRun).toHaveBeenCalledWith('done');
+    await nextFrame();
+    expect(trigger).toHaveFocus();
+  });
+
+  it('moves focus to the row now in place, then the last row, then the list, when the trigger was deleted', async () => {
+    function Row({ id, onDelete }: { id: string; onDelete: () => void }) {
+      const menu = useContextMenu<HTMLLIElement>(() => ({
+        label: `Row ${id}`,
+        items: [{ id: 'delete', label: 'Delete', tone: 'danger', onSelect: onDelete }],
+      }));
+      return (
+        <li role="listitem" tabIndex={0} data-testid={`row-${id}`} {...menu}>
+          {id}
+        </li>
+      );
+    }
+    function Rows() {
+      const [rows, setRows] = useState(['a', 'b', 'c']);
+      return (
+        <>
+          <ul role="list" aria-label="Rows">
+            {rows.map((id) => (
+              <Row key={id} id={id} onDelete={() => setRows((all) => all.filter((row) => row !== id))} />
+            ))}
+          </ul>
+          <ContextMenuHost />
+        </>
+      );
+    }
+    render(<Rows />);
+    const deleteWithKeys = async (id: string) => {
+      const row = screen.getByTestId(`row-${id}`);
+      row.focus();
+      fireEvent.keyDown(row, { key: 'ContextMenu' });
+      fireEvent.click(screen.getByRole('menuitem', { name: 'Delete' }));
+      await nextFrame();
+    };
+
+    await deleteWithKeys('b');
+    expect(screen.queryByTestId('row-b')).toBeNull();
+    expect(screen.getByTestId('row-c')).toHaveFocus();
+    await deleteWithKeys('c');
+    expect(screen.getByTestId('row-a')).toHaveFocus();
+    await deleteWithKeys('a');
+    const list = screen.getByRole('list', { name: 'Rows' });
+    expect(list).toHaveFocus();
+    expect(list).toHaveAttribute('tabindex', '-1');
   });
 
   it('wires TreeList selectedRef and right-click menu without nesting buttons inside treeitem', () => {

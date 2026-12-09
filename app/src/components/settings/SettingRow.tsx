@@ -43,13 +43,25 @@ export function SettingRow({
   control?: 'end' | 'below';
 }) {
   const id = useId();
+  const hintId = `${id}-hint`;
   return (
-    <div className="settings-row" data-control={control} data-kind={kind} role="group" aria-labelledby={id}>
+    <div
+      className="settings-row"
+      data-control={control}
+      data-kind={kind}
+      role="group"
+      aria-labelledby={id}
+      aria-describedby={hint ? hintId : undefined}
+    >
       <div className="settings-row-text">
         <p id={id} className="text-body font-semibold text-fg">
           {label}
         </p>
-        {hint && <p className={HINT_CLASS[hintKind]}>{hint}</p>}
+        {hint && (
+          <p id={hintId} className={HINT_CLASS[hintKind]}>
+            {hint}
+          </p>
+        )}
       </div>
       {children && <div className="settings-row-control">{children}</div>}
     </div>

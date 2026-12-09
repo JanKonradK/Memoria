@@ -82,7 +82,10 @@ export const FONT_OPTIONS: Array<{ label: string; css: string; style: CSSPropert
 ];
 
 /** The shell face, used for any game that has not been given one. */
-const DEFAULT_TITLE: CSSProperties = { fontFamily: "'DM Sans', system-ui, sans-serif", fontWeight: 600 };
+const DEFAULT_TITLE: CSSProperties = {
+  fontFamily: "'DM Sans Variable', 'DM Sans', system-ui, sans-serif",
+  fontWeight: 600,
+};
 
 /**
  * Faces this build no longer ships. A game stored under one of them still has

@@ -27,6 +27,7 @@ import {
   type VersionHistory,
 } from '@memoria/shared';
 import { useApp } from '../store';
+import { withUndo } from '../codes';
 import { useElementWidth } from '../hooks';
 import { uid } from '../util';
 import { Btn, Field, NumInput, Segmented, Select, TextInput, Toggle } from './ui';
@@ -88,6 +89,7 @@ export function GameSavingsPanel({
   banners,
   tz,
   now,
+  className = '',
 }: {
   game: Game;
   history: VersionHistory | null;
@@ -95,6 +97,7 @@ export function GameSavingsPanel({
   banners: GameEvent[];
   tz: string;
   now: number;
+  className?: string;
 }) {
   const updateGame = useApp((s) => s.updateGame);
   const events = useApp((s) => s.state.events);
@@ -126,7 +129,7 @@ export function GameSavingsPanel({
   const onHand = savedPulls(savings, pullCost);
 
   return (
-    <div className="pulls-panel">
+    <div className={`pulls-panel ${className}`}>
       <div className="pulls-panel-heading">
         <h2 className="text-lead font-semibold text-fg">Savings</h2>
         <div className="text-right">
@@ -180,7 +183,11 @@ export function GameSavingsPanel({
                 plan={plan}
                 tz={tz}
                 chance={goalChance(plan, game, presetKey, events)}
-                onRemove={() => save({ ...savings, goals: savings.goals.filter((goal) => goal.id !== plan.goal.id) })}
+                onRemove={() =>
+                  withUndo(`Removed ${plan.goal.label}`, () =>
+                    save({ ...savings, goals: savings.goals.filter((goal) => goal.id !== plan.goal.id) }),
+                  )
+                }
               />
             ))}
           </ul>
@@ -299,6 +306,20 @@ function Income({
   const daysLeft =
     savings.monthlyPassEnds && savings.monthlyPassEnds > now ? Math.ceil((savings.monthlyPassEnds - now) / DAY) : null;
   const [perDay, setPerDay] = useState(String(savings.perDay ?? ''));
+  // Typed freely, saved on leaving the field or Enter, so it can be cleared and retyped.
+  const [daysDraft, setDaysDraft] = useState<string | null>(null);
+  const commitDays = () => {
+    if (daysDraft === null) return;
+    const days = Number(daysDraft);
+    setDaysDraft(null);
+    onSave({
+      ...savings,
+      monthlyPassEnds:
+        daysDraft.trim() === '' || !Number.isFinite(days) || days <= 0
+          ? undefined
+          : now + Math.min(180, Math.round(days)) * DAY,
+    });
+  };
   const share = String(savings.participation);
   const free = Math.round(income.mid * savings.participation);
   const total = free + Math.round(income.paid);
@@ -375,17 +396,15 @@ function Income({
                 className="!min-h-11 !w-20 fine:!min-h-8 fine:!py-1"
                 min={0}
                 max={180}
-                value={daysLeft == null ? '' : String(daysLeft)}
+                value={daysDraft ?? (daysLeft == null ? '' : String(daysLeft))}
                 aria-label={`Days left on ${passes.monthly.name}`}
-                onChange={(event) => {
-                  const days = Number(event.target.value);
-                  onSave({
-                    ...savings,
-                    monthlyPassEnds:
-                      event.target.value === '' || !Number.isFinite(days) || days <= 0
-                        ? undefined
-                        : now + Math.min(180, Math.round(days)) * DAY,
-                  });
+                onChange={(event) => setDaysDraft(event.target.value)}
+                onBlur={commitDays}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    commitDays();
+                  }
                 }}
               />
               <span className="aside text-caption text-muted">
@@ -457,7 +476,7 @@ function GoalRow({
   return (
     <li className="savings-goal flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2">
       <div className="min-w-0">
-        <div className="truncate text-body font-semibold text-fg">{plan.goal.label}</div>
+        <div className="line-clamp-2 text-body font-semibold text-fg [overflow-wrap:anywhere]">{plan.goal.label}</div>
         <div className="text-caption text-muted">
           {fmt(plan.goal.targetPulls)} pulls by {date}
           {plan.needed > plan.goal.targetPulls && ` · ${fmt(plan.needed)} with earlier goals`}
@@ -683,7 +702,8 @@ function SavingsChart({
               <circle
                 cx={x(plan.goal.deadline)}
                 cy={y(plan.needed)}
-                r={hover === i ? 5.5 : 4}
+                r={4}
+                style={{ r: hover === i ? 5.5 : 4 }}
                 className="savings-target-dot"
               />
             </g>

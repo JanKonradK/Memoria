@@ -14,18 +14,14 @@ import { holdThemeColor, initSplash } from './splash';
 import { initScreenScale } from './screen-scale';
 import './index.css';
 import './looks/looks.css';
-// These aggregate weight files are the ONLY @fontsource entry points that carry
-// `unicode-range` per subset — the per-subset files (latin-400.css,
-// latin-ext-400.css) declare identical @font-face descriptors with no range, so
-// importing both makes latin-ext win for every character and basic ASCII
-// silently falls back to the system font. unicode-range also means the browser
-// never downloads the vietnamese faces; they are emitted to dist/ but excluded
-// from the service-worker precache in vite.config.ts.
-// DM Sans carries every word and number. The light italic is the quiet voice.
-import '@fontsource/dm-sans/300-italic.css';
-import '@fontsource/dm-sans/400.css';
-import '@fontsource/dm-sans/500.css';
-import '@fontsource/dm-sans/600.css';
+// These aggregate axis files are the ONLY @fontsource entry points that carry
+// `unicode-range` per subset — the per-subset files declare identical
+// @font-face descriptors with no range, so importing both makes latin-ext win
+// for every character and basic ASCII silently falls back to the system font.
+// DM Sans carries every word and number: one variable upright and one variable
+// italic cover every weight, so no oblique or bold is ever synthesized.
+import '@fontsource-variable/dm-sans/wght.css';
+import '@fontsource-variable/dm-sans/wght-italic.css';
 // Per-game title faces load on demand (fonts.ts).
 
 /** Loaded after first paint — see motion-features.ts. */

@@ -1,5 +1,5 @@
-import { useRef, type PointerEvent as ReactPointerEvent } from 'react';
-import { claimPointer, releasePointer } from './gestures';
+import { useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { claimPointer, isClaimedByOther, releasePointer } from './gestures';
 import { buzz } from './haptics';
 
 /** A round step near a twentieth of the cap: 10 for 200 Resin, 10 for 240, 1 for 5 Condensed Resin. */
@@ -75,12 +75,20 @@ export function useScrub({
   onCancel?: () => void;
 }) {
   const scrub = useRef<Scrub | null>(null);
+  const [owner] = useState(() => Symbol('scrub'));
+  useEffect(
+    () => () => {
+      // Gone mid-drag: the pointer is no longer this bar's to hold.
+      if (scrub.current) releasePointer(scrub.current.id, owner);
+    },
+    [owner],
+  );
 
   const end = (event: ReactPointerEvent<HTMLElement>, commit: boolean) => {
     const state = scrub.current;
     scrub.current = null;
     if (!state || event.pointerId !== state.id) return;
-    releasePointer(event.pointerId);
+    releasePointer(event.pointerId, owner);
     if (!state.active) return;
     delete event.currentTarget.dataset.scrubbing;
     // The lift after a drag is not a click on whatever is underneath.
@@ -129,8 +137,13 @@ export function useScrub({
             return;
           }
         }
+        // A row swipe or a long press already took this pointer: the bar lets it be.
+        if (isClaimedByOther(event.pointerId, owner)) {
+          scrub.current = null;
+          return;
+        }
         state.active = true;
-        claimPointer(event.pointerId);
+        claimPointer(event.pointerId, owner);
         try {
           event.currentTarget.setPointerCapture(event.pointerId);
         } catch {

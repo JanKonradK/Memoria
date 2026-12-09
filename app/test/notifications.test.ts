@@ -15,7 +15,7 @@ const mocks = vi.hoisted(() => ({
   remove: vi.fn(),
   unsubscribe: vi.fn(),
   plan: vi.fn(),
-  setTab: vi.fn(),
+  goToToday: vi.fn(),
   change: undefined as ((next: { state: object }, prior: { state: object }) => void) | undefined,
   action: undefined as
     | ((event: {
@@ -61,7 +61,7 @@ vi.mock('../src/store', () => ({
     },
   },
 }));
-vi.mock('../src/ui-store', () => ({ useUI: { getState: () => ({ setTab: mocks.setTab }) } }));
+vi.mock('../src/workspace-navigation', () => ({ goToToday: mocks.goToToday }));
 
 import {
   initNotifications,
@@ -255,9 +255,9 @@ describe('native notification lifecycle', () => {
     useNotifications.setState({ enabled: true });
     const cleanup = initNotifications();
     mocks.action?.({ notification: { extra: { memoria: 'other' } } });
-    expect(mocks.setTab).not.toHaveBeenCalled();
+    expect(mocks.goToToday).not.toHaveBeenCalled();
     mocks.action?.({ notification: { extra: { memoria: true } } });
-    expect(mocks.setTab).toHaveBeenCalledOnce();
+    expect(mocks.goToToday).toHaveBeenCalledOnce();
     expect(mocks.completeDailies).not.toHaveBeenCalled();
     mocks.action?.({ actionId: 'dailies-done', notification: { extra: { memoria: true, gameId: 'game' } } });
     expect(mocks.completeDailies).toHaveBeenCalledWith('game');
@@ -270,7 +270,7 @@ describe('native notification lifecycle', () => {
     cleanup();
     mocks.action?.({ notification: { extra: { memoria: true } } });
     await vi.advanceTimersByTimeAsync(2000);
-    expect(mocks.setTab).toHaveBeenCalledTimes(3);
+    expect(mocks.goToToday).toHaveBeenCalledTimes(3);
     expect(mocks.getPending).not.toHaveBeenCalled();
     expect(mocks.remove).toHaveBeenCalledOnce();
     expect(mocks.unsubscribe).toHaveBeenCalledOnce();
@@ -336,7 +336,7 @@ describe('reminder styles on Android', () => {
       } as never,
     });
     await vi.advanceTimersByTimeAsync(0);
-    expect(mocks.setTab).not.toHaveBeenCalled();
+    expect(mocks.goToToday).not.toHaveBeenCalled();
     const snoozed = mocks.schedule.mock.calls[0]?.[0].notifications[0];
     expect(snoozed).toMatchObject({ title: 'Game', channelId: 'memoria-alarm-pulse', extra: { snoozed: true } });
     expect(snoozed.schedule.at.getTime() - Date.now()).toBe(10 * 60_000);

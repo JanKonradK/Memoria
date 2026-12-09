@@ -6,6 +6,11 @@ const AXIS_LOCK_PX = 10;
 const LONG_PRESS_GRACE_MS = 110;
 const LONG_PRESS_DELAY_MS = 420;
 const SKIP_LONG_PRESS = 'input, textarea, select, [contenteditable], [data-hold-step]';
+/**
+ * The hold cue runs from the grace period to the press firing. Set on the held
+ * element for its progress animation (wsHoldProgress), so CSS never repeats the timing.
+ */
+export const HOLD_PROGRESS_VAR = '--hold-progress';
 
 /**
  * Hold-to-repeat stepper: steps once immediately, waits 280ms, then repeats
@@ -63,16 +68,18 @@ export interface LongPressPoint {
  * so lifting a finger does not activate the underlying row/button, while never
  * blocking clicks inside the portaled ContextMenu.
  */
-function swallowNextClick(sourceTarget: HTMLElement, pointerId: number): () => void {
+function swallowNextClick(sourceTarget: HTMLElement, pointerId: number, onLift: () => void): () => void {
   let timer = 0;
   const stop = () => {
     window.removeEventListener('click', block, { capture: true });
     window.removeEventListener('pointerup', onRelease, { capture: true });
     window.removeEventListener('pointercancel', onRelease, { capture: true });
     window.clearTimeout(timer);
+    onLift();
   };
   function onRelease(event: PointerEvent) {
     if (event.pointerId !== pointerId) return;
+    onLift();
     window.clearTimeout(timer);
     // Synthetic click (if any) lands synchronously or within a frame of pointerup.
     timer = window.setTimeout(stop, 120);
@@ -114,6 +121,7 @@ export function useLongPress({
   useEffect(() => {
     callbackRef.current = onLongPress;
   }, [onLongPress]);
+  const [owner] = useState(() => Symbol('long press'));
 
   const press = useRef<{
     id: number;
@@ -133,8 +141,9 @@ export function useLongPress({
     if (state.graceTimer !== undefined) clearTimeout(state.graceTimer);
     if (state.fireTimer !== undefined) clearTimeout(state.fireTimer);
     delete state.target.dataset.holding;
-    releasePointer(state.id);
-  }, []);
+    state.target.style.removeProperty(HOLD_PROGRESS_VAR);
+    releasePointer(state.id, owner);
+  }, [owner]);
 
   useEffect(
     () => () => {
@@ -157,7 +166,9 @@ export function useLongPress({
       const x = event.clientX;
       const y = event.clientY;
       const graceTimer = setTimeout(() => {
-        if (press.current?.id === pointerId) target.dataset.holding = '';
+        if (press.current?.id !== pointerId) return;
+        target.style.setProperty(HOLD_PROGRESS_VAR, `${Math.max(0, delayMs - graceMs)}ms`);
+        target.dataset.holding = '';
       }, graceMs);
       const fireTimer = setTimeout(() => {
         const current = press.current;
@@ -165,11 +176,13 @@ export function useLongPress({
         press.current = null;
         if (current.graceTimer !== undefined) clearTimeout(current.graceTimer);
         delete target.dataset.holding;
-        claimPointer(pointerId);
+        target.style.removeProperty(HOLD_PROGRESS_VAR);
+        // Held until the finger lifts (or the swallow gives up, or this unmounts),
+        // so no row swipe or page swipe takes the same pointer as the menu opens.
+        claimPointer(pointerId, owner);
         buzz('light');
-        cleanupSwallow.current = swallowNextClick(target, pointerId);
+        cleanupSwallow.current = swallowNextClick(target, pointerId, () => releasePointer(pointerId, owner));
         callbackRef.current({ x: current.x, y: current.y, target });
-        releasePointer(pointerId);
       }, delayMs);
       press.current = { id: pointerId, x, y, target, graceTimer, fireTimer };
     },

@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import {
   EVENT_PROGRESS_LABEL,
   eventProgress,
@@ -12,6 +12,7 @@ import { eventCategory, eventBannerKind } from '../event-category';
 import { useApp } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { useUI } from '../ui-store';
+import { withUndo } from '../codes';
 import { fmtDateTimeLocalInput, fmtDur, parseDateTimeLocalInput } from '../util';
 import { rosterGames } from './roster';
 import { confirmDiscard, Sheet, SheetFooter } from './Sheet';
@@ -36,8 +37,8 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
   const upsertEvent = useApp((s) => s.upsertEvent);
   const deleteEvent = useApp((s) => s.deleteEvent);
   const closeSheet = useUI((s) => s.closeSheet);
-  const [confirmDelete, setConfirmDelete] = useState(false);
   const formId = useId();
+  const nameRef = useRef<HTMLInputElement>(null);
   const dateErrorId = useId();
 
   const games = rosterGames(state.games);
@@ -74,16 +75,25 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
   const selectedGame = games.find((game) => game.id === draft.gameId);
   const validDraft = Boolean(selectedGame && draft.name.trim() && !badWindow);
 
-  /** A typed date keeps the user's text even when it does not parse yet. */
+  /**
+   * A typed date keeps the user's text even when it does not parse yet. Moving a
+   * valid start carries a valid end with it, so the event keeps its length.
+   */
   const setDate = (edge: 'start' | 'end', text: string) => {
     const parsed = parseDateTimeLocalInput(text, draftZone);
-    setDateInputs((inputs) => ({ ...inputs, [edge]: text }));
-    if (parsed != null) setDraft((current) => ({ ...current, [edge]: parsed }));
+    const shiftEnd = edge === 'start' && parsed != null && !badWindow;
+    const end = shiftEnd ? draft.end + (parsed - draft.start) : draft.end;
+    setDateInputs((inputs) => ({
+      ...inputs,
+      [edge]: text,
+      ...(shiftEnd ? { end: fmtDateTimeLocalInput(end, draftZone) } : {}),
+    }));
+    if (parsed != null) setDraft((current) => ({ ...current, [edge]: parsed, ...(shiftEnd ? { end } : {}) }));
   };
+  const duration = badWindow ? null : draft.end - draft.start;
 
   useEffect(() => {
     if (!open) return;
-    setConfirmDelete(false);
     setDraftZone(state.settings.localTz);
     const nextDates = {
       start: fmtDateTimeLocalInput(existing?.start ?? Date.now(), state.settings.localTz),
@@ -132,6 +142,13 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [open, eventId]);
 
+  // A new event starts at its name with a mouse; on touch that would raise the keyboard unasked.
+  useEffect(() => {
+    if (!open || eventId || !window.matchMedia('(pointer: fine)').matches) return;
+    const frame = requestAnimationFrame(() => nameRef.current?.focus({ preventScroll: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [open, eventId]);
+
   const save = (asNew = false) => {
     if (!validDraft || (unavailable && !asNew)) return;
     const { progress, ...fields } = draft;
@@ -156,22 +173,16 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
         <SheetFooter
           start={
             existing && (
-              <>
-                <Btn
-                  kind="danger"
-                  onClick={() => {
-                    if (!confirmDelete) {
-                      setConfirmDelete(true);
-                      return;
-                    }
-                    deleteEvent(existing.id);
-                    closeSheet();
-                  }}
-                >
-                  {confirmDelete ? 'Confirm delete' : 'Delete'}
-                </Btn>
-                {confirmDelete && <Btn onClick={() => setConfirmDelete(false)}>Keep event</Btn>}
-              </>
+              // One click, then Undo: a second confirming click under the same spot was easy to double-tap.
+              <Btn
+                kind="danger"
+                onClick={() => {
+                  withUndo(`Deleted ${existing.name}`, () => deleteEvent(existing.id));
+                  closeSheet();
+                }}
+              >
+                Delete
+              </Btn>
             )
           }
         >
@@ -228,6 +239,7 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
           </Field>
           <Field label="Name">
             <TextInput
+              ref={nameRef}
               placeholder="e.g. Lantern Rite, Character banner…"
               maxLength={500}
               value={draft.name}
@@ -299,17 +311,20 @@ export function EventSheet({ open, eventId, gameId }: { open: boolean; eventId?:
           </div>
           {badWindow ? (
             <p id={dateErrorId} role="alert" className="text-caption text-danger-fg">
-              The end must be after the start.
+              {invalidDates.start || invalidDates.end
+                ? 'Enter a full date and time.'
+                : 'The end must be after the start.'}
             </p>
           ) : (
             <p className="text-caption text-dim">Duration: {fmtDur(draft.end - draft.start)}</p>
           )}
-          <div className="flex flex-wrap items-center gap-2" aria-label="Set event duration">
+          <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Set event duration">
             <span className="text-caption text-muted">End after</span>
             {[1, 3, 7, 14, 42].map((days) => (
               <Btn
                 key={days}
                 aria-label={`End ${days} ${days === 1 ? 'day' : 'days'} after start`}
+                aria-pressed={duration === days * DAY}
                 disabled={invalidDates.start}
                 onClick={() => {
                   setDraft({ ...draft, end: draft.start + days * DAY });

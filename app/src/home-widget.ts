@@ -17,7 +17,7 @@ import { routeFromUrl, tabForRoute } from './routes';
 import { useApp } from './store';
 import { useUI } from './ui-store';
 import { uid } from './util';
-import { openGame } from './workspace-navigation';
+import { goToToday, openGame } from './workspace-navigation';
 
 const HomeWidget = registerPlugin<{
   update(options: { snapshot: string }): Promise<void>;
@@ -210,7 +210,7 @@ export function openFromWidget(url: string) {
       openGame(route.gameId);
       return;
     }
-    useUI.getState().setTab('today');
+    goToToday();
     return;
   }
   if (route.place === 'settings') {
@@ -226,7 +226,9 @@ export function openFromWidget(url: string) {
     return;
   }
   if (route.place === 'calendar' && route.view) useUI.getState().setTimelineView(route.view);
-  useUI.getState().setTab(tabForRoute(route));
+  const tab = tabForRoute(route);
+  if (tab === 'today') goToToday();
+  else useUI.getState().setTab(tab);
 }
 
 export function initHomeWidget(): () => void {

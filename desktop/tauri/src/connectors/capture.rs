@@ -43,6 +43,9 @@ const SHEET_MAX_WIDTH: u32 = 1080;
 const SHEET_PREVIEW_MAX_SIDE: u32 = 2160;
 /// The contact sheet's background: a dark neutral grey, opaque BGRA.
 const SHEET_BACKGROUND: [u8; 4] = [0x1f, 0x1c, 0x1b, 0xff];
+/// The snip window shows itself once its page has decoded the frozen screen;
+/// this is how long it waits for that word before showing anyway.
+const SNIP_SHOW_FALLBACK: Duration = Duration::from_millis(1500);
 
 /// One rectangle the player drew on the snip window, in CSS pixels.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Deserialize)]
@@ -114,8 +117,6 @@ pub struct PendingCapture {
     pub bgra: Vec<u8>,
     pub process_name: Option<String>,
     pub observed_at: u64,
-    /// The frozen screen at full size as a PNG data URL, for the snip window.
-    pub preview_data_url: String,
 }
 
 /// One monitor copied from the screen, and what was in front when it was taken.
@@ -164,6 +165,44 @@ pub fn crop_bgra(
     }
     // GDI leaves alpha at zero; a premultiplied bitmap would read as transparent.
     for alpha in out.iter_mut().skip(3).step_by(4) {
+        *alpha = 255;
+    }
+    Some(out)
+}
+
+/// An uncompressed, top-down 32-bit BMP of a top-down BGRA buffer, alpha made
+/// opaque: the snip window's frozen screen, sent as raw bytes with no encoding
+/// pass. None when the buffer is short or the image too large for a BMP.
+pub fn bgra_bmp(bgra: &[u8], width: u32, height: u32) -> Option<Vec<u8>> {
+    const HEADER: usize = 14 + 40;
+    let pixels = usize::try_from(width)
+        .ok()?
+        .checked_mul(4)?
+        .checked_mul(usize::try_from(height).ok()?)?;
+    if pixels == 0 || bgra.len() < pixels {
+        return None;
+    }
+    let file_size = u32::try_from(HEADER.checked_add(pixels)?).ok()?;
+    let width = i32::try_from(width).ok()?;
+    let height = i32::try_from(height).ok()?;
+    let mut out = Vec::with_capacity(HEADER + pixels);
+    // BITMAPFILEHEADER
+    out.extend_from_slice(b"BM");
+    out.extend_from_slice(&file_size.to_le_bytes());
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(&(HEADER as u32).to_le_bytes());
+    // BITMAPINFOHEADER: a negative height is a top-down image, as GDI gave it.
+    out.extend_from_slice(&40u32.to_le_bytes());
+    out.extend_from_slice(&width.to_le_bytes());
+    out.extend_from_slice(&(-height).to_le_bytes());
+    out.extend_from_slice(&1u16.to_le_bytes());
+    out.extend_from_slice(&32u16.to_le_bytes());
+    out.extend_from_slice(&0u32.to_le_bytes()); // BI_RGB
+    out.extend_from_slice(&(pixels as u32).to_le_bytes());
+    out.extend_from_slice(&[0; 16]);
+    out.extend_from_slice(&bgra[..pixels]);
+    // GDI leaves alpha at zero; opaque, so no decoder reads the screen as transparent.
+    for alpha in out[HEADER..].iter_mut().skip(3).step_by(4) {
         *alpha = 255;
     }
     Some(out)
@@ -871,27 +910,6 @@ fn read_crops(
     Err("Screen capture needs Windows.".into())
 }
 
-/// The whole frozen screen as a PNG data URL. Blocking.
-#[cfg(windows)]
-fn frozen_preview(grab: &Grab) -> Result<String, String> {
-    use base64::Engine;
-    let opaque = crop_bgra(&grab.bgra, grab.width, grab.height, 0, 0, grab.width, grab.height)
-        .ok_or("Windows could not capture the screen.")?;
-    let bitmap = super::ocr::software_bitmap(&opaque, grab.width, grab.height)?;
-    let id = windows::Graphics::Imaging::BitmapEncoder::PngEncoderId()
-        .map_err(|_| "Windows could not encode the screenshot.".to_string())?;
-    let png = super::ocr::encode_bitmap(&bitmap, id, MAX_SIDE)?;
-    Ok(format!(
-        "data:image/png;base64,{}",
-        base64::engine::general_purpose::STANDARD.encode(png)
-    ))
-}
-
-#[cfg(not(windows))]
-fn frozen_preview(_grab: &Grab) -> Result<String, String> {
-    Err("Screen capture needs Windows.".into())
-}
-
 async fn blocking<T: Send + 'static>(work: impl FnOnce() -> Result<T, String> + Send + 'static) -> Result<T, String> {
     tauri::async_runtime::spawn_blocking(work)
         .await
@@ -942,7 +960,6 @@ pub async fn start(app: &AppHandle, mode: Mode) -> Result<Option<Value>, String>
         Mode::Snip => {
             let pending = blocking(|| {
                 let grab = grab_blocking()?;
-                let preview_data_url = frozen_preview(&grab)?;
                 Ok(PendingCapture {
                     id: NEXT_ID.fetch_add(1, Ordering::Relaxed),
                     width: grab.width,
@@ -952,7 +969,6 @@ pub async fn start(app: &AppHandle, mode: Mode) -> Result<Option<Value>, String>
                     bgra: grab.bgra,
                     process_name: grab.process_name,
                     observed_at: grab.observed_at,
-                    preview_data_url,
                 })
             })
             .await?;
@@ -982,7 +998,10 @@ pub fn trigger(app: &AppHandle, mode: Mode, delay: Duration) {
     });
 }
 
-/// The borderless, topmost window over the frozen monitor.
+/// The borderless, topmost window over the frozen monitor. It opens hidden and
+/// shows itself once its page has the frozen screen decoded
+/// (`snip_shown`), so no black frame flashes first; after
+/// `SNIP_SHOW_FALLBACK` it shows anyway.
 fn open_snip(app: &AppHandle, id: u64, place: (i32, i32, u32, u32)) -> Result<(), String> {
     use tauri::webview::NewWindowResponse;
     let state = app.state::<App>();
@@ -1010,8 +1029,24 @@ fn open_snip(app: &AppHandle, id: u64, place: (i32, i32, u32, u32)) -> Result<()
     let (left, top, width, height) = place;
     let _ = window.set_position(tauri::PhysicalPosition::new(left, top));
     let _ = window.set_size(tauri::PhysicalSize::new(width, height));
-    let _ = window.show();
-    let _ = window.set_focus();
+    let fallback = app.clone();
+    tauri::async_runtime::spawn(async move {
+        tokio::time::sleep(SNIP_SHOW_FALLBACK).await;
+        let current = fallback
+            .state::<App>()
+            .connectors
+            .pending_capture
+            .locked()
+            .as_ref()
+            .is_some_and(|p| p.id == id);
+        if current
+            && let Some(window) = fallback.get_webview_window(SNIP_LABEL)
+            && !window.is_visible().unwrap_or(true)
+        {
+            let _ = window.show();
+            let _ = window.set_focus();
+        }
+    });
     let handle = app.clone();
     window.on_window_event(move |event| {
         if matches!(event, tauri::WindowEvent::Destroyed) {
@@ -1031,17 +1066,20 @@ fn close_snip(app: &AppHandle) {
     }
 }
 
-/// `{ dataUrl, width, height, processName }` for the snip page.
-pub fn snip_data(app: &AppHandle) -> Result<Value, String> {
+/// The frozen screen as an uncompressed BMP, for the snip page. Blocking, briefly.
+pub fn snip_data(app: &AppHandle) -> Result<Vec<u8>, String> {
     let state = app.state::<App>();
     let pending = state.connectors.pending_capture.locked();
     let pending = pending.as_ref().ok_or("The capture has ended.")?;
-    Ok(json!({
-        "dataUrl": pending.preview_data_url,
-        "width": pending.width,
-        "height": pending.height,
-        "processName": pending.process_name,
-    }))
+    bgra_bmp(&pending.bgra, pending.width, pending.height).ok_or_else(|| "Windows could not capture the screen.".into())
+}
+
+/// The snip page has the frozen screen decoded: the window comes up over it.
+pub fn snip_shown(app: &AppHandle) {
+    if let Some(window) = app.get_webview_window(SNIP_LABEL) {
+        let _ = window.show();
+        let _ = window.set_focus();
+    }
 }
 
 /// Reads the dragged rectangles (up to `MAX_REGIONS`, in the order drawn),
@@ -1149,6 +1187,21 @@ pub fn stop_shortcut(app: &AppHandle) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn bmp_is_top_down_opaque_and_unencoded() {
+        let bgra = [1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0, 10, 11, 12, 0, 99];
+        let bmp = bgra_bmp(&bgra, 2, 2).unwrap();
+        assert_eq!(&bmp[..2], b"BM");
+        assert_eq!(u32::from_le_bytes(bmp[2..6].try_into().unwrap()), 54 + 16);
+        assert_eq!(bmp.len(), 54 + 16);
+        assert_eq!(i32::from_le_bytes(bmp[18..22].try_into().unwrap()), 2);
+        assert_eq!(i32::from_le_bytes(bmp[22..26].try_into().unwrap()), -2);
+        assert_eq!(u16::from_le_bytes(bmp[28..30].try_into().unwrap()), 32);
+        assert_eq!(&bmp[54..], &[1, 2, 3, 255, 4, 5, 6, 255, 7, 8, 9, 255, 10, 11, 12, 255]);
+        assert!(bgra_bmp(&bgra[..15], 2, 2).is_none());
+        assert!(bgra_bmp(&[], 0, 0).is_none());
+    }
 
     /// A 4x3 buffer whose pixel (x, y) is [x, y, 7, 0].
     fn sample() -> Vec<u8> {

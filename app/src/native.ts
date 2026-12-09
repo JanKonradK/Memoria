@@ -2,7 +2,7 @@ import { Capacitor, registerPlugin } from '@capacitor/core';
 import { initEntitlements } from './entitlements';
 import { flushPersist } from './store';
 import { useUI } from './ui-store';
-import { closeWorkspace } from './workspace-navigation';
+import { closeWorkspace, goToToday } from './workspace-navigation';
 
 export const isNativeApp = Capacitor.isNativePlatform();
 let initialized = false;
@@ -63,10 +63,11 @@ export async function initNative(): Promise<void> {
     const state = useUI.getState();
     if (state.sheet) {
       state.closeSheet();
-    } else if (state.focusedGameId) {
+    } else if (state.tab === 'home' && state.focusedGameId) {
       closeWorkspace();
     } else if (state.tab !== 'today') {
-      state.setTab('today');
+      // One press, and no game entries left behind for the next Back to land on.
+      goToToday();
     } else {
       if (exiting) return;
       exiting = true;

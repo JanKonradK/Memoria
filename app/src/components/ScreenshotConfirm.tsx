@@ -1,4 +1,4 @@
-import { useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   bankCounterOf,
   bankedCounterIds,
@@ -24,7 +24,7 @@ import {
   useConnectors,
   type PendingScreenshot,
 } from '../connectors';
-import { useNow } from '../hooks';
+import { useMediaQuery, useNow } from '../hooks';
 import { useApp } from '../store';
 import { useUI } from '../ui-store';
 import { Ago } from './Ago';
@@ -107,7 +107,11 @@ function ScreenshotConfirmSheet({ pending }: { pending: PendingScreenshot }) {
 /** The capture, compact by default; a tap shows it whole. */
 function Preview({ dataUrl }: { dataUrl?: string }) {
   const [expanded, setExpanded] = useState(false);
+  // Height over width once the picture has loaded, so the open size is known and can be eased to.
+  const [ratio, setRatio] = useState<number | null>(null);
+  const coarse = useMediaQuery('(pointer: coarse)');
   if (!dataUrl) return null;
+  const verb = coarse ? 'Tap' : 'Click';
   return (
     <div className="space-y-1">
       <button
@@ -116,15 +120,20 @@ function Preview({ dataUrl }: { dataUrl?: string }) {
         aria-label={expanded ? 'Shrink screenshot' : 'Expand screenshot'}
         onClick={() => setExpanded((open) => !open)}
         className="block w-full rounded-ui-lg"
+        style={{ containerType: 'inline-size', ...(ratio ? { '--shot-ratio': ratio } : {}) } as CSSProperties}
       >
         <img
           src={dataUrl}
           alt=""
-          className={`${expanded ? 'max-h-none' : 'max-h-56'} w-full rounded-ui-lg bg-fill-1 object-contain`}
+          onLoad={(event) => {
+            const { naturalWidth, naturalHeight } = event.currentTarget;
+            if (naturalWidth > 0) setRatio(naturalHeight / naturalWidth);
+          }}
+          className={`${expanded ? (ratio ? 'max-h-[calc(100cqi*var(--shot-ratio))]' : 'max-h-none') : 'max-h-56'} w-full rounded-ui-lg bg-fill-1 object-contain transition-[max-height] duration-(--dur-3) ease-(--ease-move) motion-reduce:transition-none`}
         />
       </button>
       <p aria-hidden className="text-center text-caption text-muted">
-        {expanded ? 'Tap to shrink' : 'Tap to expand'}
+        {verb} to {expanded ? 'shrink' : 'expand'}
       </p>
     </div>
   );
@@ -289,7 +298,7 @@ function Row({
     <div className="flex items-start gap-3 rounded-ui-md bg-fill-1 p-3">
       <IncludeTick label={label} on={on} onToggle={onToggle} />
       <div className="min-w-0 flex-1 space-y-2">
-        <div className={`space-y-2 ${on ? '' : 'opacity-60'}`}>
+        <div className={`space-y-2 transition-opacity duration-(--dur-2) ease-(--ease-move) ${on ? '' : 'opacity-60'}`}>
           <p className="text-caption font-semibold text-fg-soft">{label}</p>
           {children}
         </div>
@@ -618,7 +627,9 @@ function ReadingsForm({
     return (
       <div className="flex items-start gap-3 border-t border-line-hairline pt-2">
         <IncludeTick label={bank.name} on={draft.on} onToggle={(on) => patchBar(bank.id, { on })} />
-        <div className={`min-w-0 flex-1 space-y-2 ${draft.on ? '' : 'opacity-60'}`}>
+        <div
+          className={`min-w-0 flex-1 space-y-2 transition-opacity duration-(--dur-2) ease-(--ease-move) ${draft.on ? '' : 'opacity-60'}`}
+        >
           <div className="flex items-center gap-2">
             <NumInput
               aria-label={`${bank.name} value`}

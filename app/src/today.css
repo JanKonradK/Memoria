@@ -78,21 +78,14 @@
   padding: 0.75rem 0.5rem;
 }
 
-/* All clear sanctuary: luminous mint-glass rest card when every daily is done. */
+/* All clear: the same flat ok wash as the pinboard's finished Daily Pulse. */
 .today-all-clear {
   position: relative;
   margin-left: 0;
   padding: 1.15rem 1.35rem;
   border-radius: var(--radius-ui-lg);
-  background: linear-gradient(
-    135deg,
-    color-mix(in oklab, var(--color-ok) 11%, var(--color-surface-1)),
-    var(--color-surface-1) 68%
-  );
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--color-ok) 24%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
+  background: color-mix(in oklab, var(--color-ok) 6%, var(--color-surface-1));
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-ok) 24%, var(--color-line-hairline));
   animation: orrery-arrive var(--dur-2) var(--ease-enter) both;
 }
 .today-all-clear-beacon {
@@ -104,11 +97,6 @@
   background: var(--color-ok);
   vertical-align: middle;
   box-shadow: 0 0 0 3px color-mix(in oklab, var(--color-ok) 22%, transparent);
-}
-.today-all-clear-rest {
-  margin-top: 0.45rem;
-  font-size: var(--text-caption);
-  color: var(--color-muted);
 }
 
 .today-priority-list {
@@ -130,9 +118,11 @@
 
 /* Two lines between a logo and a dailies ring of the same size: name and
    countdown on the first, the energy bar and its value on the second. The
-   middle takes every pixel the ends leave. */
+   middle takes every pixel the ends leave. Flat like a step card: a light wash
+   of the game's ink and a hairline, both a little stronger under a pointer. */
 .today-priority-row {
   --badge: 3.75rem;
+  --row-wash: 5.5%;
   display: grid;
   width: 100%;
   grid-template-columns: var(--badge) minmax(0, 1fr) auto var(--badge);
@@ -143,17 +133,17 @@
   gap: 0.375rem 0.9375rem;
   padding: 0.875rem 0.9375rem;
   border-radius: var(--radius-ui-xl);
-  background: color-mix(in oklab, var(--card-ink, var(--color-accent)) 9%, var(--color-surface-1));
-  box-shadow:
-    inset 0 1px 0 var(--rim-hi),
-    inset 0 0 0 1px color-mix(in oklab, var(--card-ink, var(--color-line-edge)) 20%, var(--color-line-hairline)),
-    0 1px 0 0 var(--ledge);
+  background: color-mix(in oklab, var(--card-ink, var(--color-accent)) var(--row-wash), var(--color-surface-1));
+  box-shadow: inset 0 0 0 1px
+    color-mix(in oklab, var(--card-ink, var(--color-line-edge)) 14%, var(--color-line-hairline));
   text-align: left;
   transition:
     background var(--dur-fast) var(--ease-out),
     box-shadow var(--dur-fast) var(--ease-out),
-    transform var(--dur-fast) var(--ease-enter),
     scale var(--dur-fast) var(--ease-out);
+}
+:root[data-theme='light'] .today-priority-row {
+  --row-wash: 4.5%;
 }
 .today-priority-row[data-paused] {
   opacity: 0.55;
@@ -165,12 +155,11 @@
 }
 @media (hover: hover) {
   .today-priority-row:hover {
-    background: color-mix(in oklab, var(--card-ink, var(--color-accent)) 14%, var(--color-surface-1));
-    box-shadow:
-      inset 0 1px 0 var(--rim-hi),
-      inset 0 0 0 1px color-mix(in oklab, var(--card-ink, var(--color-line-edge)) 34%, var(--color-line-edge)),
-      0 1px 0 0 var(--ledge);
-    transform: translateY(-2px);
+    --row-wash: 9%;
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--card-ink, var(--color-line-edge)) 26%, var(--color-line-edge));
+  }
+  :root[data-theme='light'] .today-priority-row:hover {
+    --row-wash: 7%;
   }
 }
 .today-row-badge {
@@ -375,9 +364,24 @@
     background var(--dur-fast) var(--ease-out),
     color var(--dur-fast) var(--ease-out);
 }
-.today-agenda-more:hover {
-  background: var(--color-fill-1);
-  color: var(--color-fg-soft);
+@media (hover: hover) {
+  .today-agenda-more:hover {
+    background: var(--color-fill-1);
+    color: var(--color-fg-soft);
+  }
+}
+/* Under a finger: a full 44px target, pulled back by its own growth so nothing moves. */
+@media (pointer: coarse) {
+  .today-agenda-more {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    margin-block: calc(0.25rem - 9px) -9px;
+    margin-inline: 0.25rem -0.25rem;
+    padding-inline: 0.75rem;
+  }
 }
 
 .today-empty {
@@ -486,7 +490,21 @@
   color: var(--color-fg-soft);
 }
 
-/* The mode & widgets controls: crisp sculpted pills matching All and Soonest. */
+/* A wide bar reads in three beats: the title, the controls side by side, then
+   the day's progress at the far end. The controls sit closer than the beats. */
+@media (min-width: 768px) {
+  .today-bar {
+    column-gap: 8px;
+  }
+  .today-bar > .page-title {
+    margin-right: 16px;
+  }
+  .today-bar > .page-bar-end {
+    gap: 14px;
+  }
+}
+
+/* The mode & widgets controls: crisp quiet pills matching the games chip. */
 .today-mode {
   position: relative;
   isolation: isolate;
@@ -495,10 +513,10 @@
   justify-content: center;
   gap: 5px;
   min-height: var(--control-h);
-  padding: 0 12px;
-  border: 1px solid var(--color-line-edge);
+  padding: 0 10px 0 12px;
+  border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-full);
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
   color: var(--color-fg-soft);
   font-size: var(--text-meta);
   font-weight: 600;
@@ -508,10 +526,15 @@
     border-color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
 }
-.today-mode:hover,
 .today-mode[aria-expanded='true'] {
-  background: var(--color-fill-2);
+  background: var(--color-fill-3);
   color: var(--color-fg);
+}
+@media (hover: hover) {
+  .today-mode:hover {
+    background: var(--color-fill-3);
+    color: var(--color-fg);
+  }
 }
 .today-mode:active {
   scale: 0.97;
@@ -535,14 +558,13 @@
     inset: 4px 0;
     z-index: -1;
     border-radius: var(--radius-ui-full);
-    border: 1px solid var(--color-line-edge);
-    background: var(--color-fill-1);
-    box-shadow: inset 0 1px 0 var(--rim-hi);
+    border: 1px solid var(--color-line-hairline);
+    background: var(--color-fill-2);
     pointer-events: none;
   }
   .today-mode[aria-expanded='true']::before,
   .today-mode:active::before {
-    background: var(--color-fill-2);
+    background: var(--color-fill-3);
   }
 }
 .today-mode:focus-visible,
@@ -550,12 +572,38 @@
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: 2px;
 }
-.today-mode-away {
+/* Only what is on shows beside the pace: a budget in quiet ink, Away in warning ink. */
+.today-mode-flag {
   color: var(--color-muted);
   font-weight: 500;
 }
-.today-mode[data-away] .today-mode-away {
+.today-mode-away {
   color: var(--color-warn-fg);
+  font-weight: 600;
+}
+/* Widgets is the quietest control: no pill at rest, a soft fill when reached for. */
+.today-widgets-btn {
+  padding-inline: 10px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--color-muted);
+}
+.today-widgets-btn[aria-expanded='true'] {
+  background: var(--color-fill-1);
+  color: var(--color-fg-soft);
+}
+@media (hover: hover) {
+  .today-widgets-btn:hover {
+    background: var(--color-fill-1);
+    color: var(--color-fg-soft);
+  }
+}
+@media (pointer: coarse) {
+  .today-widgets-btn::before {
+    border-color: transparent;
+    background: transparent;
+    box-shadow: none;
+  }
 }
 @media (max-width: 479px) {
   .today-mode-away {
@@ -600,16 +648,27 @@
   align-items: center;
   gap: 8px;
 }
+/* "Claim all (3)" and "Claiming 1/3…" share one width, so the count never shifts the bar. */
+.today-sweep-btn {
+  min-width: 14ch;
+  font-variant-numeric: tabular-nums;
+}
 .today-active-now {
   margin: 0 0 8px;
 }
 
-/* The wrap-up after a session: quiet, one card, gone once it looks right. */
+/* The wrap-up after a session: quiet, one card, folded away once it looks right.
+   Its spacing sits inside the fold, so the gap closes with it. */
+.today-wrapup-reveal > div {
+  padding-bottom: 12px;
+}
+.today-notices .reveal > div {
+  padding-bottom: 0.75rem;
+}
 .today-wrapup {
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin: 0 0 12px;
   padding: 12px;
   border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-lg);
@@ -689,21 +748,20 @@
   position: absolute;
   inset: 4px 0;
   z-index: -1;
-  border: 1px solid var(--color-line-edge);
+  border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-full);
-  background: var(--color-fill-1);
-  box-shadow: inset 0 1px 0 var(--rim-hi);
+  background: var(--color-fill-2);
   transition: background-color var(--dur-fast) var(--ease-out);
   pointer-events: none;
 }
 @media (hover: hover) {
   .today-options-btn:hover::before {
-    background: var(--color-fill-2);
+    background: var(--color-fill-3);
   }
 }
 .today-options-btn[aria-expanded='true']::before,
 .today-options-btn:active::before {
-  background: var(--color-fill-2);
+  background: var(--color-fill-3);
 }
 .today-options-btn:active {
   scale: 0.97;
@@ -794,5 +852,21 @@
   }
   .today-options-btn:active {
     scale: none;
+  }
+}
+
+/* A row leaving on its tick: the check lands first, then the row fades and slips aside. */
+[data-leave-row][data-leaving] {
+  opacity: 0;
+  translate: 8px 0;
+  pointer-events: none;
+  transition:
+    opacity var(--dur-2) var(--ease-exit) var(--dur-1),
+    translate var(--dur-2) var(--ease-exit) var(--dur-1);
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-leave-row][data-leaving] {
+    translate: none;
+    transition: none;
   }
 }

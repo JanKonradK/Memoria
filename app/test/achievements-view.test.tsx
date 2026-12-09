@@ -202,6 +202,11 @@ describe('AchievementsView', () => {
       expect(achievementState(useApp.getState().state, 'g', '84001')).toBe('partial');
       expect(row('84001')).not.toHaveAttribute('data-derived');
       expect(within(row('84001')!).getByText('Partly')).toBeInTheDocument();
+      // Its own status on the row, a half tick, and one pill: the reward moves to the facts line.
+      expect(row('84001')).toHaveAttribute('data-status', 'partial');
+      expect(row('84001')!.querySelector('.ws-row-trailing')!.children).toHaveLength(1);
+      expect(row('84001')!.querySelector('.ws-row-meta')).toHaveTextContent('v1.0 · +10');
+      expect(within(row('84001')!).queryByText(/^via /)).toBeNull();
       expect(useUI.getState().undoNotice?.text).toBe('Outlander partly done');
       act(() => useUI.getState().undoNotice!.undo());
       expect(achievementState(useApp.getState().state, 'g', '84001')).toBeNull();

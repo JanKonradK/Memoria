@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { effectiveResourceKind, emptyState, PRESETS } from '@memoria/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -32,6 +32,52 @@ async function freshStore(): Promise<void> {
   useApp.setState({ state: emptyState(), loaded: false, loadError: '' });
   await useApp.getState().load();
 }
+
+describe('Moving between the game picker and a form', () => {
+  beforeEach(async () => {
+    idb.clear();
+    await freshStore();
+  });
+
+  it('lands on the first field with a mouse and keyboard, and Back lands on the game that was opened', () => {
+    const fine = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...fine(query),
+      matches: query.includes('pointer: fine') || fine(query).matches,
+    })) as typeof window.matchMedia;
+    try {
+      render(<AddGameSheet open />);
+      const preset = PRESETS[1]!;
+      fireEvent.click(screen.getByRole('button', { name: new RegExp(preset.name) }));
+      expect(screen.getByLabelText(/^Nickname/)).toHaveFocus();
+      fireEvent.click(screen.getByRole('button', { name: '← Back' }));
+      const row = document.querySelector<HTMLElement>(`[data-preset="${preset.key}"]`);
+      expect(row).not.toBeNull();
+      expect(row).toHaveFocus();
+    } finally {
+      window.matchMedia = fine;
+    }
+  });
+
+  it('on touch, lands on the step rather than opening the keyboard', () => {
+    render(<AddGameSheet open />);
+    const preset = PRESETS[0]!;
+    fireEvent.click(screen.getByRole('button', { name: new RegExp(preset.name) }));
+    expect(screen.getByLabelText(/^Nickname/)).not.toHaveFocus();
+    expect(document.activeElement?.className).toMatch(/row-arrive/);
+  });
+
+  it('adds a custom game from its own form with Enter', () => {
+    render(<AddGameSheet open />);
+    const form = screen.getByRole('form', { name: 'Custom game name' });
+    fireEvent.change(within(form).getByRole('textbox'), { target: { value: 'Wuthering Waves' } });
+    expect(within(form).getByRole('button', { name: 'Add custom game' })).toHaveAttribute('type', 'submit');
+    fireEvent.submit(form);
+    const added = useApp.getState().state.games.find((game) => game.name === 'Wuthering Waves');
+    expect(added).toBeDefined();
+    expect(useUI.getState().sheet).toEqual({ kind: 'game', gameId: added!.id });
+  });
+});
 
 describe('Add another account', () => {
   beforeEach(async () => {

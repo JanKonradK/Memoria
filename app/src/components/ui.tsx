@@ -16,11 +16,13 @@ import * as SelectPrimitive from '@radix-ui/react-select';
 import * as SwitchPrimitive from '@radix-ui/react-switch';
 import * as ToggleGroupPrimitive from '@radix-ui/react-toggle-group';
 import * as TooltipPrimitive from '@radix-ui/react-tooltip';
+import { flushSync } from 'react-dom';
 import { gameRim, gameTitleInk, mix } from '../game-color';
 import { useMediaQuery, useReducedMotion } from '../hooks';
 import { moveItem } from '../util';
 import { cssEasing, duration, easing } from '../motion';
 import { useGround } from '../theme';
+import { CaretIcon, CheckIcon } from './primitives';
 
 /**
  * Single page-width container shared by every tab so all edges and shell
@@ -132,6 +134,41 @@ export function TextInput(props: React.ComponentProps<'input'>) {
   return <input {...props} className={`${inputCls} ${props.className ?? ''}`} />;
 }
 
+/**
+ * Every search field: a TextInput with a leading magnifier and no native clear
+ * button (Escape and the field's own actions clear it). Every other prop and the
+ * ref reach the input, so a combobox can carry its role and aria-* here.
+ * `className` styles the input, like TextInput; `containerClassName` places the
+ * wrapper that holds the magnifier (`flex-1`, a width).
+ */
+export function SearchInput({
+  className = '',
+  containerClassName = '',
+  ...props
+}: Omit<React.ComponentProps<'input'>, 'type'> & { containerClassName?: string }) {
+  return (
+    <span className={`relative block min-w-0 ${containerClassName}`}>
+      <svg
+        viewBox="0 0 16 16"
+        aria-hidden
+        className="pointer-events-none absolute left-3 top-1/2 size-3.5 -translate-y-1/2 text-muted"
+        fill="none"
+        stroke="currentColor"
+        strokeLinecap="round"
+        style={{ strokeWidth: 'var(--icon-stroke)' }}
+      >
+        <circle cx="7" cy="7" r="4.5" />
+        <path d="m10.5 10.5 3 3" />
+      </svg>
+      <input
+        {...props}
+        type="search"
+        className={`${inputCls} pl-9 [&::-webkit-search-cancel-button]:hidden ${className}`}
+      />
+    </span>
+  );
+}
+
 export function NumInput(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return (
     <input
@@ -214,16 +251,7 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
           <SelectPrimitive.Value>{current?.label ?? <span className="text-dim">—</span>}</SelectPrimitive.Value>
         </span>
         <SelectPrimitive.Icon asChild>
-          <svg
-            width="12"
-            height="12"
-            viewBox="0 0 20 20"
-            className="shrink-0 text-muted transition duration-(--dur-fast) group-data-[state=open]:rotate-180"
-            fill="currentColor"
-            aria-hidden
-          >
-            <path d="M5.5 7.5l4.5 5 4.5-5z" />
-          </svg>
+          <CaretIcon className="text-muted transition duration-(--dur-fast) group-data-[state=open]:rotate-180" />
         </SelectPrimitive.Icon>
       </SelectPrimitive.Trigger>
       <SelectPrimitive.Portal>
@@ -250,8 +278,8 @@ export function Select(props: React.SelectHTMLAttributes<HTMLSelectElement>) {
                     className="relative flex min-h-(--control-h) cursor-default select-none items-center rounded-ui-md px-3 py-1.5 pr-8 text-body text-fg-soft [overflow-wrap:anywhere] outline-none transition data-[disabled]:opacity-40 data-[highlighted]:bg-fill-3 data-[state=checked]:bg-fill-4 data-[state=checked]:font-semibold"
                   >
                     <SelectPrimitive.ItemText>{option.label}</SelectPrimitive.ItemText>
-                    <SelectPrimitive.ItemIndicator className="absolute right-2 text-accent">
-                      ✓
+                    <SelectPrimitive.ItemIndicator className="absolute right-2 flex text-accent">
+                      <CheckIcon />
                     </SelectPrimitive.ItemIndicator>
                   </SelectPrimitive.Item>
                 ))}
@@ -298,22 +326,26 @@ export function Toggle({
         checked={checked}
         onCheckedChange={onChange}
         disabled={disabled}
-        className="ui-switch relative inline-flex h-6 w-11 shrink-0 items-center rounded-ui-full bg-fill-3 transition-colors duration-(--dur-fast) disabled:opacity-40 data-[state=checked]:bg-gradient-to-r data-[state=checked]:from-accent data-[state=checked]:to-accent-2"
+        className="ui-switch group relative inline-flex h-6 w-11 shrink-0 items-center rounded-ui-full bg-fill-3 transition-colors duration-(--dur-fast) disabled:opacity-40"
         aria-label={ariaLabel ?? label}
         aria-describedby={ariaDescribedBy}
       >
-        <SwitchPrimitive.Thumb className="block h-5 w-5 translate-x-0.5 rounded-ui-full bg-fg shadow transition duration-(--dur-fast) data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-on-accent" />
+        {/* Pressed, the thumb stretches toward where it will land. */}
+        <SwitchPrimitive.Thumb className="relative z-[1] block h-5 w-5 translate-x-0.5 rounded-ui-full bg-fg ring-1 ring-line-hairline transition-[translate,width,background-color,box-shadow] duration-(--dur-1) ease-(--ease-move) group-active:w-6 data-[state=checked]:translate-x-[22px] data-[state=checked]:bg-on-accent group-active:data-[state=checked]:translate-x-[18px]" />
       </SwitchPrimitive.Root>
       {label && <span>{label}</span>}
     </label>
   );
 }
 
+type IndicatorBox = { x: number; y: number; w: number; h: number };
+
 /**
  * The selected-option plate shared by `Segmented` and the editor's tab strip.
  * Measured from the selected control and slid there with a CSS transform, so
  * neither control needs the motion library's layout animations. It appears in
- * place, and slides only from the second position on.
+ * place and slides only when the selection (`selectedKey`) changes; a resize
+ * re-measure lands at once, so a window drag never trails a lagging plate.
  */
 export function useSlidingIndicator(
   containerRef: RefObject<HTMLElement | null>,
@@ -321,15 +353,20 @@ export function useSlidingIndicator(
   selectedKey: string,
   reduced: boolean,
 ): CSSProperties {
-  const [box, setBox] = useState<{ x: number; y: number; w: number; h: number } | null>(null);
-  const [placed, setPlaced] = useState(false);
+  const [state, setState] = useState<{ box: IndicatorBox; slide: boolean } | null>(null);
+  const lastKey = useRef<string | null>(null);
+  /** Until when the latest selection's slide runs: a re-measure inside it retargets the slide, not snaps it. */
+  const slidingUntil = useRef(0);
   useLayoutEffect(() => {
     const container = containerRef.current;
     if (!container) return;
-    const measure = () => {
+    const keyChanged = lastKey.current !== null && lastKey.current !== selectedKey;
+    lastKey.current = selectedKey;
+    if (keyChanged) slidingUntil.current = performance.now() + duration.base * 1000;
+    const measure = (slide: boolean) => {
       const node = container.querySelector<HTMLElement>(selected);
       if (!node) {
-        setBox(null);
+        setState(null);
         return;
       }
       // The control's padding box, inside any border it keeps for its own states.
@@ -339,31 +376,30 @@ export function useSlidingIndicator(
         w: node.clientWidth,
         h: node.clientHeight,
       };
-      setBox((prev) =>
-        prev && prev.x === next.x && prev.y === next.y && prev.w === next.w && prev.h === next.h ? prev : next,
-      );
+      setState((prev) => {
+        const same =
+          prev && prev.box.x === next.x && prev.box.y === next.y && prev.box.w === next.w && prev.box.h === next.h;
+        if (same) return prev;
+        // Nothing to slide from on the first placement.
+        return { box: next, slide: slide && prev !== null };
+      });
     };
-    measure();
+    measure(keyChanged);
     if (typeof ResizeObserver === 'undefined') return;
-    const observer = new ResizeObserver(measure);
+    const observer = new ResizeObserver(() => flushSync(() => measure(performance.now() < slidingUntil.current)));
     observer.observe(container);
     // The options, not the (aria-hidden) indicator: it resizes on every slide,
     // and measuring it each frame would read layout for nothing.
     for (const child of Array.from(container.children)) if (!child.hasAttribute('aria-hidden')) observer.observe(child);
     return () => observer.disconnect();
   }, [containerRef, selected, selectedKey]);
-  useEffect(() => {
-    if (!box || placed) return;
-    const frame = requestAnimationFrame(() => setPlaced(true));
-    return () => cancelAnimationFrame(frame);
-  }, [box, placed]);
   const motion = `${duration.base}s ${cssEasing(easing.move)}`;
-  return box
+  return state
     ? {
-        width: box.w,
-        height: box.h,
-        transform: `translate(${box.x}px, ${box.y}px)`,
-        transition: placed && !reduced ? `transform ${motion}, width ${motion}, height ${motion}` : 'none',
+        width: state.box.w,
+        height: state.box.h,
+        transform: `translate(${state.box.x}px, ${state.box.y}px)`,
+        transition: state.slide && !reduced ? `transform ${motion}, width ${motion}, height ${motion}` : 'none',
       }
     : { display: 'none' };
 }
@@ -474,7 +510,7 @@ export function Segmented<T extends string>({
             disabled={option.disabled}
             draggable={Boolean(onReorder) && !option.disabled}
             data-drag-over={onReorder && over === option.value && dragging !== option.value ? '' : undefined}
-            title={onReorder ? 'Drag to rearrange tab' : undefined}
+            aria-description={onReorder ? 'Drag, or press Alt+Left or Alt+Right, to rearrange' : undefined}
             onDragStart={
               onReorder
                 ? (event) => {

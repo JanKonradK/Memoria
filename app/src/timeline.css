@@ -21,166 +21,9 @@
 .timeline-caption-games {
   margin-left: auto;
 }
-/* Sections sit on the page ground like the Today groups: no card, no rule box. */
-.timeline-list-board {
-  display: flex;
-  flex-direction: column;
-  gap: 1.75rem;
-  padding: 0 0 0.5rem;
-}
-.timeline-list-section {
-  overflow: clip;
-  flex: 0 0 auto;
-  border: 0;
-  border-radius: 0;
-  background: none;
-  box-shadow: none;
-}
-.timeline-list-grid {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 16px;
-  align-items: center;
-}
-/* The heading row keeps the rows' grid, so its labels line up with the columns
-   beneath. Its rule is the hairline under it; the padding matches the rows. */
-.timeline-list-heading {
-  padding: 0 0.5rem 0.5rem;
-  border-bottom: 1px solid var(--color-line);
-}
-.timeline-section-count {
-  display: inline-flex;
-  min-width: 26px;
-  height: 26px;
-  align-items: center;
-  justify-content: center;
-  padding-inline: 7px;
-  border-radius: 999px;
-  background: var(--color-fill-2);
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  font-weight: 500;
-}
-.timeline-column-label {
-  display: none;
-  color: var(--color-muted);
-  font-size: var(--text-meta);
-  font-weight: 500;
-}
-.timeline-event-row {
-  padding: 18px 20px;
-  row-gap: 12px;
-}
-.timeline-event-row + .timeline-event-row {
-  border-top: 1px solid var(--color-line-hairline);
-}
-.timeline-event-identity {
-  grid-column: 1 / -1;
-  grid-row: 1;
-}
-.timeline-event-name {
-  line-height: 1.5;
-}
-.timeline-event-metadata {
-  margin-top: 6px;
-}
-.timeline-event-schedule {
-  min-width: 0;
-  grid-column: 1;
-  grid-row: 2;
-  font-variant-numeric: tabular-nums;
-  line-height: 1.6;
-}
-.timeline-schedule-endpoint {
-  display: grid;
-  grid-template-columns: 2.5rem minmax(0, 1fr);
-  column-gap: 8px;
-}
-.timeline-schedule-endpoint time {
-  color: var(--color-fg-soft);
-  overflow-wrap: anywhere;
-}
-.timeline-event-deadline {
-  grid-column: 2;
-  grid-row: 2;
-  justify-self: end;
-}
-.timeline-countdown {
-  display: inline-flex;
-  align-items: center;
-  white-space: nowrap;
-  min-height: 30px;
-  padding: 4px 9px;
-  border-radius: 999px;
-  background: var(--color-fill-1);
-}
-.timeline-event-actions {
-  grid-column: 1 / -1;
-  grid-row: 3;
-}
-.timeline-event-actions > button {
-  border-radius: 999px;
-}
-@media (hover: hover) {
-  .timeline-complete-control:hover {
-    background: var(--color-fill-2);
-  }
-}
-/* Flat, like the list: the message sits on the page ground with no box. */
-.timeline-empty {
-  padding: 2.5rem 0.5rem;
-}
-@media (hover: hover) {
-  .timeline-event-row:hover {
-    background: var(--color-fill-1);
-  }
-}
-@media (min-width: 640px) {
-  .timeline-event-identity {
-    grid-column: 1;
-  }
-  .timeline-event-schedule {
-    grid-column: 1;
-    grid-row: 2;
-  }
-  .timeline-event-deadline {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .timeline-event-actions {
-    grid-column: 2;
-    grid-row: 2;
-  }
-}
-@media (min-width: 1024px) {
-  .timeline-list-grid {
-    grid-template-columns: minmax(0, 1fr) 12.5rem 7rem 11.5rem;
-  }
-  .timeline-column-label {
-    display: block;
-  }
-  .timeline-event-row {
-    row-gap: 0;
-  }
-  .timeline-event-schedule {
-    grid-column: 2;
-    grid-row: 1;
-  }
-  .timeline-event-deadline {
-    grid-column: 3;
-    justify-self: start;
-  }
-  .timeline-event-actions {
-    grid-column: 4;
-    grid-row: 1;
-  }
-}
 @media (max-width: 767px) {
   .timeline-page {
     padding-bottom: calc(var(--mobile-nav-h) + 0.75rem);
-  }
-  .timeline-event-row {
-    padding: 12px;
   }
 }
 
@@ -238,14 +81,16 @@
   justify-content: center;
   gap: 8px;
   padding: 0 14px;
-  border: 1px solid var(--color-line-edge);
+  border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-full);
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
   color: var(--color-fg);
   font-size: var(--text-meta);
   font-weight: 600;
   white-space: nowrap;
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    scale var(--dur-1) var(--ease-enter);
 }
 .calendar-tool[data-icon-only] {
   padding: 0;
@@ -271,9 +116,12 @@
 @media (hover: hover) {
   .calendar-tool:hover,
   .calendar-stepper .calendar-tool[data-icon-only]:hover {
-    background: var(--color-fill-2);
+    background: var(--color-fill-3);
     color: var(--color-fg);
   }
+}
+.calendar-tool[aria-expanded='true'] {
+  background: var(--color-fill-3);
 }
 .calendar-tool:active {
   scale: 0.96;
@@ -292,10 +140,9 @@
     position: absolute;
     inset: 4px 0;
     z-index: -1;
-    border: 1px solid var(--color-line-edge);
+    border: 1px solid var(--color-line-hairline);
     border-radius: var(--radius-ui-full);
-    background: var(--color-fill-1);
-    box-shadow: inset 0 1px 0 var(--rim-hi);
+    background: var(--color-fill-2);
     pointer-events: none;
   }
   .calendar-tool[data-icon-only]::before {
@@ -310,8 +157,9 @@
   .calendar-tool[data-current] {
     color: var(--color-muted);
   }
-  .calendar-tool:active::before {
-    background: var(--color-fill-2);
+  .calendar-tool:active::before,
+  .calendar-tool[aria-expanded='true']::before {
+    background: var(--color-fill-3);
   }
 }
 /* The folded bar: phones and upright tablets (Timeline's STACKED query). */
@@ -414,7 +262,7 @@
   translate: var(--tl-pan, 0px) 0;
 }
 .tl-board[data-pan-release] :is(.tl-track, .tl-overlay, .tl-bands) {
-  transition: translate var(--dur-base) var(--ease-out);
+  transition: translate var(--dur-base) var(--ease-enter);
 }
 .tl-row {
   display: grid;
@@ -602,6 +450,10 @@
 .tl-rows {
   position: relative;
 }
+/* A lane opening or folding eases its new content in. */
+.tl-content {
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
 .tl-density i {
   position: absolute;
   height: 4px;
@@ -615,6 +467,10 @@
   position: absolute;
   top: 2px;
   height: 24px;
+  transition: scale var(--dur-1) var(--ease-enter);
+}
+.tl-bar:has(> .tl-open:active) {
+  scale: 0.98;
 }
 /* A finger needs a 44px bar: rows grow, the bars with them. */
 @media (pointer: coarse) {
@@ -683,7 +539,7 @@
 .tl-bar:not([data-cut-end]) .tl-face {
   padding-right: 7px;
 }
-.tl-bar:is(:hover, :focus-within, [data-done]):has(.tl-tick) .tl-face::before {
+.tl-bar:is(:hover, :has(:focus-visible), [data-done]):has(.tl-tick) .tl-face::before {
   opacity: 0;
 }
 .tl-bar[data-done] .tl-face::before,
@@ -695,7 +551,7 @@
     --tl-face-bg: color-mix(in srgb, var(--ink) 24%, var(--backdrop-ground, var(--color-surface-0)));
   }
 }
-.tl-bar:focus-within .tl-face {
+.tl-bar:has(:focus-visible) .tl-face {
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--color-accent) 55%, transparent);
 }
 .tl-bar[data-cut-start] .tl-face {
@@ -846,7 +702,8 @@
     0 0 0 4px var(--tl-face-bg);
   opacity: 0;
   transform: translateY(-50%) scale(0.6);
-  pointer-events: auto;
+  /* Inert while hidden, so a click on a bar's start opens it instead of ticking unseen. */
+  pointer-events: none;
   transition:
     opacity var(--dur-1) var(--ease-enter),
     transform var(--dur-1) var(--ease-enter);
@@ -857,11 +714,21 @@
   position: absolute;
   inset: -4px;
 }
-.tl-bar:hover .tl-tick,
-.tl-bar:focus-within .tl-tick,
-.tl-bar[data-done] .tl-tick {
+.tl-bar:is(:hover, :has(:focus-visible), [data-done]) .tl-tick {
   opacity: 1;
   transform: translateY(-50%);
+  pointer-events: auto;
+}
+/* A finger has no hover: the tick stays hidden and inert (the bar opens the quick
+   view, which ticks), except a done bar's check, which takes a finger-sized target. */
+@media (hover: none) {
+  .tl-bar:not([data-done]) .tl-tick {
+    opacity: 0;
+    pointer-events: none;
+  }
+  .tl-bar[data-done] .tl-tick::before {
+    inset: -10px;
+  }
 }
 .tl-bar[data-done] .tl-tick {
   box-shadow: none;
@@ -1169,12 +1036,13 @@
 .tl-phone-card[data-no-tick] .tl-phone-open {
   left: 0;
 }
-.tl-phone-card:focus-within {
+.tl-phone-card:has(:focus-visible) {
   outline: 2px solid color-mix(in srgb, var(--color-accent) 55%, transparent);
   outline-offset: -2px;
   border-radius: var(--radius-ui-md);
 }
 .tl-phone-tick {
+  pointer-events: auto;
   position: relative;
   top: auto;
   left: auto;
@@ -1203,6 +1071,13 @@
   box-shadow: inset 0 0 0 1.5px color-mix(in srgb, var(--ink) 65%, var(--color-fg-soft));
   background: color-mix(in srgb, var(--ink) 8%, transparent);
   color: var(--color-ok-fg);
+  transition:
+    box-shadow var(--dur-2) var(--ease-move),
+    background-color var(--dur-2) var(--ease-move),
+    scale var(--dur-1) var(--ease-enter);
+}
+.tl-phone-tick:active .tl-phone-tick-ring {
+  scale: 0.88;
 }
 .tl-phone-item[data-done] .tl-phone-tick-ring {
   box-shadow: inset 0 0 0 1.5px var(--color-ok-fg);
@@ -1422,10 +1297,22 @@
 
 @media (prefers-reduced-motion: reduce) {
   .calendar-tool,
+  .tl-bar,
   .tl-chevron,
   .tl-face,
-  .tl-tick {
+  .tl-tick,
+  .tl-phone-tick-ring,
+  .tl-board[data-pan-release] :is(.tl-track, .tl-overlay, .tl-bands) {
     transition: none;
+  }
+  .calendar-tool:active,
+  .tl-bar:has(> .tl-open:active),
+  .tl-phone-tick:active .tl-phone-tick-ring {
+    scale: none;
+  }
+  .tl-content,
+  .tl-phone-tick-ring .check-pop {
+    animation: none;
   }
 }
 

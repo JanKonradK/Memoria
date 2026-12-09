@@ -87,6 +87,8 @@ export interface DesktopWindow {
   setCompactPin?(pinned: boolean): Promise<DesktopSurface>;
   getSurface?(): Promise<DesktopSurface>;
   onSurfaceChanged?(listener: (surface: DesktopSurfaceChange) => void): () => void;
+  /** The page has drawn the face a surface change numbered `generation`; the host uncloaks the window. */
+  surfacePainted?(generation: number): Promise<void>;
 }
 
 /** What the one window shows: the full app (on screen or in the tray), or the quick card. */
@@ -103,6 +105,8 @@ export interface DesktopSurface {
 export interface DesktopSurfaceChange extends DesktopSurface {
   /** Leaving the card for the full app on this game. */
   openGameId?: string | null;
+  /** Numbers the change, for `surfacePainted` once the page has drawn it. */
+  generation?: number;
 }
 
 /** The quick card's global shortcut. Blank until the player picks one. */
@@ -389,16 +393,6 @@ export function isDesktopApp(): boolean {
   return window.memoriaDesktop?.version === 1;
 }
 
-/** Segoe caption and quick-card glyphs (Fluent Icons on Windows 11, MDL2 Assets on 10). */
-export const DESKTOP_CHROME_GLYPHS = {
-  minimize: '\uE921',
-  maximize: '\uE922',
-  restore: '\uE923',
-  close: '\uE8BB',
-  pin: '\uE718',
-  pinned: '\uE841',
-} as const;
-
 /** A caption button never takes focus: whatever was being typed into keeps it. */
 export const keepFocus = (event: { preventDefault(): void }) => event.preventDefault();
 
@@ -424,6 +418,29 @@ export function initDesktopHost(): (() => void) | undefined {
   document.addEventListener('input', changed, true);
   document.addEventListener('change', changed, true);
   window.addEventListener('beforeunload', preventUnload);
+
+  // The window is cloaked while it changes face; it comes back once the new
+  // face has been drawn: two frames after the change, so one has been painted.
+  // A hidden page draws nothing, so it answers as soon as it has handled the change.
+  const frames = new Set<number>();
+  const desktopWindow = host.window;
+  const stopSurface = desktopWindow?.onSurfaceChanged?.(({ generation }) => {
+    if (typeof generation !== 'number' || !desktopWindow.surfacePainted) return;
+    const report = () => void desktopWindow.surfacePainted?.(generation).catch(() => undefined);
+    if (document.visibilityState === 'hidden') {
+      setTimeout(report, 0);
+      return;
+    }
+    const first = requestAnimationFrame(() => {
+      frames.delete(first);
+      const second = requestAnimationFrame(() => {
+        frames.delete(second);
+        report();
+      });
+      frames.add(second);
+    });
+    frames.add(first);
+  });
 
   const unsubscribe = host.onCloseRequested((requestId) => {
     if (!active || closing) return;
@@ -485,6 +502,8 @@ export function initDesktopHost(): (() => void) | undefined {
   return () => {
     active = false;
     unsubscribe();
+    stopSurface?.();
+    for (const frame of frames) cancelAnimationFrame(frame);
     stopStore();
     document.removeEventListener('tg-mutated', changed);
     document.removeEventListener('input', changed, true);

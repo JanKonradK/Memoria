@@ -6,6 +6,7 @@ import { backdropFade, dialogEnter, sheetEnter, sheetSpring, type SheetPresence 
 import { useUnsavedDraft } from '../desktop-host';
 import { confirmDialog, keepOpenForWindowChrome, useDialogsSuspended } from './ConfirmDialog';
 import { useSheetHandoff } from './sheet-handoff';
+import { CloseIcon } from './primitives';
 
 /** The one question every dirty draft asks before it is dropped. */
 export const confirmDiscard = () =>
@@ -21,12 +22,10 @@ function CloseButton() {
     <DialogPrimitive.Close asChild>
       <button
         type="button"
-        className="flex size-(--control-h) items-center justify-center rounded-ui-full bg-fill-2 text-muted ring-1 ring-line-hairline transition hover:bg-fill-3 hover:text-fg-soft"
+        className="flex size-(--control-h) items-center justify-center rounded-ui-full text-muted transition hover:bg-fill-2 hover:text-fg-soft"
         aria-label="Close"
       >
-        <svg width="14" height="14" viewBox="0 0 14 14" fill="none">
-          <path d="M1 1l12 12M13 1L1 13" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
-        </svg>
+        <CloseIcon />
       </button>
     </DialogPrimitive.Close>
   );
@@ -227,6 +226,46 @@ function useBodyDragDismiss(body: HTMLDivElement | null, drag: ReturnType<typeof
 }
 
 /**
+ * Escape inside a field that answers Escape itself (`data-escape-local`:
+ * reverting a draft value) stays with that field instead of closing the sheet.
+ */
+function keepLocalEscape(event: KeyboardEvent) {
+  if ((event.target as Element | null)?.closest?.('[data-escape-local]')) event.preventDefault();
+}
+
+/**
+ * Where focus goes once a sheet is gone. Radix returns it to the opener; when
+ * the sheet deleted its own opener (a row's editor), focus lands on the page's
+ * heading instead of falling to <body>.
+ */
+function useCloseFocus(onCloseAutoFocus?: (event: Event) => void) {
+  const opener = useRef<Element | null>(null);
+  return {
+    /** Radix calls the open handler before moving focus, so the opener is still focused. */
+    remember: () => {
+      // A remount (phone ↔ desktop) would otherwise remember the sheet it replaces.
+      opener.current ??= document.activeElement;
+    },
+    onCloseAutoFocus: (event: Event) => {
+      onCloseAutoFocus?.(event);
+      const from = opener.current;
+      opener.current = null;
+      if (event.defaultPrevented || !from || from.isConnected) return;
+      // Focus already moved somewhere deliberate (e.g. a Back navigation onto a roster row); don't steal it.
+      if (document.activeElement && document.activeElement !== document.body) {
+        event.preventDefault();
+        return;
+      }
+      const heading = document.querySelector<HTMLElement>('main h1');
+      if (!heading) return;
+      event.preventDefault();
+      if (!heading.hasAttribute('tabindex')) heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+    },
+  };
+}
+
+/**
  * Responsive dialog: centered modal on desktop (bottom sheets are a mobile
  * pattern — NN/g), draggable bottom sheet on touch-sized screens.
  */
@@ -239,6 +278,7 @@ export function Sheet({
   hideTitle = false,
   footer,
   dirty = false,
+  onCloseAutoFocus,
 }: {
   open: boolean;
   onClose: () => void;
@@ -255,8 +295,11 @@ export function Sheet({
    * its own heading (the game card), so the name is not printed twice.
    */
   hideTitle?: boolean;
+  /** Runs before the shared fallback; prevent its default to place focus yourself. */
+  onCloseAutoFocus?: (event: Event) => void;
 }) {
   const desktop = useMediaQuery('(min-width: 640px)');
+  const closeFocus = useCloseFocus(onCloseAutoFocus);
   const reduced = useReducedMotion();
   const sheetY = useMotionValue(reduced ? '0%' : '100%');
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -332,12 +375,15 @@ export function Sheet({
                     aria-describedby={undefined}
                     tabIndex={-1}
                     onInteractOutside={keepOpenForWindowChrome}
+                    onEscapeKeyDown={keepLocalEscape}
                     // The sheet itself takes focus, not its close button: a ring on X greets
                     // nobody. Tab still reaches X first.
                     onOpenAutoFocus={(event) => {
+                      closeFocus.remember();
                       event.preventDefault();
                       dialogRef.current?.focus({ preventScroll: true });
                     }}
+                    onCloseAutoFocus={closeFocus.onCloseAutoFocus}
                     className="glass gold-hairline relative flex max-h-[calc(85dvh-var(--desktop-chrome-h))] w-full flex-col rounded-ui-card shadow-float outline-none"
                   >
                     <div
@@ -376,12 +422,15 @@ export function Sheet({
                     aria-describedby={undefined}
                     tabIndex={-1}
                     onInteractOutside={keepOpenForWindowChrome}
+                    onEscapeKeyDown={keepLocalEscape}
                     // The sheet itself takes focus, not its close button: a ring on X greets
                     // nobody. Tab still reaches X first.
                     onOpenAutoFocus={(event) => {
+                      closeFocus.remember();
                       event.preventDefault();
                       dialogRef.current?.focus({ preventScroll: true });
                     }}
+                    onCloseAutoFocus={closeFocus.onCloseAutoFocus}
                     className="glass gold-hairline relative flex max-h-[90dvh] w-full flex-col rounded-t-ui-card shadow-float outline-none"
                   >
                     <div

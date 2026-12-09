@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react';
+import { useId, useMemo, useState, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
 import { presetForGame, redemptionCodeStatus, type AppState, type Game } from '@memoria/shared';
 import {
@@ -18,7 +18,9 @@ import { useShallow } from 'zustand/react/shallow';
 import { fmtDur } from '../util';
 import { LivestreamCodes } from './LivestreamCodes';
 import { Btn, Segmented } from './ui';
+import { Reveal } from './primitives';
 import '../catch-up.css';
+import './game-tabs/game-tabs.css';
 
 function day(iso: string, format = 'd LLL'): string {
   return DateTime.fromISO(iso).toFormat(format);
@@ -35,7 +37,7 @@ function SectionBlock<T>({
 }) {
   return (
     <section className="catch-up-section" aria-label={title}>
-      <h4 className="catch-up-label">{title}</h4>
+      <h4 className="tab-label">{title}</h4>
       {section.items.length > 0 ? (
         children(section.items)
       ) : (
@@ -57,11 +59,14 @@ function Characters({ items }: { items: CatchUpCharacter[] }) {
     <ul className="catch-up-characters">
       {ordered.map((character) => (
         <li key={character.name} className="catch-up-character" data-rerun={character.rerun || undefined}>
-          <span className="catch-up-rank numeral" aria-label={`Rank ${character.rank}`}>
-            {character.rank}
+          <span className="catch-up-rank numeral">
+            <span aria-hidden>{character.rank}</span>
+            <span className="sr-only">Rank {character.rank}</span>
           </span>
           <span className="min-w-0">
-            <span className="block truncate text-body font-semibold text-fg">{character.name}</span>
+            <span className="line-clamp-2 text-body font-semibold text-fg [overflow-wrap:anywhere]">
+              {character.name}
+            </span>
             <span className="aside block text-caption text-muted">
               {[character.rerun ? 'Rerun' : 'New', ...character.traits, character.note].filter(Boolean).join(' · ')}
             </span>
@@ -92,18 +97,35 @@ const QOL_PREVIEW = 3;
 
 function Changes({ items }: { items: string[] }) {
   const [all, setAll] = useState(false);
-  const shown = all ? items : items.slice(0, QOL_PREVIEW);
+  const rest = items.slice(QOL_PREVIEW);
+  const restId = useId();
   return (
     <>
       <ul className="catch-up-list">
-        {shown.map((item) => (
+        {items.slice(0, QOL_PREVIEW).map((item) => (
           <li key={item}>{item}</li>
         ))}
       </ul>
-      {items.length > QOL_PREVIEW && (
-        <button type="button" className="catch-up-more" onClick={() => setAll(!all)} aria-expanded={all}>
-          {all ? 'Show fewer' : `Show ${items.length - QOL_PREVIEW} more`}
-        </button>
+      {rest.length > 0 && (
+        <>
+          {/* The rest unfold under the first few, continuing the same list. */}
+          <Reveal id={restId} open={all}>
+            <ul className="catch-up-list">
+              {rest.map((item) => (
+                <li key={item}>{item}</li>
+              ))}
+            </ul>
+          </Reveal>
+          <button
+            type="button"
+            className="catch-up-more"
+            onClick={() => setAll(!all)}
+            aria-expanded={all}
+            aria-controls={restId}
+          >
+            {all ? 'Show fewer' : `Show ${rest.length} more`}
+          </button>
+        </>
       )}
     </>
   );
@@ -220,9 +242,6 @@ function Version({ digest, unread, lead }: { digest: VersionDigest; unread: bool
       <summary>
         <span className="min-w-0 flex-1">
           <VersionHeading digest={digest} unread={unread} />
-        </span>
-        <span aria-hidden className="catch-up-chevron">
-          ›
         </span>
       </summary>
       {digest.stream && (

@@ -53,7 +53,7 @@ export function Disclosure({
       setMounted(true);
       return;
     }
-    const timer = window.setTimeout(() => setMounted(false), reducedMotion ? 0 : duration.base * 1000 + EXIT_BUFFER_MS);
+    const timer = window.setTimeout(() => setMounted(false), reducedMotion ? 0 : duration[2] * 1000 + EXIT_BUFFER_MS);
     return () => window.clearTimeout(timer);
   }, [open, reducedMotion]);
 
@@ -107,16 +107,24 @@ export function Disclosure({
         inert={!open}
         initial={false}
         animate={open ? 'open' : 'closed'}
+        // The `.reveal` ladder: opening is slower than closing, and on the way
+        // out the text clears before the rows clip it.
         variants={{
           open: {
             gridTemplateRows: 'minmax(0, 1fr)',
             opacity: 1,
-            transition: { duration: reducedMotion ? 0 : duration.base, ease: easing.out },
+            transition: {
+              gridTemplateRows: { duration: reducedMotion ? 0 : duration[3], ease: easing.enter },
+              opacity: { duration: reducedMotion ? 0 : duration[2], ease: easing.enter },
+            },
           },
           closed: {
             gridTemplateRows: 'minmax(0, 0fr)',
             opacity: 0,
-            transition: { duration: reducedMotion ? 0 : duration.base, ease: easing.out },
+            transition: {
+              gridTemplateRows: { duration: reducedMotion ? 0 : duration[2], ease: easing.exit },
+              opacity: { duration: reducedMotion ? 0 : duration[1], ease: easing.exit },
+            },
           },
         }}
         className={`grid min-h-0 ${fill && open ? 'flex-1' : ''}`}

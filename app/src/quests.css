@@ -53,10 +53,15 @@
   font-size: var(--text-meta);
   font-weight: 600;
   text-align: left;
+  transition:
+    background-color var(--dur-1) var(--ease-move),
+    color var(--dur-1) var(--ease-move);
 }
-.quests-chip:hover {
-  background: var(--color-fill-2);
-  color: var(--color-fg);
+@media (hover: hover) {
+  .quests-chip:hover {
+    background: var(--color-fill-2);
+    color: var(--color-fg);
+  }
 }
 @media (min-width: 640px) and (pointer: fine) {
   .quests-chip {
@@ -137,9 +142,14 @@
   width: 2.75rem;
   height: 2.75rem;
   border-radius: var(--radius-ui-md);
+  transition:
+    background-color var(--dur-1) var(--ease-move),
+    color var(--dur-1) var(--ease-move);
 }
-.quests-tick:hover:not(:disabled) {
-  background: var(--color-fill-1);
+@media (hover: hover) {
+  .quests-tick:hover:not(:disabled) {
+    background: var(--color-fill-1);
+  }
 }
 .quests-tick:disabled {
   opacity: 0.55;
@@ -187,6 +197,9 @@ button.quests-row-title:hover > span:first-child {
   color: var(--color-fg-soft);
   font-size: var(--text-label);
   font-weight: 600;
+  transition:
+    background-color var(--dur-1) var(--ease-move),
+    color var(--dur-1) var(--ease-move);
 }
 @media (pointer: coarse) {
   .quests-person {
@@ -203,11 +216,23 @@ button.quests-row-title:hover > span:first-child {
     z-index: -1;
     border-radius: var(--radius-ui-full);
     background: var(--color-fill-2);
+    transition: background-color var(--dur-1) var(--ease-move);
   }
 }
-.quests-person:hover {
-  background: var(--color-fill-3);
-  color: var(--color-fg);
+@media (hover: hover) {
+  .quests-person:hover {
+    background: var(--color-fill-3);
+    color: var(--color-fg);
+  }
+}
+/* A coarse pointer's 44px target is transparent; its drawn pill takes the hover. */
+@media (hover: hover) and (pointer: coarse) {
+  .quests-person:hover {
+    background: transparent;
+  }
+  .quests-person:hover::before {
+    background: var(--color-fill-3);
+  }
 }
 
 .quests-parts {
@@ -240,9 +265,12 @@ button.quests-row-title:hover > span:first-child {
   text-decoration: underline;
   text-decoration-color: var(--color-line-strong);
   text-underline-offset: 3px;
+  transition: color var(--dur-1) var(--ease-move);
 }
-.quests-link:hover {
-  color: var(--color-fg);
+@media (hover: hover) {
+  .quests-link:hover {
+    color: var(--color-fg);
+  }
 }
 
 /* A game's Quests tab opens on its totals; the page bar already names the game. */

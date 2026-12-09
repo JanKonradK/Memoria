@@ -10,7 +10,7 @@ import {
   paletteVars,
   surfacesOf,
 } from './palettes';
-import { TODAY_PACES, type NoteSort, type TodayPace } from '@memoria/shared';
+import { TODAY_PACES, type NoteSort, type TodayPace, type TreeLaneId } from '@memoria/shared';
 import {
   DEFAULT_LOGO_SHAPE,
   isGlyphId,
@@ -98,14 +98,8 @@ export const ALL_TODAY_WIDGETS: readonly TodayWidgetId[] = [
   'story',
   'upcoming',
 ];
-export const DEFAULT_TODAY_WIDGETS: readonly TodayWidgetId[] = [
-  'pulse',
-  'energy',
-  'checkpoints',
-  'active',
-  'codes',
-  'upcoming',
-];
+/** Energy Radar repeats the energy steps and codes sit in the side column, so both start off; all stay in the picker. */
+export const DEFAULT_TODAY_WIDGETS: readonly TodayWidgetId[] = ['pulse', 'checkpoints', 'active', 'upcoming'];
 /** Rearrangeable cards in Today's Bento Command Deck. */
 export type TodayDeckCardId = 'pulse' | 'checkpoints' | 'roster';
 export const DEFAULT_TODAY_DECK_ORDER: readonly TodayDeckCardId[] = ['pulse', 'checkpoints', 'roster'];
@@ -303,6 +297,10 @@ interface UIStore {
   /** The Backlog's view. Session only. */
   backlogPreset: BacklogPreset;
   setBacklogPreset(preset: BacklogPreset): void;
+  /** The Backlog tree's open branches, zoom and filters, kept across leaving and coming back. Session only. */
+  backlogView: BacklogView;
+  /** Merges a patch, or one computed from the current view (for updates that build on it). */
+  setBacklogView(patch: Partial<BacklogView> | ((current: BacklogView) => Partial<BacklogView>)): void;
   /** A row the Backlog opens on, expanded and selected, then clears. Session only. */
   backlogFocusRef: string | null;
   setBacklogFocusRef(ref: string | null): void;
@@ -405,6 +403,27 @@ interface UIStore {
   resumeUndo(): void;
   dismissUndo(): void;
 }
+
+export type BacklogLaneFilter = TreeLaneId | 'all';
+export type BacklogAchMode = 'missable' | 'all' | 'only' | 'off';
+export interface BacklogView {
+  /** Open branches per game id, by node ref. */
+  expanded: Record<string, ReadonlySet<string>>;
+  /** The branch each game's tree is zoomed into, or null for its whole tree. */
+  zoom: Record<string, string | null>;
+  lane: BacklogLaneFilter;
+  hideDone: boolean;
+  newOnly: boolean;
+  achMode: BacklogAchMode;
+}
+export const DEFAULT_BACKLOG_VIEW: BacklogView = {
+  expanded: {},
+  zoom: {},
+  lane: 'all',
+  hideDone: false,
+  newOnly: false,
+  achMode: 'missable',
+};
 
 export interface NotesView {
   /** Each game's notes under its name, or one wall of every note. */
@@ -519,19 +538,31 @@ export const useUI = create<UIStore>()(
       lastGameId: null,
       setTab: (tab) =>
         // Notes is the Backlog's Notes now; asking for the old place opens it there.
+        // Leaving a game's page stops it being open (lastGameId still remembers it).
         tab === 'notes'
-          ? set({ tab: 'backlog', backlogPreset: 'notes', shelfOpen: false })
-          : set({ tab, shelfOpen: false, ...(tab === 'settings' ? { settingsPicked: false } : {}) }),
+          ? set({ tab: 'backlog', backlogPreset: 'notes', shelfOpen: false, focusedGameId: null })
+          : set({
+              tab,
+              shelfOpen: false,
+              ...(tab === 'home' ? {} : { focusedGameId: null }),
+              ...(tab === 'settings' ? { settingsPicked: false } : {}),
+            }),
       scopedGameId: null,
       setScopedGameId: (scopedGameId) => set({ scopedGameId }),
       backlogPreset: 'all',
       setBacklogPreset: (backlogPreset) => set({ backlogPreset }),
+      backlogView: DEFAULT_BACKLOG_VIEW,
+      setBacklogView: (patch) =>
+        set((state) => ({
+          backlogView: { ...state.backlogView, ...(typeof patch === 'function' ? patch(state.backlogView) : patch) },
+        })),
       backlogFocusRef: null,
       setBacklogFocusRef: (backlogFocusRef) => set({ backlogFocusRef }),
       openBacklog: (opts = {}) =>
         set({
           tab: 'backlog',
           shelfOpen: false,
+          focusedGameId: null,
           ...(opts.preset ? { backlogPreset: opts.preset } : {}),
           ...(opts.gameId !== undefined ? { scopedGameId: opts.gameId } : {}),
           ...(opts.focusRef !== undefined ? { backlogFocusRef: opts.focusRef } : {}),
@@ -545,7 +576,13 @@ export const useUI = create<UIStore>()(
       settingsSection: 'games',
       settingsPicked: false,
       openSettings: (section) =>
-        set({ tab: 'settings', settingsSection: settingsSectionFor(section), settingsPicked: true, shelfOpen: false }),
+        set({
+          tab: 'settings',
+          settingsSection: settingsSectionFor(section),
+          settingsPicked: true,
+          shelfOpen: false,
+          focusedGameId: null,
+        }),
       closeSettingsSection: () => set({ settingsPicked: false }),
       openSheet: (sheet) => set({ sheet }),
       closeSheet: () => set({ sheet: null }),

@@ -7,11 +7,12 @@
 //! behind that, so every move is tested without a window; the rest of this
 //! file applies it to the real window and holds the card's global shortcut.
 
-use std::sync::atomic::Ordering;
+use std::sync::OnceLock;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use serde_json::{Value, json};
-use tauri::{AppHandle, LogicalSize, Manager, PhysicalPosition, PhysicalSize, WebviewWindow};
+use tauri::{AppHandle, LogicalSize, Manager, PhysicalSize, WebviewWindow};
 
 use crate::locks::Locked;
 use crate::{App, Bounds};
@@ -26,8 +27,9 @@ pub const FULL_MIN_HEIGHT: f64 = 480.0;
 const CORNER_MARGIN: f64 = 16.0;
 /// The quick card's id with `RegisterHotKey`; the capture shortcut's is `capture::HOTKEY_ID`.
 pub const HOTKEY_ID: i32 = 2;
-/// How long the page has to swap its view (and note its scroll) before the window changes size.
-const PAGE_SWAP: Duration = Duration::from_millis(60);
+/// How long a change of face waits for the page to say it has drawn the new
+/// face (`painted`) before going on without it: the page may be hidden, or slow.
+const PAINT_FALLBACK: Duration = Duration::from_millis(120);
 /// How long a change of face suppresses bounds recording, so the moves and
 /// resizes Windows reports for it never count as the player's own.
 const SETTLE: Duration = Duration::from_millis(400);
@@ -313,10 +315,14 @@ pub fn placement_maximized(show_cmd: u32, flags: u32) -> bool {
 mod win {
     use tauri::WebviewWindow;
     use windows_sys::Win32::Foundation::HWND;
+    use windows_sys::Win32::Graphics::Dwm::{DWMWA_CLOAK, DwmSetWindowAttribute};
     use windows_sys::Win32::UI::WindowsAndMessaging::{
-        GWL_STYLE, GetWindowLongW, GetWindowPlacement, SW_HIDE, SW_SHOWNOACTIVATE, SetWindowDisplayAffinity,
-        SetWindowLongW, ShowWindow, WDA_EXCLUDEFROMCAPTURE, WDA_NONE, WINDOWPLACEMENT, WS_MAXIMIZE,
+        GWL_STYLE, GetWindowLongW, GetWindowPlacement, SW_HIDE, SW_SHOWNOACTIVATE, SWP_NOACTIVATE, SWP_NOOWNERZORDER,
+        SWP_NOZORDER, SetWindowDisplayAffinity, SetWindowLongW, SetWindowPos, ShowWindow, WDA_EXCLUDEFROMCAPTURE,
+        WDA_NONE, WINDOWPLACEMENT, WS_MAXIMIZE,
     };
+
+    use crate::Bounds;
 
     fn hwnd(window: &WebviewWindow) -> Option<HWND> {
         window.hwnd().ok().map(|handle| handle.0 as HWND)
@@ -365,6 +371,54 @@ mod win {
         }
     }
 
+    /// Place and size in one move, so the window is never seen at the new size
+    /// in the old place (or the other way round) between two calls.
+    /// `bounds.width` and `bounds.height` are inner (client) pixels like
+    /// `window.set_size`; `SetWindowPos` takes outer pixels, so add the current
+    /// non-client frame (`outer - inner`, reflecting `WM_NCCALCSIZE`).
+    pub fn set_bounds(window: &WebviewWindow, bounds: Bounds) {
+        let Some(hwnd) = hwnd(window) else { return };
+        let (frame_w, frame_h) = match (window.outer_size(), window.inner_size()) {
+            (Ok(outer), Ok(inner)) if inner.width > 0 && inner.height > 0 => (
+                outer.width.saturating_sub(inner.width),
+                outer.height.saturating_sub(inner.height),
+            ),
+            _ => (0, 0),
+        };
+        let (width, height) = (
+            bounds.width.saturating_add(frame_w).min(i32::MAX as u32) as i32,
+            bounds.height.saturating_add(frame_h).min(i32::MAX as u32) as i32,
+        );
+        // SAFETY: moves and sizes our own top-level window; no z-order or activation change.
+        unsafe {
+            SetWindowPos(
+                hwnd,
+                std::ptr::null_mut(),
+                bounds.x,
+                bounds.y,
+                width,
+                height,
+                SWP_NOZORDER | SWP_NOACTIVATE | SWP_NOOWNERZORDER,
+            )
+        };
+    }
+
+    /// Keeps the window off screen in the compositor while it changes face, its
+    /// place, focus and size all live: nothing half-drawn is ever composed.
+    pub fn cloak(window: &WebviewWindow, cloaked: bool) {
+        let Some(hwnd) = hwnd(window) else { return };
+        let value: i32 = cloaked.into();
+        // SAFETY: a BOOL-sized attribute for our own top-level window.
+        unsafe {
+            DwmSetWindowAttribute(
+                hwnd,
+                DWMWA_CLOAK as u32,
+                (&raw const value).cast(),
+                std::mem::size_of::<i32>() as u32,
+            )
+        };
+    }
+
     /// Excludes the quick card from screen capture so scanning a full-screen game
     /// never reads Memoria's own overlay next to the game HUD.
     pub fn set_capture_excluded(window: &WebviewWindow, excluded: bool) {
@@ -388,6 +442,12 @@ mod win {
     }
     pub fn hide(_: &WebviewWindow) {}
     pub fn set_capture_excluded(_: &WebviewWindow, _: bool) {}
+    /// Size, then place.
+    pub fn set_bounds(window: &WebviewWindow, bounds: crate::Bounds) {
+        let _ = window.set_size(tauri::PhysicalSize::new(bounds.width, bounds.height));
+        let _ = window.set_position(tauri::PhysicalPosition::new(bounds.x, bounds.y));
+    }
+    pub fn cloak(_: &WebviewWindow, _: bool) {}
 }
 
 // ---------------------------------------------------------------------------
@@ -401,13 +461,62 @@ pub fn hide_window(window: &WebviewWindow) {
     win::hide(window);
 }
 
-/// Tells the page what it shows. `open_game`: the game the full app should turn to.
-fn emit_surface(app: &AppHandle, open_game: Option<&str>) {
+/// Numbers each face the page is told about; the page echoes it once drawn.
+static PAINT_GENERATION: AtomicU64 = AtomicU64::new(0);
+
+/// The latest face the page has drawn.
+fn painted_face() -> &'static tokio::sync::watch::Sender<u64> {
+    static PAINTED: OnceLock<tokio::sync::watch::Sender<u64>> = OnceLock::new();
+    PAINTED.get_or_init(|| tokio::sync::watch::channel(0).0)
+}
+
+/// The page has drawn the face `emit_surface` numbered `generation`.
+pub fn painted(generation: u64) {
+    if generation <= PAINT_GENERATION.load(Ordering::SeqCst) {
+        painted_face().send_if_modified(|seen| {
+            let newer = generation > *seen;
+            if newer {
+                *seen = generation;
+            }
+            newer
+        });
+    }
+}
+
+/// Tells the page what it shows, numbered so it can say when it has drawn it.
+/// `open_game`: the game the full app should turn to.
+fn emit_surface(app: &AppHandle, open_game: Option<&str>) -> u64 {
+    let generation = PAINT_GENERATION.fetch_add(1, Ordering::SeqCst) + 1;
     let mut payload = app.state::<App>().surface.locked().page_json();
     if let Some(id) = open_game {
         payload["openGameId"] = json!(id);
     }
+    payload["generation"] = json!(generation);
     crate::emit(app, "memoria:surface-changed", payload);
+    generation
+}
+
+/// Runs `step` on the main thread once the page has drawn face `generation`,
+/// or after `PAINT_FALLBACK` without it.
+fn after_paint(app: &AppHandle, generation: u64, step: impl FnOnce(&AppHandle) + Send + 'static) {
+    let handle = app.clone();
+    let mut seen = painted_face().subscribe();
+    tauri::async_runtime::spawn(async move {
+        let _ = tokio::time::timeout(PAINT_FALLBACK, seen.wait_for(|drawn| *drawn >= generation)).await;
+        let inner = handle.clone();
+        let _ = handle.run_on_main_thread(move || step(&inner));
+    });
+}
+
+/// Puts the window back in the compositor once the page has drawn face
+/// `generation`. Always, even when another change began meanwhile: a window
+/// left cloaked would be on screen and invisible.
+fn uncloak_after_paint(app: &AppHandle, generation: u64) {
+    after_paint(app, generation, |app| {
+        if let Some(window) = crate::main_window(app) {
+            win::cloak(&window, false);
+        }
+    });
 }
 
 pub fn page_state(app: &AppHandle) -> Value {
@@ -463,8 +572,15 @@ pub fn enter(app: &AppHandle, game_id: Option<String>, opener: Opener) {
         was_minimized,
         full_bounds,
     );
-    // The page swaps to the card first, noting where it was, then the window shrinks.
-    emit_surface(app, None);
+    // The page swaps to the card first, noting where it was, then the window
+    // shrinks. On screen, the window is cloaked meanwhile: neither the card
+    // stretched over the full window nor the full app squeezed into the card shows.
+    if let Entered::Shrink { .. } = entered
+        && visible
+    {
+        win::cloak(&window, true);
+    }
+    let painted = emit_surface(app, None);
     match entered {
         Entered::Retargeted => {
             if opener == Opener::Player {
@@ -472,8 +588,13 @@ pub fn enter(app: &AppHandle, game_id: Option<String>, opener: Opener) {
             }
         }
         Entered::Shrink { generation } => {
-            later(app, PAGE_SWAP, generation, move |app| {
-                shrink(app, generation, opener, visible)
+            after_paint(app, painted, move |app| {
+                let current = app.state::<App>().surface.locked().generation() == generation;
+                if current {
+                    shrink(app, generation, opener, visible);
+                } else if visible && let Some(window) = crate::main_window(app) {
+                    win::cloak(&window, false);
+                }
             });
         }
     }
@@ -481,10 +602,12 @@ pub fn enter(app: &AppHandle, game_id: Option<String>, opener: Opener) {
 
 /// The window becomes the card: unmaximized first, then its size, place and
 /// float, then on screen.
+/// `visible`: the window was on screen, and is cloaked until the card is drawn.
 fn shrink(app: &AppHandle, generation: u64, opener: Opener, visible: bool) {
     let Some(window) = crate::main_window(app) else { return };
     let state = app.state::<App>();
     let Some(card) = state.surface.locked().card().cloned() else {
+        win::cloak(&window, false);
         return;
     };
     // Sized while maximized or minimized, Windows would keep the size for later
@@ -500,14 +623,19 @@ fn shrink(app: &AppHandle, generation: u64, opener: Opener, visible: bool) {
         let _ = window.unmaximize();
     }
     let bounds = card_bounds(app, &window);
-    let _ = window.set_position(PhysicalPosition::new(bounds.x, bounds.y));
-    let _ = window.set_size(PhysicalSize::new(bounds.width, bounds.height));
+    // The minimum first, so WM_WINDOWPOSCHANGING cannot hold the window at the full one.
     let _ = window.set_min_size(Some(PhysicalSize::new(bounds.width, bounds.height)));
+    win::set_bounds(&window, bounds);
     // A double-click on the card's bar, or Win+Up, would stretch it over the screen.
     let _ = window.set_maximizable(false);
     let _ = window.set_always_on_top(card.pinned);
     win::set_capture_excluded(&window, true);
     reveal(app, &window, opener == Opener::Player);
+    if visible {
+        // Told again at its new size, the page says when the card is drawn there.
+        let painted = emit_surface(app, None);
+        uncloak_after_paint(app, painted);
+    }
     settle_later(app, generation);
 }
 
@@ -625,7 +753,12 @@ pub fn leave(app: &AppHandle, to: Leave, open_game: Option<String>) -> bool {
         return false;
     };
     save_card_position(app);
+    // Back to the full app on screen: cloaked until the page has drawn it at its size.
+    let cloaked = to == Leave::Full;
     if let Some(window) = crate::main_window(app) {
+        if cloaked {
+            win::cloak(&window, true);
+        }
         if window.is_minimized().unwrap_or(false) {
             // Out of the taskbar first, or the full size would be kept for later.
             win::show_inactive(&window);
@@ -647,10 +780,10 @@ pub fn leave(app: &AppHandle, to: Leave, open_game: Option<String>) -> bool {
         let _ = window.set_always_on_top(false);
         win::set_capture_excluded(&window, false);
         let _ = window.set_maximizable(true);
-        let _ = window.set_min_size(Some(LogicalSize::new(FULL_MIN_WIDTH, FULL_MIN_HEIGHT)));
         let bounds = crate::window_bounds(card.full_bounds, &crate::monitor_areas(app));
-        let _ = window.set_size(PhysicalSize::new(bounds.width, bounds.height));
-        let _ = window.set_position(PhysicalPosition::new(bounds.x, bounds.y));
+        win::set_bounds(&window, bounds);
+        // After the move: the card's minimum is no bar to growing, and the full one would clamp the card first.
+        let _ = window.set_min_size(Some(LogicalSize::new(FULL_MIN_WIDTH, FULL_MIN_HEIGHT)));
         if card.was_maximized {
             let _ = window.maximize();
         }
@@ -664,10 +797,10 @@ pub fn leave(app: &AppHandle, to: Leave, open_game: Option<String>) -> bool {
         }
     }
     // After the window has its size back, so the page restores its scroll against the full layout.
-    let open = clean_game_id(open_game);
-    later(app, PAGE_SWAP, generation, move |app| {
-        emit_surface(app, open.as_deref())
-    });
+    let painted = emit_surface(app, clean_game_id(open_game).as_deref());
+    if cloaked {
+        uncloak_after_paint(app, painted);
+    }
     settle_later(app, generation);
     true
 }

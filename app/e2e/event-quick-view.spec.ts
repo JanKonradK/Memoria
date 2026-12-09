@@ -55,7 +55,7 @@ test('an event quick view lets you pin, track progress, edit, and tick it off', 
   await page.screenshot({ path: info.outputPath('event-quick-view.png') });
 
   await view.getByRole('button', { name: 'Pin', exact: true }).click();
-  await expect(view.getByRole('button', { name: 'Pinned', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await expect(view.getByRole('button', { name: 'Pin', exact: true })).toHaveAttribute('aria-pressed', 'true');
   const status = view.getByRole('radiogroup', { name: 'Anniversary story progress' });
   await status.getByRole('radio', { name: 'Partly done', exact: true }).click();
   await expect(status.getByRole('radio', { name: 'Partly done', exact: true })).toBeChecked();

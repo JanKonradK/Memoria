@@ -1,6 +1,8 @@
 import {
   memo,
   useCallback,
+  useEffect,
+  useLayoutEffect,
   useMemo,
   useRef,
   useState,
@@ -22,6 +24,9 @@ import { useApp } from '../store';
 import { useElementWidth, useMediaQuery, useNow, useReducedMotion } from '../hooks';
 import { useUI } from '../ui-store';
 import { claimPointer, releasePointer } from '../gestures';
+import { withUndo } from '../codes';
+import { useFlip } from '../flip';
+import { cssEasing, duration, easing } from '../motion';
 import { Pill } from './primitives';
 import { rosterGames, useIdentityColors } from './roster';
 import { Btn, Page, ServerChip, Tooltip } from './ui';
@@ -75,6 +80,19 @@ const LONG_NAME = 20;
 const SWIPE_PX = 56;
 /** Sideways wheel or trackpad travel that moves one week. */
 const WHEEL_STEP_PX = 140;
+/** After a wheel step, the wheel must rest this long before it can step again, so momentum moves one week. */
+const WHEEL_IDLE_MS = 180;
+/** The week swipe's own claim on a pointer, so it never releases another gesture's. */
+const SWIPE_OWNER = Symbol('timeline-week-swipe');
+
+/** Where a typed key is text, not a shortcut. */
+function typingInto(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  return (
+    target.isContentEditable ||
+    Boolean(target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]'))
+  );
+}
 
 const TONE: Record<BarTone, string> = {
   rose: 'var(--color-rose)',
@@ -412,6 +430,13 @@ const TimelinePhoneItem = memo(function TimelinePhoneItem({
   const subline = phoneScheduleLine(ev, now, localTz, morning, cutStart, cutEnd);
   const cleanName = ev.name.replace(/\s*—\s*predicted window/i, '');
   const barMenu = useEventContextMenu(ev, onToggleEvent);
+  // The check pops only when it is ticked here, not when an already-done row first draws.
+  const [doneBefore, setDoneBefore] = useState(Boolean(ev.done));
+  const [justTicked, setJustTicked] = useState(false);
+  if (doneBefore !== Boolean(ev.done)) {
+    setDoneBefore(Boolean(ev.done));
+    setJustTicked(Boolean(ev.done));
+  }
 
   return (
     <div
@@ -444,7 +469,13 @@ const TimelinePhoneItem = memo(function TimelinePhoneItem({
           >
             <span className="tl-phone-tick-ring" aria-hidden>
               {ev.done && (
-                <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.4">
+                <svg
+                  viewBox="0 0 20 20"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.4"
+                  className={justTicked ? 'check-pop' : undefined}
+                >
                   <path d="m4.5 10.5 3.5 3.5 7.5-8" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
               )}
@@ -602,7 +633,7 @@ const TimelineLane = memo(function TimelineLane({
   events,
   finishedHidden,
   open,
-  onOpenChange,
+  onLaneOpen,
   ...board
 }: BoardProps & {
   nameInk: string;
@@ -611,8 +642,10 @@ const TimelineLane = memo(function TimelineLane({
   /** Events in the range that Show finished is hiding. */
   finishedHidden: number;
   open: boolean;
-  onOpenChange: (open: boolean) => void;
+  /** One stable callback for every lane, so folding one lane leaves the rest untouched. */
+  onLaneOpen: (id: string, open: boolean) => void;
 }) {
+  const onOpenChange = (next: boolean) => onLaneOpen(game.id, next);
   const { now, ws, we, trackPx, localTz, morning, compact, phone } = board;
   const server = gameServerLabel(game, now);
   const account = game.accountLabel?.trim();
@@ -675,6 +708,7 @@ const TimelineLane = memo(function TimelineLane({
     <section
       id={`timeline-game-${game.id}`}
       className="tl-game"
+      data-lane={game.id}
       data-open={open || undefined}
       aria-label={`${game.name}${account ? `, ${account}` : ''}`}
       style={{ '--ink': ink } as CSSProperties}
@@ -738,7 +772,7 @@ const TimelineLane = memo(function TimelineLane({
           </div>
         )}
       </div>
-      <div id={contentId} className="tl-content">
+      <div key={open ? 'open' : 'folded'} id={contentId} className="tl-content">
         <CalendarBehindNote gameId={game.id} now={now} className="tl-note" />
         {!open ? (
           phone ? (
@@ -780,7 +814,7 @@ const TimelineLane = memo(function TimelineLane({
               <div className="tl-track tl-density" aria-hidden>
                 {rows.flatMap((row, index) =>
                   row.events.map((ev) => {
-                    const { left, width } = place(ev.start, ev.end, ws, we);
+                    const { left, width } = place(ev.start, shownEnd(ev.end, now, localTz, morning), ws, we);
                     return (
                       <i
                         key={ev.id}
@@ -976,7 +1010,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
   const toggleEvent = useCallback(
     (event: GameEvent) => {
       if (!event.done) setJustDone((current) => new Set(current).add(event.id));
-      toggleEventDone(event.id);
+      withUndo(event.done ? `${event.name} restored` : `${event.name} done`, () => toggleEventDone(event.id));
     },
     [toggleEventDone],
   );
@@ -1018,6 +1052,10 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
   );
 
   const [laneOpen, setLaneOpen] = useState<Record<string, boolean>>({});
+  const onLaneOpen = useCallback(
+    (id: string, open: boolean) => setLaneOpen((current) => ({ ...current, [id]: open })),
+    [],
+  );
   const resumeGame = (id: string) => {
     setLaneOpen((current) => ({ ...current, [id]: true }));
     updateGame(id, { paused: false });
@@ -1032,11 +1070,53 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
     });
   };
 
-  const pausedGames = games.filter((game) => game.paused);
-  const shownGames = games.filter((game) => !game.paused);
+  const pausedGames = useMemo(() => games.filter((game) => game.paused), [games]);
+  const shownGames = useMemo(() => games.filter((game) => !game.paused), [games]);
+  // Every lane's props, built once per change of what it draws, so memo(TimelineLane)
+  // and its packed rows stay warm while another lane folds or the page re-renders.
+  const laneProps = useMemo(() => {
+    const map = new Map<
+      string,
+      {
+        game: Game;
+        shown: GameEvent[];
+        finishedHidden: number;
+        ink: string;
+        nameInk: string;
+        pressing: boolean;
+        any: boolean;
+      }
+    >();
+    for (const game of shownGames) {
+      const colors = identityColors[game.id] ?? game;
+      const inRange = eventsByGame.get(game.id) ?? [];
+      const shown = inRange.filter(isShown);
+      const ink = laneInk[game.id] ?? colors.color;
+      // Stacked, a lane folds to its summary unless something unfinished ends within two days.
+      const pressing = inRange.some(
+        (ev) => ev.type !== 'maintenance' && !ev.done && ev.end > openedAt && ev.end - openedAt <= OPEN_LANE_WITHIN,
+      );
+      map.set(game.id, {
+        game: { ...game, ...colors },
+        shown,
+        finishedHidden: inRange.length - shown.length,
+        ink,
+        nameInk: legible(ink, ground, 4.5),
+        pressing,
+        any: inRange.length > 0,
+      });
+    }
+    return map;
+  }, [shownGames, identityColors, eventsByGame, isShown, laneInk, ground, openedAt]);
+  const isLaneOpen = (id: string) => {
+    const lane = laneProps.get(id);
+    return laneOpen[id] ?? (compactFirst ? Boolean(lane?.pressing) : Boolean(lane?.any));
+  };
   const scopedEvents = view === 'lanes' ? [...eventsByGame.values()].flat() : events;
   const visibleCount = scopedEvents.filter(
-    view === 'lanes' ? isShown : (event) => showFinished || (!event.done && event.end > now),
+    view === 'lanes'
+      ? isShown
+      : (event) => showFinished || ((!event.done || justDone.has(event.id)) && event.end > now),
   ).length;
   const pausedRows = pausedGames.length > 0 && (
     <div className="mt-4 divide-y divide-line-hairline border-t border-line-edge">
@@ -1065,23 +1145,100 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
   // The finger drags the days with it (damped, on the compositor), and letting
   // go either steps the week or springs back.
   const swipe = useRef<{ x: number; y: number; panning: boolean } | null>(null);
-  const wheel = useRef({ dx: 0, at: 0 });
+  const wheel = useRef({ dx: 0, at: 0, locked: false, timer: 0 });
+  useEffect(() => () => window.clearTimeout(wheel.current.timer), []);
+  // Where a committed drag left the days, so the new week arrives from there, not from a jump.
+  const arrivalFrom = useRef<string | null>(null);
   const settlePan = (board: HTMLElement, stepped: boolean) => {
     if (!('panning' in board.dataset)) return;
+    const pan = board.style.getPropertyValue('--tl-pan').trim();
     delete board.dataset.panning;
     board.style.removeProperty('--tl-pan');
-    if (stepped) return;
+    // A step hands its offset to the week's arrival instead of springing back first.
+    if (stepped) {
+      arrivalFrom.current = pan || null;
+      return;
+    }
     board.dataset.panRelease = '';
-    window.setTimeout(() => delete board.dataset.panRelease, 320);
+    let timer = 0;
+    const clear = (event?: TransitionEvent) => {
+      if (event && event.propertyName !== 'translate') return;
+      delete board.dataset.panRelease;
+      board.removeEventListener('transitionend', clear);
+      window.clearTimeout(timer);
+    };
+    board.addEventListener('transitionend', clear);
+    timer = window.setTimeout(clear, duration.base * 1000 + 80);
   };
 
   const boardRef = useRef<HTMLDivElement>(null);
+  // A new week arrives as one: tracks, weekend overlay and maintenance bands slide
+  // in together from the side it came from (or from where the finger let go).
+  const arrivals = useRef<Animation[]>([]);
+  const arrivedWeeks = useRef(weeks);
+  useLayoutEffect(() => {
+    const before = arrivedWeeks.current;
+    arrivedWeeks.current = weeks;
+    const from = arrivalFrom.current;
+    arrivalFrom.current = null;
+    const board = boardRef.current;
+    if (before === weeks || !board || reducedMotion) return;
+    for (const running of arrivals.current) running.cancel();
+    arrivals.current = [];
+    const offset = from ?? `${weeks > before ? 0.75 : -0.75}rem`;
+    for (const node of board.querySelectorAll<HTMLElement>('.tl-track, .tl-overlay, .tl-bands')) {
+      if (typeof node.animate !== 'function') continue;
+      arrivals.current.push(
+        node.animate(
+          [
+            { translate: `${offset} 0`, opacity: 0.25 },
+            { translate: 'none', opacity: 1 },
+          ],
+          {
+            duration: duration[3] * 1000,
+            easing: cssEasing(easing.enter),
+          },
+        ),
+      );
+    }
+  }, [weeks, reducedMotion]);
+  // Today always brings now back on screen: this week, any half-finished drag
+  // let go, and the page back up to the days' ruler even when the dates were
+  // already today's and only the page had scrolled away.
+  const showToday = () => {
+    setWeeks(0);
+    if (boardRef.current) settlePan(boardRef.current, true);
+    if (weeks === 0) arrivalFrom.current = null;
+    if (window.scrollY > 0) window.scrollTo({ top: 0, behavior: reducedMotion ? 'auto' : 'smooth' });
+  };
+  const showTodayRef = useRef(showToday);
+  useEffect(() => {
+    showTodayRef.current = showToday;
+  });
+  // [ and ] step a week, T brings today back: never while typing, with a
+  // modifier held, or over a sheet or dialog. Lanes only, where weeks are shown.
+  useEffect(() => {
+    if (view !== 'lanes') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.repeat || event.defaultPrevented) return;
+      if (event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+      const key = event.key.toLowerCase();
+      if (key !== '[' && key !== ']' && key !== 't') return;
+      if (typingInto(event.target) || useUI.getState().sheet) return;
+      if (document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      event.preventDefault();
+      if (key === 't') showTodayRef.current();
+      else setWeeks((current) => current + (key === ']' ? 1 : -1));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [view]);
   const swipeHandlers = {
     onPointerDown: (e: PointerEvent<HTMLElement>) => {
-      if (e.pointerType !== 'mouse' && e.isPrimary) claimPointer(e.pointerId);
+      if (e.pointerType !== 'mouse' && e.isPrimary) claimPointer(e.pointerId, SWIPE_OWNER);
     },
-    onPointerUp: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId),
-    onPointerCancel: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId),
+    onPointerUp: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId, SWIPE_OWNER),
+    onPointerCancel: (e: PointerEvent<HTMLElement>) => releasePointer(e.pointerId, SWIPE_OWNER),
     onTouchStart: (e: TouchEvent<HTMLElement>) => {
       const touch = e.touches[0];
       swipe.current = touch && e.touches.length === 1 ? { x: touch.clientX, y: touch.clientY, panning: false } : null;
@@ -1156,9 +1313,17 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
         list.push({ ev, game: resolved, ink, nameInk });
       }
     }
-    list.sort((a, b) => a.ev.end - b.ev.end || a.ev.start - b.ev.start || a.ev.name.localeCompare(b.ev.name));
+    const endOf = (ev: GameEvent) => shownEnd(ev.end, minuteNow, localTz, morning);
+    list.sort((a, b) => endOf(a.ev) - endOf(b.ev) || a.ev.start - b.ev.start || a.ev.name.localeCompare(b.ev.name));
     return list;
-  }, [grouping, shownGames, identityColors, laneInk, ground, eventsByGame, isShown]);
+  }, [grouping, shownGames, identityColors, laneInk, ground, eventsByGame, isShown, minuteNow, localTz, morning]);
+  // Stacked lanes glide when one folds or opens, so the lanes below move rather than jump.
+  const stackedLanes = compact && grouping !== 'ending';
+  const lanesRef = useFlip<HTMLDivElement>(
+    '[data-lane]',
+    (node) => node.dataset.lane ?? null,
+    shownGames.map((game) => `${game.id}:${isLaneOpen(game.id) ? 1 : 0}`).join('|'),
+  );
 
   return (
     <Page className="timeline-page">
@@ -1215,9 +1380,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
           <>
             <span className="calendar-bar-gap" aria-hidden />
             {lanes && <RangeSwitch range={range} onRange={setRange} />}
-            {lanes && (
-              <RangeStepper label={rangeLabel} onStep={step} onToday={() => setWeeks(0)} atToday={weeks === 0} />
-            )}
+            {lanes && <RangeStepper label={rangeLabel} onStep={step} onToday={showToday} atToday={weeks === 0} />}
             <TimelineTools showFinished={showFinished} onShowFinished={setShowFinished} />
             {addButton}
           </>
@@ -1244,9 +1407,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
         {compact && (
           <span className="calendar-caption-tools">
             {lanes && <span className="numeral text-fg-soft">{rangeLabel}</span>}
-            {lanes && (
-              <RangeStepper label={rangeLabel} onStep={step} onToday={() => setWeeks(0)} atToday={weeks === 0} />
-            )}
+            {lanes && <RangeStepper label={rangeLabel} onStep={step} onToday={showToday} atToday={weeks === 0} />}
             <TimelineTools compact showFinished={showFinished} onShowFinished={setShowFinished} />
           </span>
         )}
@@ -1278,14 +1439,28 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
           // on phones it is scoped to the ruler so scrolling rows never pans sideways.
           {...(!phone ? swipeHandlers : {})}
           onWheel={(e) => {
-            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
             const state = wheel.current;
+            // A trackpad's momentum keeps scrolling after the fingers lift: once a week
+            // has stepped, the wheel has to rest before it can step again.
+            if (state.locked) {
+              window.clearTimeout(state.timer);
+              state.timer = window.setTimeout(() => {
+                state.locked = false;
+                state.dx = 0;
+              }, WHEEL_IDLE_MS);
+              return;
+            }
+            if (Math.abs(e.deltaX) <= Math.abs(e.deltaY)) return;
             if (e.timeStamp - state.at > 400) state.dx = 0;
             state.at = e.timeStamp;
             state.dx += e.deltaX;
             if (Math.abs(state.dx) < WHEEL_STEP_PX) return;
             step(state.dx > 0 ? 1 : -1);
             state.dx = 0;
+            state.locked = true;
+            state.timer = window.setTimeout(() => {
+              state.locked = false;
+            }, WHEEL_IDLE_MS);
           }}
         >
           <div className="tl-ruler" data-timeline-ruler {...(phone ? swipeHandlers : {})}>
@@ -1297,7 +1472,7 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
               )}
             </div>
           </div>
-          <div className="tl-body">
+          <div className="tl-body" ref={stackedLanes ? lanesRef : undefined}>
             {!phone && (
               <div className="tl-overlay" aria-hidden>
                 {timelineDays(ws, we, localTz)
@@ -1318,63 +1493,23 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
             {shownGames.length === 0 && pausedGames.length === 0 && (
               <p className="py-8 text-center text-body text-dim">No events.</p>
             )}
-            {grouping === 'ending' ? (
-              <section className="tl-flat" aria-label="All events sorted by end time">
-                {flatRows.length === 0 ? (
-                  <p className="py-8 text-center text-body text-dim">No events in this window.</p>
-                ) : phone ? (
-                  <div className="tl-rows">
-                    {flatRows.map(({ ev, game, ink, nameInk }) => (
-                      <div key={ev.id} className="tl-row tl-phone-row">
-                        <TimelinePhoneItem
-                          ev={ev}
-                          game={game}
-                          ink={ink}
-                          nameInk={nameInk}
-                          showGame
-                          multi={false}
-                          showRail
-                          now={minuteNow}
-                          ws={ws}
-                          we={we}
-                          trackPx={trackPx}
-                          localTz={localTz}
-                          morning={morning}
-                          compact={compact}
-                          phone={phone}
-                          nowInView={nowInView}
-                          nowLeft={nowLeft}
-                          onOpenEvent={openEvent}
-                          onToggleEvent={toggleEvent}
-                        />
-                      </div>
-                    ))}
-                  </div>
-                ) : (
-                  <div className="tl-rows">
-                    {flatRows.map(({ ev, game, ink, nameInk }, idx) => {
-                      const repeat = idx > 0 && flatRows[idx - 1]!.game.id === game.id;
-                      return (
-                        <div key={ev.id} className="tl-row tl-flat-row">
-                          {!compact && (
-                            <div className="tl-label tl-flat-label">
-                              <button
-                                type="button"
-                                className="tl-flat-game"
-                                data-repeat={repeat || undefined}
-                                onClick={() => openGame(game.id)}
-                              >
-                                <GameLogo game={game} size={20} pulse={false} />
-                                <span style={{ color: nameInk }}>{game.short || game.name}</span>
-                              </button>
-                            </div>
-                          )}
-                          <div className="tl-track">
-                            <TimelineBar
+            {grouping === 'ending'
+              ? shownGames.length > 0 && (
+                  <section className="tl-flat" aria-label="All events sorted by end time">
+                    {flatRows.length === 0 ? (
+                      <p className="py-8 text-center text-body text-dim">No events in this window.</p>
+                    ) : phone ? (
+                      <div className="tl-rows">
+                        {flatRows.map(({ ev, game, ink, nameInk }) => (
+                          <div key={ev.id} className="tl-row tl-phone-row">
+                            <TimelinePhoneItem
                               ev={ev}
                               game={game}
                               ink={ink}
-                              flat
+                              nameInk={nameInk}
+                              showGame
+                              multi={false}
+                              showRail
                               now={minuteNow}
                               ws={ws}
                               we={we}
@@ -1389,49 +1524,81 @@ export function TimelinePage({ now: fixedNow }: { now?: number }) {
                               onToggleEvent={toggleEvent}
                             />
                           </div>
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </section>
-            ) : (
-              shownGames.map((game) => {
-                const colors = identityColors[game.id] ?? game;
-                const inRange = eventsByGame.get(game.id) ?? [];
-                const shown = inRange.filter(isShown);
-                const ink = laneInk[game.id] ?? colors.color;
-                // Stacked, a lane folds to its summary unless something unfinished ends within two days.
-                const pressing = inRange.some(
-                  (ev) =>
-                    ev.type !== 'maintenance' && !ev.done && ev.end > openedAt && ev.end - openedAt <= OPEN_LANE_WITHIN,
-                );
-                return (
-                  <TimelineLane
-                    key={game.id}
-                    game={{ ...game, ...colors }}
-                    ink={ink}
-                    nameInk={legible(ink, ground, 4.5)}
-                    events={shown}
-                    finishedHidden={inRange.length - shown.length}
-                    open={laneOpen[game.id] ?? (compactFirst ? pressing : inRange.length > 0)}
-                    onOpenChange={(open) => setLaneOpen((current) => ({ ...current, [game.id]: open }))}
-                    now={minuteNow}
-                    ws={ws}
-                    we={we}
-                    trackPx={trackPx}
-                    localTz={localTz}
-                    morning={morning}
-                    compact={compact}
-                    phone={phone}
-                    nowInView={nowInView}
-                    nowLeft={nowLeft}
-                    onOpenEvent={openEvent}
-                    onToggleEvent={toggleEvent}
-                  />
-                );
-              })
-            )}
+                        ))}
+                      </div>
+                    ) : (
+                      <div className="tl-rows">
+                        {flatRows.map(({ ev, game, ink, nameInk }, idx) => {
+                          const repeat = idx > 0 && flatRows[idx - 1]!.game.id === game.id;
+                          return (
+                            <div key={ev.id} className="tl-row tl-flat-row">
+                              {!compact && (
+                                <div className="tl-label tl-flat-label">
+                                  <button
+                                    type="button"
+                                    className="tl-flat-game"
+                                    data-repeat={repeat || undefined}
+                                    onClick={() => openGame(game.id)}
+                                  >
+                                    <GameLogo game={game} size={20} pulse={false} />
+                                    <span style={{ color: nameInk }}>{game.short || game.name}</span>
+                                  </button>
+                                </div>
+                              )}
+                              <div className="tl-track">
+                                <TimelineBar
+                                  ev={ev}
+                                  game={game}
+                                  ink={ink}
+                                  flat
+                                  now={minuteNow}
+                                  ws={ws}
+                                  we={we}
+                                  trackPx={trackPx}
+                                  localTz={localTz}
+                                  morning={morning}
+                                  compact={compact}
+                                  phone={phone}
+                                  nowInView={nowInView}
+                                  nowLeft={nowLeft}
+                                  onOpenEvent={openEvent}
+                                  onToggleEvent={toggleEvent}
+                                />
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </section>
+                )
+              : shownGames.map((game) => {
+                  const lane = laneProps.get(game.id)!;
+                  return (
+                    <TimelineLane
+                      key={game.id}
+                      game={lane.game}
+                      ink={lane.ink}
+                      nameInk={lane.nameInk}
+                      events={lane.shown}
+                      finishedHidden={lane.finishedHidden}
+                      open={isLaneOpen(game.id)}
+                      onLaneOpen={onLaneOpen}
+                      now={minuteNow}
+                      ws={ws}
+                      we={we}
+                      trackPx={trackPx}
+                      localTz={localTz}
+                      morning={morning}
+                      compact={compact}
+                      phone={phone}
+                      nowInView={nowInView}
+                      nowLeft={nowLeft}
+                      onOpenEvent={openEvent}
+                      onToggleEvent={toggleEvent}
+                    />
+                  );
+                })}
           </div>
           {!compact && (
             <div className="tl-legend text-caption text-muted" aria-hidden>

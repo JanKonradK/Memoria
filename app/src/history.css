@@ -13,12 +13,14 @@
   color: var(--color-muted);
   background: transparent;
   transition:
-    color 120ms,
-    background-color 120ms,
-    border-color 120ms;
+    color var(--dur-1) var(--ease-move),
+    background-color var(--dur-1) var(--ease-move),
+    border-color var(--dur-1) var(--ease-move);
 }
-.history-chip:hover {
-  color: var(--color-fg-soft);
+@media (hover: hover) {
+  .history-chip:hover {
+    color: var(--color-fg-soft);
+  }
 }
 .history-chip[aria-pressed='true'] {
   color: var(--color-fg);
@@ -73,6 +75,14 @@
   stroke: var(--color-surface-0);
   stroke-width: 2;
 }
+/* The hovered mark grows and the rest dim in a beat, not a jump. */
+.history-dot,
+.savings-target-dot {
+  transition: r var(--dur-1) var(--ease-move);
+}
+.history-chart :is(g, rect) {
+  transition: opacity var(--dur-1) var(--ease-move);
+}
 .history-missing {
   stroke: var(--color-faint);
   stroke-width: 2;
@@ -114,6 +124,7 @@
   line-height: var(--text-caption--line-height);
   pointer-events: none;
   transform: translateY(-100%);
+  animation: fadeIn var(--dur-1) var(--ease-enter);
 }
 .history-tip strong {
   color: var(--color-fg);
@@ -225,15 +236,17 @@
 }
 .pity-meter {
   position: relative;
+  isolation: isolate;
   height: 8px;
   border-radius: 999px;
   background: var(--color-fill-3);
   overflow: hidden;
 }
+/* Full width, slid in from the left: a transform glides where a width change relays out. */
 .pity-meter-fill {
   height: 100%;
   border-radius: 999px;
-  transition: width 200ms;
+  transition: transform var(--dur-4) var(--ease-move);
 }
 .pity-meter-soft {
   position: absolute;
@@ -263,33 +276,8 @@
   margin: -3px;
   scrollbar-width: none;
 }
-/* A soft edge where more games are scrolled out of view, on that side only. The
-   scroll timeline is inactive when everything fits, so the strip is then unmasked. */
-@property --switch-fade-start {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@property --switch-fade-end {
-  syntax: '<length>';
-  inherits: false;
-  initial-value: 0px;
-}
-@keyframes switch-fade {
-  from {
-    --switch-fade-start: 0px;
-    --switch-fade-end: 2rem;
-  }
-  8%,
-  92% {
-    --switch-fade-start: 2rem;
-    --switch-fade-end: 2rem;
-  }
-  to {
-    --switch-fade-start: 2rem;
-    --switch-fade-end: 0px;
-  }
-}
+/* A soft edge where more games are scrolled out of view, on that side only; the
+   `switch-fade` timeline lives in game-tabs.css, beside the account strip that shares it. */
 @supports (animation-timeline: scroll()) {
   .pulls-switch {
     mask-image: linear-gradient(
@@ -454,4 +442,13 @@
 .pulls-about p {
   max-width: 70ch;
   margin: 0.25rem 0 0;
+}
+
+/* Savings waits for Version history on the games it charts, holding its place
+   so the page does not jump, then settles in once the numbers are there. */
+.savings-placeholder {
+  min-height: 24rem;
+}
+.savings-arrive {
+  animation: rowArrive var(--dur-3) var(--ease-enter);
 }

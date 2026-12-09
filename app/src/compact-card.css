@@ -1,7 +1,7 @@
 /* The Windows app's quick card (CompactGameCard.tsx): the one window shrunk
-   to a single game. Its bar is the window's title bar, drawn to the full
-   bar's measures (32px, Segoe, Windows' close red) and, like it, undoing the
-   page zoom through --chrome-zoom so it stays the size of Windows' own. */
+   to a single game. Its bar is the window's title bar: 32px, with the full
+   bar's thin-stroke pill buttons and soft danger close, and, like it, undoing
+   the page zoom through --chrome-zoom so it keeps its size at any zoom. */
 .compact-card {
   display: flex;
   flex-direction: column;
@@ -53,62 +53,41 @@
 }
 .compact-chrome-switch,
 .compact-chrome-buttons {
-  -webkit-app-region: no-drag;
-  app-region: no-drag;
-}
-.compact-chrome-switch {
-  position: relative;
-  display: grid;
-  flex-shrink: 0;
-  place-items: center;
-  width: 24px;
-  height: 24px;
-  border-radius: var(--radius-ui-sm);
-  color: var(--color-fg-soft);
-}
-.compact-chrome-switch:hover {
-  background: var(--color-fill-3);
-}
-.compact-chrome-switch:has(:focus-visible) {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: -2px;
-}
-/* The native list opens from the chevron; the select itself is the hit area. */
-.compact-chrome-switch select {
-  position: absolute;
-  inset: 0;
-  opacity: 0;
-  cursor: pointer;
-}
-.compact-chrome-buttons {
   display: flex;
-  align-self: stretch;
+  align-items: center;
+  gap: 2px;
   margin-left: auto;
+  padding-right: 4px;
 }
 .compact-chrome-buttons button {
   display: grid;
   place-items: center;
-  height: 32px;
+  height: 24px;
+  border-radius: var(--radius-ui-md);
   color: var(--color-fg-soft);
-  transition: background-color var(--dur-fast) var(--ease-out);
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out);
 }
 .compact-chrome[data-active] .compact-chrome-buttons button {
   color: var(--color-fg);
 }
 .compact-chrome-buttons button:hover {
-  background: var(--color-fill-3);
+  background: var(--color-fill-2);
 }
 .compact-chrome-buttons button:active {
-  background: var(--color-fill-2);
+  background: var(--color-fill-3);
 }
 .compact-chrome-buttons button:focus-visible {
   outline-offset: -2px;
 }
 .compact-chrome-glyph {
-  width: 40px;
-  font:
-    10px/1 'Segoe Fluent Icons',
-    'Segoe MDL2 Assets';
+  width: 30px;
+}
+.compact-chrome-glyph svg {
+  display: block;
+  width: 12px;
+  height: 12px;
 }
 .compact-chrome .compact-chrome-glyph[aria-pressed='true'] {
   color: var(--game-ink, var(--color-accent-fg));
@@ -117,16 +96,13 @@
   padding-inline: 10px;
   white-space: nowrap;
 }
-.compact-chrome-glyph[data-close] {
-  width: 46px;
-}
-.compact-chrome-buttons button[data-close]:hover {
-  background: #c42b1c;
-  color: #fff;
+/* Close warms to a soft danger pill, as the full bar's does. */
+.compact-chrome .compact-chrome-buttons button[data-close]:hover {
+  background: color-mix(in oklab, var(--color-danger) 20%, transparent);
+  color: var(--color-danger-fg);
 }
 .compact-chrome-buttons button[data-close]:active {
-  background: rgb(196 43 28 / 0.9);
-  color: rgb(255 255 255 / 0.7);
+  background: color-mix(in oklab, var(--color-danger) 30%, transparent);
 }
 
 .compact-card-body {
@@ -253,7 +229,11 @@
 }
 
 @media (forced-colors: active) {
-  .compact-chrome-buttons button:hover {
+  .compact-chrome-buttons button {
+    border: 1px solid transparent;
+  }
+  .compact-chrome-buttons button:hover,
+  .compact-chrome .compact-chrome-buttons button[data-close]:hover {
     background: Highlight;
     color: HighlightText;
   }

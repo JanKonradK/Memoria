@@ -1,4 +1,5 @@
 import { lazy, Suspense, useCallback, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { DateTime } from 'luxon';
 import {
   buildGameTree,
   catalogRegions,
@@ -8,12 +9,15 @@ import {
   flattenVisibleTree,
   isAchievementGame,
   isTierACovered,
+  lastPlayDay,
+  morningOf,
   planCatchUpBeforeVersion,
   planCatchUpByGroup,
   planNodeTick,
   planRequiresClosure,
   presetForGame,
   shortDuration,
+  shownEnd,
   storyHasAnyMark,
   TIER_A_FROM,
   type AppAction,
@@ -24,13 +28,12 @@ import {
   type GameTree,
   type LinkIndex,
   type Note,
-  type TreeLaneId,
   type TreeNode,
 } from '@memoria/shared';
 import { useApp } from '../store';
 import { withUndo } from '../codes';
 import { useLanSync } from '../lan-sync';
-import { useUI, type BacklogPreset } from '../ui-store';
+import { useUI, type BacklogAchMode, type BacklogLaneFilter, type BacklogPreset } from '../ui-store';
 import { useMediaQuery, useNow } from '../hooks';
 import { useEvents } from '../event-status';
 import { getLinkIndex } from '../data/link-indexes';
@@ -38,9 +41,14 @@ import { useQuestCatalogs } from '../data/quest-catalogs';
 import { SEED_EVENTS, SEED_RENAMED } from '../data/seed-feed';
 import { openGame } from '../workspace-navigation';
 import { fmtDur } from '../util';
+import { prefersReducedMotion } from '../flip';
+import { gameInk } from '../game-color';
+import { duration } from '../motion';
+import { useGround } from '../theme';
 import { rosterGames } from './roster';
-import { Btn, Page, Segmented } from './ui';
-import { Pill, Popover, Row, Section, Tick, Toolbar } from './primitives';
+import { Btn, Page, SearchInput, Segmented, Select, TextInput } from './ui';
+import { CheckIcon, Pill, Popover, Row, Section, Tick, Toolbar } from './primitives';
+import { NightMark } from './NightMark';
 import { PageBar, PageBarEnd, PageBarViews, PageTitle } from './shell/PageBar';
 import { Sheet } from './Sheet';
 import { confirmDialog } from './ConfirmDialog';
@@ -70,8 +78,8 @@ export const BACKLOG_PRESETS: { value: BacklogPreset; label: string }[] = [
   { value: 'notes', label: 'Notes' },
 ];
 
-type LaneFilter = TreeLaneId | 'all';
-type TreeAchMode = 'missable' | 'all' | 'only' | 'off';
+type LaneFilter = BacklogLaneFilter;
+type TreeAchMode = BacklogAchMode;
 const DAY = 86_400_000;
 /** "Ending soon" looks this far ahead. */
 export const ENDING_SOON_MS = 14 * DAY;
@@ -98,10 +106,13 @@ const presetKeyOf = (game: Game) => game.presetKey ?? presetForGame(game)?.key ?
 /** Another device's tick shows where it came from for this long. */
 const SYNC_HINT_MS = 10 * 60_000;
 
-/** Who this device is, and what to call another one. */
+/** Who this device is, what to call another one, and where its play day turns. */
 interface RowContext {
   localDevice: string;
   deviceName: (id: string) => string;
+  tz: string;
+  /** Minutes after midnight the play day starts. */
+  morning: number;
 }
 
 function syncHint(
@@ -176,8 +187,9 @@ function listRow(
     status: row.status,
     ...(row.derived ? { derived: row.derived } : {}),
     ...(row.hasChildren && row.counts.total > 1 ? { progress: row.counts } : {}),
+    // Still open by its real end; counted down to the end it is shown at (the night before a small-hours end).
     ...(node?.kind === 'event' && node.end != null && node.end > now && row.status !== 'done'
-      ? { deadline: deadline(node.end - now) }
+      ? { deadline: deadline(Math.max(0, (ctx ? shownEnd(node.end, now, ctx.tz, ctx.morning) : node.end) - now)) }
       : {}),
     ...(badges.length ? { badges } : {}),
     ...(row.lockedBy?.length ? { lockedBy: row.lockedBy } : {}),
@@ -232,6 +244,94 @@ interface Selection {
   ref: string;
 }
 
+/** One game's tree as drawn: the zoomed branch, or each lane in scope, and its loose ends. */
+interface GameView {
+  zoomed: { title: string; rows: TreeListRow[]; crumbs: TreeCrumb[] } | null;
+  lanes: { lane: TreeNode; rows: TreeListRow[]; open: number }[];
+  loose: TreeListRow[];
+}
+
+/** Every row a game's tree shows for the view chosen, built once per change of that view. */
+function buildGameView({
+  game,
+  tree,
+  linkIndex,
+  expanded,
+  zoomRef,
+  lane,
+  search,
+  hideDone,
+  newOnly,
+  achMode,
+  filtering,
+  now,
+  rowContext,
+  customQuests,
+}: {
+  game: Game;
+  tree: GameTree;
+  linkIndex: LinkIndex | null | undefined;
+  expanded: ReadonlySet<string>;
+  zoomRef: string | null;
+  lane: LaneFilter;
+  search: string;
+  hideDone: boolean;
+  newOnly: boolean;
+  achMode: TreeAchMode;
+  filtering: boolean;
+  now: number;
+  rowContext: RowContext;
+  customQuests: readonly CustomQuest[];
+}): GameView {
+  const only =
+    achMode === 'only' && linkIndex ? (node: TreeNode) => Boolean(achCountsFor(node, linkIndex)?.[0]) : undefined;
+  const toRow = (row: ReturnType<typeof flattenVisibleTree>['rows'][number]) =>
+    listRow(tree, row, now, rowContext, linkIndex, achMode);
+  const zoomed = zoomRef ? tree.nodesByRef.get(zoomRef) : undefined;
+  if (zoomed) {
+    const view = flattenVisibleTree(tree, { expanded, zoomRef, hideDone, search, newOnly, now, only });
+    return {
+      zoomed: {
+        title: zoomed.title,
+        rows: view.rows.map(toRow),
+        crumbs: [
+          { ref: null, label: game.short || game.name },
+          ...view.breadcrumbs.map((crumb) => ({ ref: crumb.ref, label: crumb.title })),
+        ],
+      },
+      lanes: [],
+      loose: [],
+    };
+  }
+  const lanes = tree.lanes
+    .filter((item) => lane === 'all' || item.lane === lane)
+    .map((item) => {
+      const rows = flattenVisibleTree(tree, {
+        expanded,
+        lane: item.lane,
+        hideDone,
+        search,
+        newOnly,
+        now,
+        only,
+      }).rows.map(toRow);
+      // Filtered, the count is what is left to do among the rows shown, not the whole lane.
+      const open = filtering
+        ? rows.filter((row) => row.status !== 'done' && row.status !== 'skipped').length
+        : item.counts.total - item.counts.done;
+      return { lane: item, rows, open };
+    });
+  const formerly = (ref: string) =>
+    customQuests.find((quest) => `my:${quest.id}` === ref && !quest.deleted)?.parentTitle;
+  const loose = tree.looseEnds.length > 0 && lane === 'all' ? looseRows(tree, expanded, now, formerly, rowContext) : [];
+  return { zoomed: null, lanes, loose };
+}
+
+const isTypingIn = (target: EventTarget | null) =>
+  target instanceof HTMLElement &&
+  (target.isContentEditable ||
+    Boolean(target.closest('input, textarea, select, [contenteditable="true"], [role="textbox"]')));
+
 /**
  * The Backlog: every quest, event and endgame cycle of the games in scope as
  * one TickTick-style tree per game, plus the deadline views the Calendar's
@@ -271,9 +371,15 @@ export function BacklogPage({
   const questMarks = useApp((store) => store.state.questMarks);
   const customQuests = useApp((store) => store.state.customQuests);
   const notes = useApp((store) => store.state.notes);
-  const remoteFeedRevision = useApp((store) => store.state.settings.remoteFeedVersion?.revision);
+  const settings = useApp((store) => store.state.settings);
+  const remoteFeedRevision = settings.remoteFeedVersion?.revision;
+  const localTz = settings.localTz;
+  const morning = morningOf(settings);
   const events = useEvents();
   const roster = useMemo(() => rosterGames(allGames), [allGames]);
+  const identity = useIdentityColors(allGames);
+  const ground = useGround();
+  const inkOf = useCallback((game: Game) => gameInk({ ...game, ...identity[game.id] }, ground), [identity, ground]);
   const [ownScope, setOwnScope] = useState<string | null>(null);
   const scope = scopedGameId !== undefined ? scopedGameId : ownScope;
   const scopedGame = scope ? roster.find((game) => game.id === scope) : undefined;
@@ -284,31 +390,36 @@ export function BacklogPage({
   const games = useMemo(() => (scopedGame ? [scopedGame] : roster), [scopedGame, roster]);
   const [ownPreset, setOwnPreset] = useState<BacklogPreset>(initialPreset);
   const preset = chosenPreset ?? ownPreset;
-  const setPreset = (next: BacklogPreset) => {
-    if (chosenPreset === undefined) setOwnPreset(next);
-    onPresetChange?.(next);
-  };
-  const [lane, setLane] = useState<LaneFilter>('all');
+  const setPreset = useCallback(
+    (next: BacklogPreset) => {
+      if (chosenPreset === undefined) setOwnPreset(next);
+      onPresetChange?.(next);
+    },
+    [chosenPreset, onPresetChange],
+  );
+  // The view (open branches, zooms, lane, filters) lives for the session, so leaving and coming back keeps it.
+  const { expanded, zoom, lane, hideDone, newOnly, achMode } = useUI((ui) => ui.backlogView);
+  const setView = useUI((ui) => ui.setBacklogView);
   // Miliastra is opt-in, and the choice is remembered on this device (Settings → Games turns it on too).
   const miliastra = useUI((ui) => ui.showMiliastra);
   const setMiliastra = useUI((ui) => ui.setShowMiliastra);
   const [query, setQuery] = useState('');
   const search = useDeferredValue(query.trim());
-  const [hideDone, setHideDone] = useState(false);
-  const [newOnly, setNewOnly] = useState(false);
-  const [achMode, setAchMode] = useState<TreeAchMode>('missable');
+  const searchRef = useRef<HTMLInputElement>(null);
   const localDevice = useApp((store) => store.history.deviceId);
   const peers = useLanSync((store) => store.peers);
   const rowContext = useMemo<RowContext>(
     () => ({
       localDevice,
       deviceName: (id) => peers.find((peer) => peer.id === id)?.name ?? 'another device',
+      tz: localTz,
+      morning,
     }),
-    [localDevice, peers],
+    [localDevice, peers, localTz, morning],
   );
-  const [expanded, setExpanded] = useState<Record<string, ReadonlySet<string>>>({});
-  const [zoom, setZoom] = useState<Record<string, string | null>>({});
   const [selected, setSelected] = useState<Selection | null>(null);
+  /** The row to focus in the view a zoom climbed out to. */
+  const [treeFocus, setTreeFocus] = useState<Selection | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
   /** After a quest is ticked done: its unfinished earlier acts, offered in one bulk mark. */
   const [closure, setClosure] = useState<{
@@ -325,6 +436,7 @@ export function BacklogPage({
   const [filtersOpen, setFiltersOpen] = useState(false);
   const activeFilterCount =
     Number(hideDone) + Number(newOnly) + Number(achMode !== 'missable') + Number(lane !== 'all');
+  const filtering = Boolean(search) || hideDone || newOnly || achMode === 'only';
   const hosted = onOpenDrawer !== undefined;
   const openDrawer = () => {
     if (!scopedGame) return;
@@ -361,6 +473,65 @@ export function BacklogPage({
     }
     return out;
   }, [games, catalogs, events, questMarks, customQuests, notes, now, miliastra]);
+  const linkIndexes = useMemo(
+    () =>
+      new Map(
+        games.map((game) => {
+          const key = presetKeyOf(game);
+          return [
+            game.id,
+            getLinkIndex(key, remoteFeedRevision, SEED_EVENTS, key ? catalogs[key]?.quests : undefined),
+          ] as const;
+        }),
+      ),
+    [games, remoteFeedRevision, catalogs],
+  );
+  const gameViews = useMemo(() => {
+    const out = new Map<string, GameView>();
+    if (preset !== 'all') return out;
+    for (const game of games) {
+      out.set(
+        game.id,
+        buildGameView({
+          game,
+          tree: trees.get(game.id)!,
+          linkIndex: linkIndexes.get(game.id),
+          expanded: expanded[game.id] ?? EMPTY,
+          zoomRef: zoom[game.id] ?? null,
+          lane,
+          search,
+          hideDone,
+          newOnly,
+          achMode,
+          filtering,
+          now,
+          rowContext,
+          customQuests,
+        }),
+      );
+    }
+    return out;
+  }, [
+    preset,
+    games,
+    trees,
+    linkIndexes,
+    expanded,
+    zoom,
+    lane,
+    search,
+    hideDone,
+    newOnly,
+    achMode,
+    filtering,
+    now,
+    rowContext,
+    customQuests,
+  ]);
+  const nothingMatches =
+    filtering &&
+    gameViews.size > 0 &&
+    [...gameViews.values()].every((view) => !view.zoomed && view.lanes.every((item) => item.rows.length === 0));
   const hasGenshin = games.some((game) => presetKeyOf(game) === 'genshin');
   const laneOptions: { value: LaneFilter; label: string }[] = [
     { value: 'all', label: 'All' },
@@ -370,12 +541,33 @@ export function BacklogPage({
     ...(hasGenshin ? [{ value: 'miliastra' as const, label: 'Miliastra' }] : []),
   ];
   const chooseLane = (next: LaneFilter) => {
-    setLane(next);
+    setView({ lane: next });
     // Miliastra is opt-in: asking for its lane turns it on.
     if (next === 'miliastra') setMiliastra(true);
   };
+  const clearFilters = () => {
+    setQuery('');
+    setView({ lane: 'all', hideDone: false, newOnly: false, achMode: 'missable' });
+    searchRef.current?.focus();
+  };
 
-  /** Opens a node's branch, selects it and scrolls to it; false when no tree in scope holds it. */
+  // "/" goes to the search, from anywhere on the tree that is not already a field or a dialog.
+  useEffect(() => {
+    if (preset !== 'all') return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== '/' || event.ctrlKey || event.metaKey || event.altKey || event.defaultPrevented) return;
+      if (isTypingIn(event.target) || document.querySelector('[role="dialog"], [role="alertdialog"]')) return;
+      const field = searchRef.current;
+      if (!field) return;
+      event.preventDefault();
+      field.focus();
+      field.select();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [preset]);
+
+  /** Opens a node's branch and selects it, which scrolls the tree to it; false when no tree in scope holds it. */
   const reveal = useCallback(
     (ref: string): boolean => {
       for (const [gameId, tree] of trees) {
@@ -383,26 +575,31 @@ export function BacklogPage({
         if (!node) continue;
         const branch = new Set<string>();
         for (let at = node.parentRef; at; at = tree.nodesByRef.get(at)?.parentRef ?? null) branch.add(at);
-        setExpanded((current) => ({ ...current, [gameId]: new Set([...(current[gameId] ?? []), ...branch]) }));
-        setZoom((current) => ({ ...current, [gameId]: null }));
-        setLane('all');
+        const finished = node.status === 'done' || node.status === 'skipped';
+        setView((current) => ({
+          expanded: { ...current.expanded, [gameId]: new Set([...(current.expanded[gameId] ?? []), ...branch]) },
+          zoom: { ...current.zoom, [gameId]: null },
+          lane: 'all',
+          newOnly: false,
+          achMode: current.achMode === 'only' ? 'missable' : current.achMode,
+          // A finished row would stay hidden behind "Hide done".
+          ...(finished ? { hideDone: false } : {}),
+        }));
         setQuery('');
-        setNewOnly(false);
-        setAchMode((current) => (current === 'only' ? 'missable' : current));
         setSelected({ gameId, ref });
-        requestAnimationFrame(() =>
-          document.querySelector(`[data-ref="${CSS.escape(ref)}"]`)?.scrollIntoView?.({ block: 'center' }),
-        );
         return true;
       }
       return false;
     },
-    [trees],
+    [trees, setView],
   );
-  const jumpTo = (ref: string) => {
-    if (preset !== 'all') setPreset('all');
-    if (!reveal(ref)) setNotice('That item is not in this view.');
-  };
+  const jumpTo = useCallback(
+    (ref: string) => {
+      if (preset !== 'all') setPreset('all');
+      if (!reveal(ref)) setNotice('That item is not in this view.');
+    },
+    [preset, setPreset, reveal],
+  );
 
   // Sent here for one row (from the Calendar or Today): open its branch and select it.
   useEffect(() => {
@@ -476,97 +673,148 @@ export function BacklogPage({
     setClosure(null);
   };
 
-  const toggle = (gameId: string, ref: string) =>
-    setExpanded((current) => {
-      const set = new Set(current[gameId] ?? []);
-      if (set.has(ref)) set.delete(ref);
-      else set.add(ref);
-      return { ...current, [gameId]: set };
-    });
-  const select = (gameId: string, ref: string) => setSelected({ gameId, ref });
-  const selectedTree = selected ? trees.get(selected.gameId) : undefined;
-  const selectedNode = selected ? selectedTree?.nodesByRef.get(selected.ref) : undefined;
-  const selectedNote = selected?.ref.startsWith('note:')
-    ? notes.find((note) => note.id === selected.ref.slice(5) && !note.deleted)
-    : undefined;
-  const selectedQuest =
-    selectedNode && (selectedNode.kind === 'custom' || selectedNode.kind === 'group')
-      ? customQuests.find((quest) => `my:${quest.id}` === selectedNode.ref && !quest.deleted)
+  const tickRow = useCallback((gameId: string, ref: string) => void tick(gameId, ref), [tick]);
+  const toggle = useCallback(
+    (gameId: string, ref: string) =>
+      setView((current) => {
+        const set = new Set(current.expanded[gameId] ?? []);
+        if (set.has(ref)) set.delete(ref);
+        else set.add(ref);
+        return { expanded: { ...current.expanded, [gameId]: set } };
+      }),
+    [setView],
+  );
+  const zoomTo = useCallback(
+    (gameId: string, ref: string | null, focus?: string) => {
+      const tree = trees.get(gameId);
+      // Climbing out lands on the branch just left: open the way to it so it is there to focus.
+      // A lane is a section, not a row, so leaving one lands on its first row.
+      const left = focus ? tree?.nodesByRef.get(focus) : undefined;
+      if (left?.kind === 'lane') focus = left.children[0]?.ref;
+      const branch = new Set<string>();
+      if (focus && tree)
+        for (let at = tree.nodesByRef.get(focus)?.parentRef; at; at = tree.nodesByRef.get(at)?.parentRef ?? null)
+          branch.add(at);
+      setView((current) => ({
+        zoom: { ...current.zoom, [gameId]: ref },
+        ...(branch.size
+          ? { expanded: { ...current.expanded, [gameId]: new Set([...(current.expanded[gameId] ?? []), ...branch]) } }
+          : {}),
+      }));
+      setTreeFocus(focus ? { gameId, ref: focus } : null);
+    },
+    [trees, setView],
+  );
+  const clearTreeFocus = useCallback(() => setTreeFocus(null), []);
+  const select = useCallback((gameId: string, ref: string) => setSelected({ gameId, ref }), []);
+
+  /** The details of one row, or null when it is gone. */
+  const peekFor = (sel: Selection | null) => {
+    if (!sel) return null;
+    const tree = trees.get(sel.gameId);
+    const node = tree?.nodesByRef.get(sel.ref);
+    const note = sel.ref.startsWith('note:')
+      ? notes.find((item) => item.id === sel.ref.slice(5) && !item.deleted)
       : undefined;
-  const selectedGame = selected ? roster.find((game) => game.id === selected.gameId) : undefined;
-  const selectedPreset = selectedGame ? presetKeyOf(selectedGame) : null;
-  const peek =
-    selected && (selectedNode || selectedNote) ? (
+    if (!node && !note) return null;
+    const quest =
+      node && (node.kind === 'custom' || node.kind === 'group')
+        ? customQuests.find((item) => `my:${item.id}` === node.ref && !item.deleted)
+        : undefined;
+    const game = roster.find((item) => item.id === sel.gameId);
+    const presetKey = game ? presetKeyOf(game) : null;
+    return (
       <BacklogPeek
-        game={selectedGame}
-        presetKey={selectedPreset}
+        game={game}
+        presetKey={presetKey}
         linkIndex={getLinkIndex(
-          selectedPreset,
+          presetKey,
           remoteFeedRevision,
           SEED_EVENTS,
-          selectedPreset ? catalogs[selectedPreset]?.quests : undefined,
+          presetKey ? catalogs[presetKey]?.quests : undefined,
         )}
-        tree={selectedTree}
-        node={selectedNode}
-        note={selectedNote}
-        quest={selectedQuest}
+        tree={tree}
+        node={node}
+        note={note}
+        quest={quest}
         events={events}
         now={now}
         onJump={jumpTo}
-        onTick={() => void tick(selected.gameId, selected.ref)}
+        onTick={() => void tick(sel.gameId, sel.ref)}
         onZoom={
-          selectedNode && selectedNode.children.length > 0
+          node && node.children.length > 0
             ? () => {
                 setPreset('all');
-                setZoom((current) => ({ ...current, [selected.gameId]: selectedNode.ref }));
+                setView((current) => ({ zoom: { ...current.zoom, [sel.gameId]: node.ref } }));
                 if (!wide) setSelected(null);
               }
             : undefined
         }
       />
-    ) : null;
+    );
+  };
+  const peek = peekFor(selected);
+  // The sheet keeps the last row it showed while it slides away, so it leaves with its words.
+  const [sheetSelection, setSheetSelection] = useState<Selection | null>(null);
+  if (selected && selected !== sheetSelection) setSheetSelection(selected);
+  const sheetShown = selected ?? sheetSelection;
+  const sheetPeek = selected ? peek : peekFor(sheetSelection);
+  const sheetNode = sheetShown ? trees.get(sheetShown.gameId)?.nodesByRef.get(sheetShown.ref) : undefined;
+
+  // A new view slides in from the side of its tab.
+  const presetIndex = BACKLOG_PRESETS.findIndex((item) => item.value === preset);
+  const [entered, setEntered] = useState<{ preset: BacklogPreset; direction: 0 | 1 | -1 }>({ preset, direction: 0 });
+  if (entered.preset !== preset) {
+    const before = BACKLOG_PRESETS.findIndex((item) => item.value === entered.preset);
+    setEntered({ preset, direction: presetIndex >= before ? 1 : -1 });
+  }
 
   const body =
     preset === 'all' ? (
-      games.map((game) => {
-        const tree = trees.get(game.id)!;
-        const presetKey = presetKeyOf(game);
-        const linkIndex = getLinkIndex(
-          presetKey,
-          remoteFeedRevision,
-          SEED_EVENTS,
-          presetKey ? catalogs[presetKey]?.quests : undefined,
-        );
-        return (
-          <GameTreeView
-            key={game.id}
-            game={game}
-            tree={tree}
-            presetKey={presetKey}
-            catalog={presetKey ? catalogs[presetKey]?.quests : undefined}
-            linkIndex={linkIndex}
-            achMode={achMode}
-            showName={!scopedGame}
-            lane={lane}
-            search={search}
-            hideDone={hideDone}
-            newOnly={newOnly}
-            rowContext={rowContext}
-            customQuests={customQuests}
-            onJumpRef={jumpTo}
-            expanded={expanded[game.id] ?? EMPTY}
-            zoomRef={zoom[game.id] ?? null}
-            now={now}
-            onTick={(ref) => void tick(game.id, ref)}
-            onToggle={(ref) => toggle(game.id, ref)}
-            onZoom={(ref) => setZoom((current) => ({ ...current, [game.id]: ref }))}
-            onOpen={(ref) => select(game.id, ref)}
-            selectedRef={selected?.gameId === game.id ? selected.ref : null}
-          />
-        );
-      })
+      nothingMatches ? (
+        <div className="backlog-nomatch" role="status">
+          <p>{search ? `Nothing matches “${search}”` : 'Nothing matches these filters'}</p>
+          <Btn size="sm" onClick={clearFilters}>
+            Clear
+          </Btn>
+        </div>
+      ) : (
+        games.map((game) => {
+          const presetKey = presetKeyOf(game);
+          return (
+            <GameTreeView
+              key={game.id}
+              game={game}
+              tree={trees.get(game.id)!}
+              view={gameViews.get(game.id)!}
+              presetKey={presetKey}
+              catalog={presetKey ? catalogs[presetKey]?.quests : undefined}
+              color={inkOf(game)}
+              showName={!scopedGame}
+              customQuests={customQuests}
+              onJumpRef={jumpTo}
+              now={now}
+              onTick={tickRow}
+              onToggle={toggle}
+              onZoom={zoomTo}
+              onOpen={select}
+              selectedRef={selected?.gameId === game.id ? selected.ref : null}
+              focusRef={treeFocus?.gameId === game.id ? treeFocus.ref : null}
+              onFocusHandled={clearTreeFocus}
+            />
+          );
+        })
+      )
     ) : preset === 'achievements' ? (
-      <Suspense fallback={null}>
+      <Suspense
+        fallback={
+          <div className="backlog-skeleton" role="status" aria-label="Loading achievements">
+            <span />
+            <span />
+            <span />
+          </div>
+        }
+      >
         <AchievementsView
           games={games}
           scopedGame={scopedGame}
@@ -582,7 +830,8 @@ export function BacklogPage({
         games={games}
         events={events}
         now={now}
-        onOpen={(gameId, ref) => select(gameId, ref)}
+        inkOf={inkOf}
+        onOpen={select}
         refOf={(event) => {
           const tree = trees.get(event.gameId);
           for (const node of tree?.nodesByRef.values() ?? []) if (node.eventId === event.id) return node.ref;
@@ -590,6 +839,42 @@ export function BacklogPage({
         }}
       />
     );
+
+  const achSelect = (className?: string) => (
+    <Select
+      aria-label="Tree achievements"
+      className={className}
+      value={achMode}
+      onChange={(event) => setView({ achMode: event.target.value as TreeAchMode })}
+    >
+      <option value="missable">Missable</option>
+      <option value="all">All</option>
+      <option value="only">Only</option>
+      <option value="off">Off</option>
+    </Select>
+  );
+  const filterToggles = (
+    <>
+      <Btn
+        kind="quiet"
+        size="md"
+        className="backlog-filter"
+        aria-pressed={hideDone}
+        onClick={() => setView((current) => ({ hideDone: !current.hideDone }))}
+      >
+        Hide done
+      </Btn>
+      <Btn
+        kind="quiet"
+        size="md"
+        className="backlog-filter"
+        aria-pressed={newOnly}
+        onClick={() => setView((current) => ({ newOnly: !current.newOnly }))}
+      >
+        New this patch
+      </Btn>
+    </>
+  );
 
   return (
     <Page className="backlog" data-preset={preset}>
@@ -619,9 +904,9 @@ export function BacklogPage({
       {preset === 'all' &&
         (phone ? (
           <div className="backlog-phone-tools" role="region" aria-label="Backlog filters">
-            <input
-              type="search"
-              className="backlog-search backlog-phone-search"
+            <SearchInput
+              ref={searchRef}
+              containerClassName="backlog-phone-search"
               placeholder="Search backlog"
               aria-label="Search the backlog"
               value={query}
@@ -637,11 +922,12 @@ export function BacklogPage({
             </Btn>
             <Sheet open={filtersOpen} onClose={() => setFiltersOpen(false)} title="Backlog filters">
               <div className="backlog-filter-sheet">
-                <label className="backlog-catchup-step">
-                  <span className="backlog-catchup-label">Lane</span>
-                  <select
+                <div className="backlog-catchup-step">
+                  <span className="backlog-catchup-label" aria-hidden>
+                    Lane
+                  </span>
+                  <Select
                     aria-label="Lanes"
-                    className="backlog-toggle backlog-select"
                     value={lane}
                     onChange={(event) => chooseLane(event.target.value as LaneFilter)}
                   >
@@ -650,40 +936,15 @@ export function BacklogPage({
                         {opt.label}
                       </option>
                     ))}
-                  </select>
-                </label>
-                <div className="backlog-filter-toggles">
-                  <button
-                    type="button"
-                    className="backlog-toggle"
-                    aria-pressed={hideDone}
-                    onClick={() => setHideDone((value) => !value)}
-                  >
-                    Hide done
-                  </button>
-                  <button
-                    type="button"
-                    className="backlog-toggle"
-                    aria-pressed={newOnly}
-                    onClick={() => setNewOnly((value) => !value)}
-                  >
-                    New this patch
-                  </button>
+                  </Select>
                 </div>
-                <label className="backlog-catchup-step">
-                  <span className="backlog-catchup-label">Achievements</span>
-                  <select
-                    aria-label="Tree achievements"
-                    className="backlog-toggle backlog-select"
-                    value={achMode}
-                    onChange={(event) => setAchMode(event.target.value as TreeAchMode)}
-                  >
-                    <option value="missable">🏆 Missable</option>
-                    <option value="all">🏆 All</option>
-                    <option value="only">🏆 Only</option>
-                    <option value="off">🏆 Off</option>
-                  </select>
-                </label>
+                <div className="backlog-filter-toggles">{filterToggles}</div>
+                <div className="backlog-catchup-step">
+                  <span className="backlog-catchup-label" aria-hidden>
+                    Achievements
+                  </span>
+                  {achSelect()}
+                </div>
               </div>
             </Sheet>
           </div>
@@ -691,44 +952,21 @@ export function BacklogPage({
           <Toolbar
             label="Backlog filters"
             sticky
+            className="backlog-toolbar"
             filters={<Segmented ariaLabel="Lanes" options={laneOptions} value={lane} onChange={chooseLane} />}
             trailing={
               <>
-                <input
-                  type="search"
-                  className="backlog-search"
+                <SearchInput
+                  ref={searchRef}
+                  containerClassName="backlog-search"
                   placeholder="Search the backlog"
                   aria-label="Search the backlog"
+                  aria-keyshortcuts="/"
                   value={query}
                   onChange={(event) => setQuery(event.target.value)}
                 />
-                <button
-                  type="button"
-                  className="backlog-toggle"
-                  aria-pressed={hideDone}
-                  onClick={() => setHideDone((value) => !value)}
-                >
-                  Hide done
-                </button>
-                <button
-                  type="button"
-                  className="backlog-toggle"
-                  aria-pressed={newOnly}
-                  onClick={() => setNewOnly((value) => !value)}
-                >
-                  New this patch
-                </button>
-                <select
-                  aria-label="Tree achievements"
-                  className="backlog-toggle backlog-select"
-                  value={achMode}
-                  onChange={(event) => setAchMode(event.target.value as TreeAchMode)}
-                >
-                  <option value="missable">🏆 Missable</option>
-                  <option value="all">🏆 All</option>
-                  <option value="only">🏆 Only</option>
-                  <option value="off">🏆 Off</option>
-                </select>
+                {filterToggles}
+                {achSelect('backlog-ach-select')}
               </>
             }
           />
@@ -763,7 +1001,9 @@ export function BacklogPage({
               )}
             </section>
           )}
-          {body}
+          <div key={preset} className="backlog-body" data-direction={entered.direction || undefined}>
+            {body}
+          </div>
         </div>
         {wide && preset !== 'achievements' && (
           <aside className="backlog-peek" aria-label="Details">
@@ -772,8 +1012,8 @@ export function BacklogPage({
         )}
       </div>
       {!wide && preset !== 'achievements' && (
-        <Sheet open={Boolean(peek)} onClose={() => setSelected(null)} title={selectedNode?.title ?? 'Note'}>
-          {peek}
+        <Sheet open={Boolean(peek)} onClose={() => setSelected(null)} title={sheetNode?.title ?? 'Note'}>
+          {sheetPeek}
         </Sheet>
       )}
       <Toast open={notice != null} id={notice ?? undefined} onDismiss={() => setNotice(null)}>
@@ -789,186 +1029,153 @@ const EMPTY: ReadonlySet<string> = new Set();
 function GameTreeView({
   game,
   tree,
+  view,
   presetKey = null,
   catalog,
-  linkIndex,
-  achMode = 'missable',
+  color,
   showName,
-  lane,
-  search,
-  hideDone,
-  newOnly = false,
-  rowContext,
-  customQuests = [],
+  customQuests,
   onJumpRef,
-  expanded,
-  zoomRef,
   now,
   onTick,
   onToggle,
   onZoom,
   onOpen,
   selectedRef,
+  focusRef,
+  onFocusHandled,
 }: {
   game: Game;
   tree: GameTree;
+  view: GameView;
   presetKey?: string | null;
   /** The game's quest catalog, once loaded: catch-up and the first-run card need it. */
   catalog?: readonly CatalogQuest[];
-  linkIndex?: LinkIndex | null;
-  achMode?: TreeAchMode;
+  /** The game's ink on this ground, for its ticks. */
+  color: string;
   showName: boolean;
-  lane: LaneFilter;
-  search: string;
-  hideDone: boolean;
-  newOnly?: boolean;
-  rowContext?: RowContext;
-  customQuests?: readonly CustomQuest[];
+  customQuests: readonly CustomQuest[];
   onJumpRef?: (ref: string) => void;
-  expanded: ReadonlySet<string>;
-  zoomRef: string | null;
   now: number;
-  onTick: (ref: string) => void;
-  onToggle: (ref: string) => void;
-  onZoom: (ref: string | null) => void;
-  onOpen: (ref: string) => void;
+  onTick: (gameId: string, ref: string) => void;
+  onToggle: (gameId: string, ref: string) => void;
+  onZoom: (gameId: string, ref: string | null, focusRef?: string) => void;
+  onOpen: (gameId: string, ref: string) => void;
   selectedRef?: string | null;
+  focusRef?: string | null;
+  onFocusHandled?: () => void;
 }) {
-  const zoomed = zoomRef ? tree.nodesByRef.get(zoomRef) : undefined;
+  const gameId = game.id;
   const questMarks = useApp((store) => store.state.questMarks);
-  const dismissed = useUI((ui) => ui.storyCatchUpDismissed[game.id] === true);
+  const dismissed = useUI((ui) => ui.storyCatchUpDismissed[gameId] === true);
   const hasCatalog = Boolean(catalog?.length);
   // First run on a tree game: nothing of its story marked yet, and the card not skipped.
   const firstRun = useMemo(
-    () => isAchievementGame(presetKey) && hasCatalog && !dismissed && !storyHasAnyMark(catalog!, questMarks, game.id),
-    [presetKey, hasCatalog, catalog, dismissed, questMarks, game.id],
+    () => isAchievementGame(presetKey) && hasCatalog && !dismissed && !storyHasAnyMark(catalog!, questMarks, gameId),
+    [presetKey, hasCatalog, catalog, dismissed, questMarks, gameId],
   );
   const activeNow = tree.activeNow.map((item) => ({
     id: item.ref,
     label: item.title,
     detail: item.end > now ? `ends in ${fmtDur(item.end - now)}` : undefined,
   }));
-  const markState = (ref: string, title: string, state: 'partial' | 'skipped') => {
-    const undo = useApp.getState().dispatchAction({ kind: 'track.mark', gameId: game.id, ref, state });
-    if (undo)
-      useUI
-        .getState()
-        .showUndo(`${title} ${state === 'partial' ? 'marked partial' : 'skipped'}`, () =>
-          useApp.getState().dispatchAction(undo),
-        );
-  };
-  const getRowMenu = (row: TreeListRow): ContextMenuEntry[] | null => {
-    const node = tree.nodesByRef.get(row.ref);
-    if (!node) return null;
-    const items: ContextMenuEntry[] = [];
-    if (node.checkable) {
-      items.push({
-        id: 'tick',
-        label: row.status === 'done' || row.status === 'skipped' ? 'Reopen' : 'Mark done',
-        onSelect: () => onTick(row.ref),
-      });
-    }
-    if (node.kind !== 'lane' && node.kind !== 'event' && (node.checkable || row.derived === 'quest')) {
-      if (row.status !== 'partial') {
-        items.push({ id: 'partial', label: 'Mark partial', onSelect: () => markState(row.ref, node.title, 'partial') });
-      }
-      if (row.status !== 'skipped') {
-        items.push({ id: 'skip', label: 'Skip', onSelect: () => markState(row.ref, node.title, 'skipped') });
-      }
-    }
-    if (row.hasChildren) {
-      items.push(
-        { id: 'expand', label: row.expanded ? 'Collapse' : 'Expand', onSelect: () => onToggle(row.ref) },
-        { id: 'zoom', label: 'Zoom in', onSelect: () => onZoom(row.ref) },
-      );
-    }
-    if (node.kind !== 'lane') {
-      items.push({ id: 'details', label: 'Open details', onSelect: () => onOpen(row.ref) });
-    }
-    if (row.lockedBy?.[0]) {
-      const lock = row.lockedBy[0];
-      items.push({ id: 'lock', label: `Go to ${lock.title}`, onSelect: () => onJumpRef?.(lock.ref) });
-    }
-    if (row.related?.[0]) {
-      const rel = row.related[0];
-      items.push({
-        id: 'related',
-        label: `Open related ${rel.kind === 'event' ? 'event' : 'quest'}`,
-        onSelect: () => onJumpRef?.(rel.ref),
-      });
-    }
-    if (row.ref.startsWith('my:')) {
-      const quest = customQuests.find((q) => `my:${q.id}` === row.ref && !q.deleted);
-      if (quest) {
-        items.push({ kind: 'separator', id: 'sep-custom' });
-        if (quest.parentRef || tree.looseEnds.includes(node)) {
-          items.push({ id: 'story', label: 'Move to Story', onSelect: () => moveToStory([row.ref]) });
-        }
+  // Stable across renders that change nothing of this game, so unchanged rows skip their render.
+  const handleTick = useCallback((row: TreeListRow) => onTick(gameId, row.ref), [onTick, gameId]);
+  const handleToggle = useCallback((row: TreeListRow) => onToggle(gameId, row.ref), [onToggle, gameId]);
+  const handleZoom = useCallback((ref: string | null, focus?: string) => onZoom(gameId, ref, focus), [onZoom, gameId]);
+  const handleOpen = useCallback((row: TreeListRow) => onOpen(gameId, row.ref), [onOpen, gameId]);
+  const getRowMenu = useCallback(
+    (row: TreeListRow): ContextMenuEntry[] | null => {
+      const node = tree.nodesByRef.get(row.ref);
+      if (!node) return null;
+      const markState = (state: 'partial' | 'skipped') => {
+        const undo = useApp.getState().dispatchAction({ kind: 'track.mark', gameId, ref: row.ref, state });
+        if (undo)
+          useUI
+            .getState()
+            .showUndo(`${node.title} ${state === 'partial' ? 'marked partial' : 'skipped'}`, () =>
+              useApp.getState().dispatchAction(undo),
+            );
+      };
+      const items: ContextMenuEntry[] = [];
+      if (node.checkable) {
         items.push({
-          id: 'delete',
-          label: 'Delete',
-          tone: 'danger',
-          onSelect: () => withUndo(`Deleted ${node.title}`, () => useApp.getState().deleteCustomQuest(quest.id)),
+          id: 'tick',
+          label: row.status === 'done' || row.status === 'skipped' ? 'Reopen' : 'Mark done',
+          onSelect: () => onTick(gameId, row.ref),
         });
       }
-    }
-    return items.length ? items : null;
-  };
+      if (node.kind !== 'lane' && node.kind !== 'event' && (node.checkable || row.derived === 'quest')) {
+        if (row.status !== 'partial') {
+          items.push({ id: 'partial', label: 'Mark partial', onSelect: () => markState('partial') });
+        }
+        if (row.status !== 'skipped') {
+          items.push({ id: 'skip', label: 'Skip', onSelect: () => markState('skipped') });
+        }
+      }
+      if (row.hasChildren) {
+        items.push(
+          { id: 'expand', label: row.expanded ? 'Collapse' : 'Expand', onSelect: () => onToggle(gameId, row.ref) },
+          { id: 'zoom', label: 'Zoom in', onSelect: () => onZoom(gameId, row.ref) },
+        );
+      }
+      if (node.kind !== 'lane') {
+        items.push({ id: 'details', label: 'Open details', onSelect: () => onOpen(gameId, row.ref) });
+      }
+      if (row.lockedBy?.[0]) {
+        const lock = row.lockedBy[0];
+        items.push({ id: 'lock', label: `Go to ${lock.title}`, onSelect: () => onJumpRef?.(lock.ref) });
+      }
+      if (row.related?.[0]) {
+        const rel = row.related[0];
+        items.push({
+          id: 'related',
+          label: `Open related ${rel.kind === 'event' ? 'event' : 'quest'}`,
+          onSelect: () => onJumpRef?.(rel.ref),
+        });
+      }
+      if (row.ref.startsWith('my:')) {
+        const quest = customQuests.find((q) => `my:${q.id}` === row.ref && !q.deleted);
+        if (quest) {
+          items.push({ kind: 'separator', id: 'sep-custom' });
+          if (quest.parentRef || tree.looseEnds.includes(node)) {
+            items.push({ id: 'story', label: 'Move to Story', onSelect: () => moveToStory([row.ref]) });
+          }
+          items.push({
+            id: 'delete',
+            label: 'Delete',
+            tone: 'danger',
+            onSelect: () => withUndo(`Deleted ${node.title}`, () => useApp.getState().deleteCustomQuest(quest.id)),
+          });
+        }
+      }
+      return items.length ? items : null;
+    },
+    [tree, customQuests, gameId, onTick, onToggle, onZoom, onOpen, onJumpRef],
+  );
   const handlers = {
-    onTick: (row: TreeListRow) => onTick(row.ref),
-    onToggleExpand: (row: TreeListRow) => onToggle(row.ref),
-    onZoom,
-    onOpen: (row: TreeListRow) => onOpen(row.ref),
+    onTick: handleTick,
+    onToggleExpand: handleToggle,
+    onZoom: handleZoom,
+    onOpen: handleOpen,
     onJumpRef,
     selectedRef,
+    focusRef,
+    onFocusHandled,
     getRowMenu,
+    color,
   };
-  const formerly = (ref: string) =>
-    customQuests.find((quest) => `my:${quest.id}` === ref && !quest.deleted)?.parentTitle;
-  const onlyWithAch = useMemo(
-    () =>
-      achMode === 'only' && linkIndex ? (node: TreeNode) => Boolean(achCountsFor(node, linkIndex)?.[0]) : undefined,
-    [achMode, linkIndex],
-  );
-  const lanes = tree.lanes.filter((item) => lane === 'all' || item.lane === lane);
-  const sections = zoomed
+  const sections = view.zoomed
     ? [
-        (() => {
-          const view = flattenVisibleTree(tree, {
-            expanded,
-            zoomRef,
-            hideDone,
-            search,
-            newOnly,
-            now,
-            only: onlyWithAch,
-          });
-          const crumbs: TreeCrumb[] = [
-            { ref: null, label: game.short || game.name },
-            ...view.breadcrumbs.map((crumb) => ({ ref: crumb.ref, label: crumb.title })),
-          ];
-          return (
-            <TreeList
-              key="zoom"
-              label={`${zoomed.title} in ${game.name}`}
-              rows={view.rows.map((row) => listRow(tree, row, now, rowContext, linkIndex, achMode))}
-              breadcrumbs={crumbs}
-              color={game.color}
-              {...handlers}
-            />
-          );
-        })(),
+        <TreeList
+          key="zoom"
+          label={`${view.zoomed.title} in ${game.name}`}
+          rows={view.zoomed.rows}
+          breadcrumbs={view.zoomed.crumbs}
+          {...handlers}
+        />,
       ]
-    : lanes.map((item) => {
-        const view = flattenVisibleTree(tree, {
-          expanded,
-          lane: item.lane,
-          hideDone,
-          search,
-          newOnly,
-          now,
-          only: onlyWithAch,
-        });
+    : view.lanes.map(({ lane: item, rows, open }) => {
         const chips = item.lane === 'events' ? activeNow : [];
         const action =
           item.lane === 'story' ? (
@@ -978,36 +1185,30 @@ function GameTreeView({
                 label={`Add to Story in ${game.name}`}
                 buttonLabel="+ Add"
                 placeholder="Quest or task title"
-                onAdd={(title) => addCustomNode(game.id, title)}
+                onAdd={(title) => addCustomNode(gameId, title)}
               />
             </div>
           ) : item.lane === 'events' ? (
-            <Btn size="sm" onClick={() => useUI.getState().openSheet({ kind: 'event', gameId: game.id })}>
+            <Btn size="sm" onClick={() => useUI.getState().openSheet({ kind: 'event', gameId })}>
               + Event
             </Btn>
           ) : undefined;
-        if (!view.rows.length && !chips.length && !action) return null;
+        if (!rows.length && !chips.length && !action) return null;
         return (
           <Section
             key={item.ref}
             level={showName ? 3 : 2}
             title={item.title}
-            count={item.counts.total - item.counts.done}
+            count={open}
             className="backlog-lane"
             action={action}
           >
             {item.lane === 'story' && firstRun && <StoryStartCard game={game} catalog={catalog!} />}
-            <TreeList
-              label={`${item.title} in ${game.name}`}
-              rows={view.rows.map((row) => listRow(tree, row, now, rowContext, linkIndex, achMode))}
-              activeNow={chips}
-              color={game.color}
-              {...handlers}
-            />
+            <TreeList label={`${item.title} in ${game.name}`} rows={rows} activeNow={chips} {...handlers} />
           </Section>
         );
       });
-  const loose = !zoomed && tree.looseEnds.length > 0 && lane === 'all' && (
+  const loose = view.loose.length > 0 && (
     <Section
       level={showName ? 3 : 2}
       title="Loose ends"
@@ -1020,12 +1221,7 @@ function GameTreeView({
         </Btn>
       }
     >
-      <TreeList
-        label={`Loose ends in ${game.name}`}
-        rows={looseRows(tree, expanded, now, formerly, rowContext)}
-        color={game.color}
-        {...handlers}
-      />
+      <TreeList label={`Loose ends in ${game.name}`} rows={view.loose} {...handlers} />
     </Section>
   );
   const content = (
@@ -1046,21 +1242,32 @@ function GameTreeView({
 function DeadlineRow({
   event,
   game,
+  color,
   showGame,
   now,
+  tz,
+  morning,
+  leaving,
   onOpen,
   onToggleDone,
   onEdit,
 }: {
   event: GameEvent;
   game: Game;
+  color: string;
   showGame: boolean;
   now: number;
+  tz: string;
+  morning: number;
+  /** Ticked a moment ago: fading out once its check lands. */
+  leaving: boolean;
   onOpen: () => void;
   onToggleDone: () => void;
   onEdit: () => void;
 }) {
-  const left = event.end - now;
+  // A small-hours end counts down to the night before, the last chance to play it.
+  const end = shownEnd(event.end, now, tz, morning);
+  const left = Math.max(0, end - now);
   const menu = useContextMenu<HTMLDivElement>(() => ({
     label: event.name,
     items: [
@@ -1071,7 +1278,7 @@ function DeadlineRow({
     ],
   }));
   return (
-    <div role="listitem">
+    <div role="listitem" className="backlog-deadline" data-leaving={leaving || undefined} inert={leaving || undefined}>
       <Row
         data-event-id={event.id}
         title={event.name}
@@ -1080,21 +1287,32 @@ function DeadlineRow({
         {...menu}
         leading={
           <button type="button" className="backlog-tick" aria-label={`Mark ${event.name} done`} onClick={onToggleDone}>
-            <Tick color={game.color} checked={false} fraction={event.partsDone ? 0.5 : undefined} checkEnter="auto" />
+            <Tick
+              color={color}
+              checked={leaving}
+              fraction={!leaving && event.partsDone ? 0.5 : undefined}
+              checkEnter="auto"
+            />
           </button>
         }
-        trailing={<Pill variant={deadline(left)?.tone ?? 'neutral'}>{fmtDur(left)}</Pill>}
+        trailing={
+          <Pill variant={deadline(left)?.tone ?? 'neutral'}>
+            {end < event.end && <NightMark at={event.end} tz={tz} />}
+            {fmtDur(left)}
+          </Pill>
+        }
       />
     </div>
   );
 }
 
-/** Open timed events: the next 14 days by deadline ('ending-soon') or grouped by day ('deadline'). */
+/** Open timed events: the next 14 days by deadline ('ending-soon') or grouped by play day ('deadline'). */
 function DeadlineList({
   mode,
   games,
   events,
   now,
+  inkOf,
   onOpen,
   refOf,
 }: {
@@ -1102,10 +1320,54 @@ function DeadlineList({
   games: readonly Game[];
   events: readonly GameEvent[];
   now: number;
+  inkOf: (game: Game) => string;
   onOpen: (gameId: string, ref: string) => void;
   refOf: (event: GameEvent) => string;
 }) {
   const toggleEventDone = useApp((store) => store.toggleEventDone);
+  const settings = useApp((store) => store.state.settings);
+  const localTz = settings.localTz;
+  const morning = morningOf(settings);
+  const listRef = useRef<HTMLDivElement>(null);
+  /** Rows ticked a moment ago, still drawn while they leave. */
+  const [leaving, setLeaving] = useState<ReadonlySet<string>>(EMPTY);
+  const timers = useRef(new Map<string, number>());
+  useEffect(() => {
+    const pending = timers.current;
+    return () => pending.forEach((timer) => window.clearTimeout(timer));
+  }, []);
+  const settle = useCallback((id: string) => {
+    window.clearTimeout(timers.current.get(id));
+    timers.current.delete(id);
+    setLeaving((current) => {
+      if (!current.has(id)) return current;
+      const next = new Set(current);
+      next.delete(id);
+      return next;
+    });
+  }, []);
+  // Undo during the beat brings the row back: its timer and its fade go with it.
+  useEffect(() => {
+    for (const id of leaving) if (events.find((event) => event.id === id)?.done !== true) settle(id);
+  }, [events, leaving, settle]);
+  const complete = (event: GameEvent) => {
+    // Focus leaves the row before it fades: the next tick, else the one before, else the list.
+    const list = listRef.current;
+    const row = list?.querySelector<HTMLElement>(`[data-event-id="${CSS.escape(event.id)}"]`);
+    if (list && row?.contains(document.activeElement)) {
+      const ticks = [...list.querySelectorAll<HTMLElement>('.backlog-deadline:not([data-leaving]) .backlog-tick')];
+      const at = ticks.findIndex((tick) => row.contains(tick));
+      (ticks[at + 1] ?? ticks[at - 1] ?? list).focus({ preventScroll: true });
+    }
+    withUndo(`${event.name} done`, () => toggleEventDone(event.id));
+    if (prefersReducedMotion()) return;
+    window.clearTimeout(timers.current.get(event.id));
+    setLeaving((current) => new Set(current).add(event.id));
+    timers.current.set(
+      event.id,
+      window.setTimeout(() => settle(event.id), (duration[1] + duration[2]) * 1000 + 40),
+    );
+  };
   const byId = new Map(games.map((game) => [game.id, game]));
   const open = events
     .filter(
@@ -1113,7 +1375,7 @@ function DeadlineList({
         !event.deleted &&
         byId.has(event.gameId) &&
         !NOT_TODO.has(event.type) &&
-        event.done !== true &&
+        (event.done !== true || leaving.has(event.id)) &&
         event.end > now &&
         (mode === 'deadline' || (event.start <= now && event.end - now <= ENDING_SOON_MS)),
     )
@@ -1124,40 +1386,54 @@ function DeadlineList({
         {mode === 'ending-soon' ? 'Nothing ends in the next 14 days.' : 'No open deadlines.'}
       </p>
     );
-  const row = (event: GameEvent) => (
-    <DeadlineRow
-      key={event.id}
-      event={event}
-      game={byId.get(event.gameId)!}
-      showGame={games.length > 1}
-      now={now}
-      onOpen={() => onOpen(event.gameId, refOf(event))}
-      onToggleDone={() => toggleEventDone(event.id)}
-      onEdit={() => useUI.getState().openSheet({ kind: 'event', gameId: event.gameId, eventId: event.id })}
-    />
-  );
+  const row = (event: GameEvent) => {
+    const game = byId.get(event.gameId)!;
+    return (
+      <DeadlineRow
+        key={event.id}
+        event={event}
+        game={game}
+        color={inkOf(game)}
+        showGame={games.length > 1}
+        now={now}
+        tz={localTz}
+        morning={morning}
+        leaving={leaving.has(event.id)}
+        onOpen={() => onOpen(event.gameId, refOf(event))}
+        onToggleDone={() => complete(event)}
+        onEdit={() => useUI.getState().openSheet({ kind: 'event', gameId: event.gameId, eventId: event.id })}
+      />
+    );
+  };
   if (mode === 'ending-soon')
     return (
-      <div role="list" aria-label="Ending soon">
+      <div ref={listRef} tabIndex={-1} role="list" aria-label="Ending soon" className="backlog-deadlines">
         {open.map(row)}
       </div>
     );
+  // Grouped by the last day it can be played: a 04:00 end belongs to the night before.
   const days = new Map<string, GameEvent[]>();
-  const format = new Intl.DateTimeFormat(undefined, { weekday: 'short', day: 'numeric', month: 'short' });
   for (const event of open) {
-    const label = format.format(event.end);
-    days.set(label, [...(days.get(label) ?? []), event]);
+    const day = lastPlayDay(event.end, now, localTz, morning).toISODate()!;
+    days.set(day, [...(days.get(day) ?? []), event]);
   }
   return (
-    <>
-      {[...days].map(([label, list]) => (
-        <Section key={label} level={2} title={label} count={list.length} className="backlog-day">
-          <div role="list" aria-label={label}>
-            {list.map(row)}
-          </div>
-        </Section>
-      ))}
-    </>
+    <div ref={listRef} tabIndex={-1} className="backlog-deadlines">
+      {[...days].map(([day, list]) => {
+        const label = DateTime.fromISO(day, { zone: localTz }).toLocaleString({
+          weekday: 'short',
+          day: 'numeric',
+          month: 'short',
+        });
+        return (
+          <Section key={day} level={2} title={label} count={list.length} className="backlog-day">
+            <div role="list" aria-label={label}>
+              {list.map(row)}
+            </div>
+          </Section>
+        );
+      })}
+    </div>
   );
 }
 
@@ -1212,6 +1488,11 @@ function LooseNotes({
         <NoteColumns
           label="Loose notes"
           min={compact ? 240 : 288}
+          frozen={editing !== null}
+          releaseKey={shown
+            .filter((note) => note.pinned)
+            .map((note) => note.id)
+            .join(',')}
           items={shown.map((note) => ({
             key: note.id,
             node: (
@@ -1276,12 +1557,40 @@ const moveToStory = (refs: readonly string[]) =>
 // ── Catch-up ─────────────────────────────────────────────────────────────
 
 /**
+ * A Select inside a Popover draws its list outside the panel, so a press on an
+ * option (or Escape to close the list) reads to the Popover as leaving it. While
+ * a Select in `panel` is open, the Popover stays.
+ */
+function useSelectInPopover(setOpen: (open: boolean) => void) {
+  const [panel, setPanel] = useState<HTMLDivElement | null>(null);
+  const escaping = useRef(false);
+  useEffect(() => {
+    if (!panel) return;
+    const onKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== 'Escape' || !panel.querySelector('[aria-expanded="true"]')) return;
+      escaping.current = true;
+      window.setTimeout(() => {
+        escaping.current = false;
+      });
+    };
+    window.addEventListener('keydown', onKey, true);
+    return () => window.removeEventListener('keydown', onKey, true);
+  }, [panel]);
+  const onOpenChange = (next: boolean) => {
+    if (!next && (escaping.current || panel?.querySelector('[aria-expanded="true"]'))) return;
+    setOpen(next);
+  };
+  return { panelRef: setPanel, onOpenChange };
+}
+
+/**
  * "Catch up…" on the Story lane: everything before a version, or a whole
  * series or region, each one quest-level mark per quest in one bulk write.
  */
 function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest[] }) {
   const id = useId();
   const [open, setOpen] = useState(false);
+  const { panelRef, onOpenChange } = useSelectInPopover(setOpen);
   const questMarks = useApp((store) => store.state.questMarks);
   const versions = useMemo(() => catalogVersions(catalog), [catalog]);
   const series = useMemo(() => catalogSeries(catalog), [catalog]);
@@ -1308,7 +1617,7 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
     <Popover
       label={`Catch up ${game.name}`}
       open={open}
-      onOpenChange={setOpen}
+      onOpenChange={onOpenChange}
       align="end"
       trigger={(props) => (
         <Btn size="sm" {...props}>
@@ -1316,16 +1625,17 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
         </Btn>
       )}
     >
-      <div className="backlog-catchup">
+      <div ref={panelRef} className="backlog-catchup">
         {versions.length > 0 && (
           <div className="backlog-catchup-step" role="group" aria-labelledby={`${id}-version`}>
             <label id={`${id}-version`} htmlFor={`${id}-version-select`} className="backlog-catchup-label">
               Everything before version
             </label>
             <div className="backlog-add">
-              <select
+              <Select
                 id={`${id}-version-select`}
-                className="backlog-toggle backlog-select"
+                aria-labelledby={`${id}-version`}
+                className="backlog-select"
                 value={version}
                 onChange={(event) => setVersion(event.target.value)}
               >
@@ -1334,7 +1644,7 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
                     {value}
                   </option>
                 ))}
-              </select>
+              </Select>
               <span className="backlog-catchup-count numeral" aria-live="polite">
                 {plural(beforeCount, 'unfinished quest', 'unfinished quests')}
               </span>
@@ -1350,9 +1660,10 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
               By series or region
             </label>
             <div className="backlog-add">
-              <select
+              <Select
                 id={`${id}-group-select`}
-                className="backlog-toggle backlog-select"
+                aria-labelledby={`${id}-group`}
+                className="backlog-select"
                 value={group}
                 onChange={(event) => setGroup(event.target.value)}
               >
@@ -1374,7 +1685,7 @@ function CatchUp({ game, catalog }: { game: Game; catalog: readonly CatalogQuest
                     ))}
                   </optgroup>
                 )}
-              </select>
+              </Select>
               <span className="backlog-catchup-count numeral" aria-live="polite">
                 {plural(groupCount, 'unfinished quest', 'unfinished quests')}
               </span>
@@ -1415,12 +1726,13 @@ function StoryStartCard({ game, catalog }: { game: Game; catalog: readonly Catal
       </p>
       {acts.length > 0 && (
         <div className="backlog-add backlog-start-pick">
-          <label htmlFor={`${id}-act`} className="backlog-catchup-label">
+          <label id={`${id}-act-label`} htmlFor={`${id}-act`} className="backlog-catchup-label">
             Last finished act
           </label>
-          <select
+          <Select
             id={`${id}-act`}
-            className="backlog-toggle backlog-select"
+            aria-labelledby={`${id}-act-label`}
+            className="backlog-select"
             value={picked}
             onChange={(event) => setPicked(event.target.value)}
           >
@@ -1429,7 +1741,7 @@ function StoryStartCard({ game, catalog }: { game: Game; catalog: readonly Catal
                 {quest.series && quest.series !== quest.title ? `${quest.series} · ${quest.title}` : quest.title}
               </option>
             ))}
-          </select>
+          </Select>
           <Btn size="sm" kind="primary" disabled={!picked} onClick={markUpTo}>
             Mark up to here
           </Btn>
@@ -1479,7 +1791,7 @@ function DerivedVia({
       trigger={(props) => (
         <Btn size="sm" className="backlog-via" {...props}>
           <span className="ws-tree-derived" aria-hidden>
-            ✓
+            <CheckIcon />
           </span>
           Done via {via.title}
         </Btn>
@@ -1543,10 +1855,10 @@ function QuickAdd({
           setOpen(false);
         }}
       >
-        <input
+        <TextInput
           // A form that just opened is for typing into.
           autoFocus
-          className="backlog-search backlog-add-input"
+          className="backlog-add-input"
           aria-label={placeholder}
           placeholder={placeholder}
           value={title}
@@ -1595,10 +1907,9 @@ function MoveUnder({ tree, node }: { tree: GameTree; node: TreeNode }) {
       )}
     >
       <div className="backlog-add backlog-add-column">
-        <input
+        <SearchInput
           autoFocus
-          type="search"
-          className="backlog-search backlog-add-input"
+          containerClassName="backlog-add-input"
           aria-label="Find a parent"
           placeholder="Find a parent"
           value={query}
@@ -1608,16 +1919,17 @@ function MoveUnder({ tree, node }: { tree: GameTree; node: TreeNode }) {
           <ul className="backlog-add-options" aria-label="Parents">
             {options.map((item) => (
               <li key={item.ref}>
-                <button
-                  type="button"
-                  className="backlog-toggle"
+                <Btn
+                  kind="quiet"
+                  size="sm"
+                  className="backlog-add-option"
                   onClick={() => {
                     moveCustom([node.ref], item, `Moved under ${item.title}`);
                     setOpen(false);
                   }}
                 >
                   {item.title}
-                </button>
+                </Btn>
               </li>
             ))}
           </ul>

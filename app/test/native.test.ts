@@ -9,6 +9,7 @@ const native = vi.hoisted(() => ({
   scan: vi.fn(),
   flush: vi.fn().mockResolvedValue(undefined),
   close: vi.fn(),
+  today: vi.fn(),
 }));
 vi.mock('@capacitor/core', () => ({
   Capacitor: { isNativePlatform: () => true },
@@ -23,7 +24,7 @@ vi.mock('@capacitor/app', () => ({
     exitApp: native.exit,
   },
 }));
-vi.mock('../src/workspace-navigation', () => ({ closeWorkspace: native.close }));
+vi.mock('../src/workspace-navigation', () => ({ closeWorkspace: native.close, goToToday: native.today }));
 vi.mock('../src/store', () => ({ flushPersist: native.flush }));
 
 beforeAll(async () => initNative());
@@ -47,14 +48,29 @@ describe('Android back navigation', () => {
     expect(native.exit).not.toHaveBeenCalled();
   });
 
-  it('clears the game, then returns to Today, before exiting', async () => {
-    useUI.setState({ focusedGameId: 'game', tab: 'timeline' });
-    native.close.mockImplementationOnce(() => useUI.getState().setFocusedGameId(null));
+  it('leaves a game page for Today, before exiting', async () => {
+    useUI.setState({ focusedGameId: 'game', tab: 'home' });
+    native.close.mockImplementationOnce(() => {
+      useUI.getState().setFocusedGameId(null);
+      useUI.getState().setTab('today');
+    });
     native.back?.();
     expect(native.close).toHaveBeenCalledOnce();
-    expect(useUI.getState().focusedGameId).toBeNull();
+    expect(useUI.getState()).toMatchObject({ tab: 'today', focusedGameId: null });
     expect(native.exit).not.toHaveBeenCalled();
     native.back?.();
+    await vi.waitFor(() => expect(native.exit).toHaveBeenCalledOnce());
+  });
+
+  it('goes from a game, then Calendar, to Today in one press', async () => {
+    useUI.setState({ focusedGameId: 'game', lastGameId: 'game', tab: 'home' });
+    useUI.getState().setTab('timeline');
+    // Leaving the game's page closes it but remembers it.
+    expect(useUI.getState()).toMatchObject({ focusedGameId: null, lastGameId: 'game' });
+    native.today.mockImplementationOnce(() => useUI.getState().setTab('today'));
+    native.back?.();
+    expect(native.today).toHaveBeenCalledOnce();
+    expect(native.close).not.toHaveBeenCalled();
     expect(useUI.getState().tab).toBe('today');
     expect(native.exit).not.toHaveBeenCalled();
     native.back?.();

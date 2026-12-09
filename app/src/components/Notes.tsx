@@ -10,10 +10,10 @@ import { openGame } from '../workspace-navigation';
 import { GameLogo } from './GameLogo';
 import { GameScope } from './GameScope';
 import { MENU, MENU_ITEM, NoteCard } from './notes/NoteCard';
-import { NotesWall } from './notes/NotesWall';
+import { NotesWall, useFrozenOrder, useNotesHold } from './notes/NotesWall';
 import { useIdentityColors } from './roster';
 import { PageBar, PageBarEnd, PageTitle } from './shell/PageBar';
-import { Btn, Page, TextInput, Tooltip } from './ui';
+import { Btn, Page, SearchInput, Tooltip } from './ui';
 import '../notes.css';
 
 const SORTS: { value: NoteSort; label: string }[] = [
@@ -137,6 +137,13 @@ function useLiveNotes(): Note[] {
   return useMemo(() => notes.filter((note) => !note.deleted), [notes]);
 }
 
+/** Changes when the wall's order must settle even mid-edit: a pin or unpin, or a new sort. */
+const releaseKeyOf = (notes: readonly Note[], sort: NoteSort) =>
+  `${sort}|${notes
+    .filter((note) => note.pinned)
+    .map((note) => note.id)
+    .join(',')}`;
+
 /** Starts a note and opens it for writing. */
 function useNewNote(setEditing: (id: string) => void) {
   const saveNote = useApp((s) => s.saveNote);
@@ -184,10 +191,15 @@ export function NotesPage() {
   const filter = view.filter === 'all' || view.filter === 'general' || gameOf(view.filter) ? view.filter : 'all';
   const inFilter = (note: Note) =>
     filter === 'all' || (filter === 'general' ? note.gameId == null : note.gameId === filter);
-  const shown = sortNotes(
+  const sorted = sortNotes(
     notes.filter((note) => inFilter(note) && (note.id === editing || noteMatches(note, search, gameOf(note.gameId)))),
     view.sort,
   );
+  // While a note is written, or the reader is in the wall, the order holds; a pin still moves it.
+  const hold = useNotesHold();
+  const releaseKey = releaseKeyOf(notes, view.sort);
+  const shown = useFrozenOrder(sorted, (note) => note.id, editing !== null || hold.held, releaseKey);
+  const orderKey = shown.map((note) => note.id).join('\n');
   const compact = view.density === 'compact';
 
   const card = (note: Note, showGame: boolean) => (
@@ -234,9 +246,8 @@ export function NotesPage() {
         <PageTitle sub={count ? `${count} ${count === 1 ? 'note' : 'notes'}` : undefined}>Notes</PageTitle>
         <PageBarEnd>
           {count > 0 && (
-            <TextInput
-              type="search"
-              className="notes-search"
+            <SearchInput
+              containerClassName="notes-search"
               placeholder="Search notes"
               aria-label="Search notes"
               value={query}
@@ -283,6 +294,9 @@ export function NotesPage() {
           <NotesWall
             label="Notes"
             min={compact ? 240 : 288}
+            frozen={editing !== null}
+            releaseKey={releaseKey}
+            hold={hold}
             items={shown.map((note) => ({ key: note.id, node: card(note, true) }))}
           />
         )
@@ -290,6 +304,10 @@ export function NotesPage() {
         <NotesWall
           min={compact ? 280 : 320}
           gap={24}
+          frozen={editing !== null}
+          releaseKey={releaseKey}
+          hold={hold}
+          orderKey={orderKey}
           items={groups.map((group) => ({
             key: group.id ?? 'general',
             node: (
@@ -373,6 +391,8 @@ export function GameNotes({ game }: { game: Game }) {
         <NotesWall
           label={`${game.name} notes`}
           min={compact ? 240 : 300}
+          frozen={editing !== null}
+          releaseKey={releaseKeyOf(notes, sort)}
           items={notes.map((note) => ({
             key: note.id,
             node: (

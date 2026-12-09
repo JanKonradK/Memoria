@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { completionId, emptyState, taskPeriodKey, type AppState, type Game } from '@memoria/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -231,7 +231,7 @@ it('counts only steps as done or open, never the other bars', () => {
   const other = screen.getByRole('region', { name: 'Other bars' });
   expect(within(other).getAllByText('Enter reading')).toHaveLength(1);
   expect(within(other).getByText(/not read yet/)).toBeInTheDocument();
-  expect(screen.getByText('0 of 1 done')).toBeInTheDocument();
+  expect(document.querySelector('.today-progress')).toHaveTextContent('0/1 done');
   // The reading says how far from full; no "N to full" sum repeats it.
   expect(screen.queryByText(/to full/)).not.toBeInTheDocument();
 });
@@ -260,21 +260,24 @@ it('keeps a phone bar to one row, with one button for the view, games, pace and 
   }
 });
 
-it('says when the order is held, and re-sorts on request', () => {
+it('says when the order is held, and re-sorts on request', async () => {
   const state = fixture();
   state.tasks = [makeTask({ id: 'commissions', gameId: 'Can rest', name: 'Commissions' })];
   useApp.setState({ state });
   useUI.setState({ todayView: 'steps' });
   show(<TodayPage now={NOW} />);
-  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  // The live region is always there, so the pill is announced when it opens; it starts folded away.
+  const live = screen.getByRole('status');
+  expect(within(live).queryByRole('button', { name: /Re-sort now/ })).not.toBeInTheDocument();
   const tick = screen.getByRole('button', { name: 'Mark Commissions done' });
   fireEvent.focus(tick);
   fireEvent.click(tick);
   // Ticked in place: the row stays where it was until asked.
-  const pill = screen.getByRole('status');
-  expect(pill).toHaveTextContent('Order paused · Re-sort now');
-  fireEvent.click(within(pill).getByRole('button'));
-  expect(screen.queryByRole('status')).not.toBeInTheDocument();
+  expect(live).toHaveTextContent('Order paused · Re-sort now');
+  const fold = live.querySelector('.reveal')!;
+  await waitFor(() => expect(fold).toHaveAttribute('data-open'));
+  fireEvent.click(within(live).getByRole('button', { name: /Re-sort now/ }));
+  expect(fold).not.toHaveAttribute('data-open');
   expect(screen.getByRole('region', { name: 'Done today' })).toBeInTheDocument();
 });
 
@@ -406,8 +409,11 @@ describe('Next in story', () => {
     ];
     useApp.setState({ state });
   }
+  // The rows still in the list; a ticked one fades out for a beat first.
   const storyRefs = () =>
-    [...document.querySelectorAll('[data-story-ref]')].map((item) => item.getAttribute('data-story-ref'));
+    [...document.querySelectorAll('[data-story-ref]')]
+      .filter((item) => !item.closest('[data-leaving]'))
+      .map((item) => item.getAttribute('data-story-ref'));
 
   it('surfaces one part per requires chain and the part a live event pays for, never a pool', () => {
     withGenshin();
@@ -425,10 +431,30 @@ describe('Next in story', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mark Act IV 1 done' }));
     expect(useApp.getState().state.questMarks.find((mark) => mark.id === 'GI|archon-ch7-act4|1')?.state).toBe('done');
     expect(storyRefs()).toEqual(['archon-ch7-act4|2', 'archon-ch7-act5|1']);
+    // The ticked part leaves on a beat, after its check lands, and cannot be ticked twice meanwhile.
+    const leaving = document.querySelector('[data-leaving]')!;
+    expect(leaving.querySelector('[data-story-ref]')).toHaveAttribute('data-story-ref', 'archon-ch7-act4|1');
+    expect(leaving).toHaveAttribute('inert');
     const notice = useUI.getState().undoNotice!;
     expect(notice.text).toBe('Act IV 1 done');
+    // Undo during the beat keeps the row: it never left.
     act(() => notice.undo());
     expect(storyRefs()).toEqual(['archon-ch7-act4|1', 'archon-ch7-act5|1']);
+    expect(document.querySelector('[data-leaving]')).toBeNull();
+  });
+
+  it('lets a ticked part go once its beat ends', () => {
+    vi.useFakeTimers();
+    try {
+      withGenshin();
+      show(<TodayPage now={NOW} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Mark Act IV 1 done' }));
+      expect(document.querySelector('[data-leaving] [data-story-ref="archon-ch7-act4|1"]')).not.toBeNull();
+      act(() => vi.advanceTimersByTime(1000));
+      expect(document.querySelector('[data-story-ref="archon-ch7-act4|1"]')).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('opens a part on its branch in the Backlog', () => {
@@ -499,17 +525,19 @@ describe('Today pinboard and companion events', () => {
     show(<TodayPage now={NOW} />);
 
     expect(screen.getByText('Daily Pulse')).toBeInTheDocument();
-    expect(screen.getByText('Energy Radar')).toBeInTheDocument();
     expect(screen.getByText('Next Checkpoints')).toBeInTheDocument();
-
-    fireEvent.click(screen.getByRole('button', { name: 'Hide Energy Radar widget' }));
+    expect(screen.getByText('Drops & Banners')).toBeInTheDocument();
+    // Energy Radar repeats the energy steps, so it starts off.
     expect(screen.queryByText('Energy Radar')).toBeNull();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Hide Drops & Banners widget' }));
+    expect(screen.queryByText('Drops & Banners')).toBeNull();
 
     act(() => useUI.getState().toggleTodayWidget('upcoming'));
     expect(screen.queryByRole('complementary', { name: 'Coming up' })).toBeNull();
 
     act(() => useUI.getState().resetTodayWidgets());
-    expect(screen.getByText('Energy Radar')).toBeInTheDocument();
+    expect(screen.getByText('Drops & Banners')).toBeInTheDocument();
     expect(screen.getByRole('complementary', { name: 'Coming up' })).toBeInTheDocument();
   });
 });

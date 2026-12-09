@@ -35,6 +35,7 @@
     "allow-window-exit-compact",
     "allow-window-set-compact-pin",
     "allow-window-surface",
+    "allow-surface-painted",
     "allow-connector-status",
     "allow-connector-hoyolab-login",
     "allow-connector-hoyolab-disconnect",

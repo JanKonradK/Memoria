@@ -1,13 +1,15 @@
 import {
   useEffect,
   useRef,
+  useState,
   type CSSProperties,
   type HTMLAttributes,
   type PointerEvent as ReactPointerEvent,
   type ReactNode,
 } from 'react';
-import { claimPointer, releasePointer } from './gestures';
+import { claimPointer, isClaimedByOther, releasePointer } from './gestures';
 import { buzz } from './haptics';
+import { duration } from './motion';
 import './swipe-row.css';
 
 /** What a swipe does when it is let go past its point. A missing one resists. */
@@ -89,6 +91,7 @@ export function SwipeRow({
 } & HTMLAttributes<HTMLElement>) {
   const ref = useRef<HTMLElement | null>(null);
   const drag = useRef<Drag | null>(null);
+  const [owner] = useState(() => Symbol('swipe row'));
 
   const setX = (node: HTMLElement, x: number) => node.style.setProperty('--swipe-x', `${x}px`);
   const clearSwipe = (node: HTMLElement) => {
@@ -108,8 +111,10 @@ export function SwipeRow({
     () => () => {
       stopSettle.current?.();
       stopSwallow.current?.();
+      // Gone mid-drag: the pointer is no longer this row's to hold.
+      if (drag.current) releasePointer(drag.current.id, owner);
     },
-    [],
+    [owner],
   );
 
   const settle = (node: HTMLElement) => {
@@ -128,12 +133,13 @@ export function SwipeRow({
       stop();
       if (gen === settleGen.current) clearSwipe(node);
     };
-    // The slide is the content's `translate`; the icon's scale and the word's fade end too.
+    // The slide is the row's own `--swipe-x`; the icon's scale and the word's fade end too.
     function onEnd(event: TransitionEvent) {
-      if (event.propertyName === 'translate') done();
+      if (event.target === node && event.propertyName === '--swipe-x') done();
     }
     node.addEventListener('transitionend', onEnd);
-    timer = window.setTimeout(done, 320);
+    // Reduced motion has no transition to end.
+    timer = window.setTimeout(done, duration[3] * 1000 + 80);
     stopSettle.current = stop;
   };
 
@@ -194,11 +200,12 @@ export function SwipeRow({
       if (Math.abs(dx) < AXIS_LOCK_PX && Math.abs(dy) < AXIS_LOCK_PX) return;
       state.axis = Math.abs(dy) >= Math.abs(dx) ? 'vertical' : 'horizontal';
       // A direction the row has nothing for is left to the page: it changes page.
-      if (state.axis === 'vertical' || !(dx > 0 ? right : left)) {
+      // So is a pointer a long press or a scrub already holds.
+      if (state.axis === 'vertical' || !(dx > 0 ? right : left) || isClaimedByOther(event.pointerId, owner)) {
         drag.current = null;
         return;
       }
-      claimPointer(event.pointerId);
+      claimPointer(event.pointerId, owner);
       try {
         node.setPointerCapture(event.pointerId);
       } catch {
@@ -229,7 +236,7 @@ export function SwipeRow({
     const node = ref.current;
     drag.current = null;
     if (!state || !node || event.pointerId !== state.id || state.axis !== 'horizontal') return;
-    releasePointer(event.pointerId);
+    releasePointer(event.pointerId, owner);
     swallowClick();
     settle(node);
     if (cancelled) return;

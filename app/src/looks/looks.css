@@ -43,7 +43,7 @@
   --dock-edge: var(--color-line);
   --dock-blur: blur(18px) saturate(1.25);
   --dock-radius: 26px;
-  --dock-shadow: 0 14px 34px -14px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.28);
+  --dock-shadow: var(--theme-dock-shadow);
   --dock-pill: color-mix(in srgb, var(--color-accent) 24%, transparent);
   --dock-pill-edge: transparent;
   --dock-pill-fg: var(--color-fg);
@@ -162,10 +162,6 @@
   --radius-ui-xl: 20px;
   --radius-ui-card: 24px;
 }
-:root[data-theme='light'] [data-look],
-:root[data-theme='light'][data-look] {
-  --dock-shadow: 0 14px 30px -16px rgb(20 24 40 / 0.35), 0 2px 8px -3px rgb(20 24 40 / 0.16);
-}
 /* A blur behind the dock is recomputed on every scroll frame. On a touch
    screen that is the hot path, so the dock goes near-solid instead. */
 @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
@@ -198,8 +194,7 @@ body {
 /* Page titles, section labels and figures take the look's faces. */
 .page-title h1,
 .look-preview-h1,
-.settings-pane-heading h2,
-.settings-heading h1 {
+.settings-pane-heading h2 {
   font-family: var(--font-display, inherit);
   font-weight: var(--display-weight, 700);
   letter-spacing: var(--display-tracking, -0.01em);
@@ -369,7 +364,7 @@ body {
     box-shadow: var(--look-rule-line-shadow);
     opacity: var(--look-rule-line-opacity);
   }
-  :is(.today-step, .look-row, .view-switch, .settings-group) {
+  :is(.today-step, .look-row) {
     clip-path: var(--look-row-clip);
   }
   .settings-group {
@@ -477,6 +472,17 @@ body {
     box-shadow: var(--look-switch-active-shadow);
     font-style: var(--look-switch-active-style);
   }
+  /* Segmented's sliding thumb is the one painted plate; the button stays bare. */
+  .ui-segmented.view-switch
+    button:is([aria-pressed='true'], [aria-selected='true'], [aria-checked='true'], [data-state='on']) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .ui-segmented.view-switch .ui-pill-thumb::before {
+    border-radius: var(--look-switch-btn-radius, var(--radius-ui-full));
+    background: var(--look-switch-active-bg);
+    box-shadow: var(--look-switch-active-shadow);
+  }
   .game-logo,
   .game-logo-face {
     border-radius: var(--look-logo-radius);
@@ -536,9 +542,11 @@ body {
    --backdrop-scale shrinks the pattern for a swatch. */
 :root {
   --backdrop-shade: rgb(0 0 0 / 0.42);
+  --theme-dock-shadow: 0 14px 34px -14px rgb(0 0 0 / 0.6), 0 2px 8px -2px rgb(0 0 0 / 0.28);
 }
 :root[data-theme='light'] {
   --backdrop-shade: color-mix(in oklab, var(--color-fg) 7%, transparent);
+  --theme-dock-shadow: 0 14px 30px -16px rgb(20 24 40 / 0.35), 0 2px 8px -3px rgb(20 24 40 / 0.16);
 }
 [data-backdrop] {
   --backdrop: none;
@@ -607,10 +615,10 @@ body {
   background: var(--backdrop-ground);
 }
 
-/* The mark's Celestial stardust shimmers, only where it is being chosen. */
+/* The mark's Celestial stardust shimmers a few times, only where it is being chosen. */
 @media (prefers-reduced-motion: no-preference) {
   .brand-mark[data-interactive] .brand-mark-dust {
-    animation: brand-dust 2.6s ease-in-out infinite alternate;
+    animation: brand-dust 2.6s ease-in-out 4 alternate;
   }
   .brand-mark[data-interactive] .brand-mark-dust:nth-of-type(odd) {
     animation-delay: -1.3s;

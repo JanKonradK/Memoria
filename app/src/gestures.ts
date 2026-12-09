@@ -51,13 +51,22 @@ type Axis = 'undecided' | 'horizontal' | 'vertical';
  * A row or a bar that took a sideways drag for itself: a row swiped to complete,
  * a bar scrubbed to a value. The page swipe lets that pointer go. A row claims
  * only a direction it has an action for, so the other way still changes page.
+ *
+ * Each claim names its owner, so one gesture letting go never frees a pointer
+ * another has since taken, and a gesture can see the pointer is already taken.
  */
-let claimed: number | null = null;
-export function claimPointer(id: number): void {
-  claimed = id;
+const UNNAMED = Symbol('pointer claim');
+let claimed: { id: number; owner: symbol } | null = null;
+export function claimPointer(id: number, owner: symbol = UNNAMED): void {
+  claimed = { id, owner };
 }
-export function releasePointer(id: number): void {
-  if (claimed === id) claimed = null;
+/** Lets the pointer go, only if this owner still holds it. */
+export function releasePointer(id: number, owner: symbol = UNNAMED): void {
+  if (claimed?.id === id && claimed.owner === owner) claimed = null;
+}
+/** Another gesture already holds this pointer. */
+export function isClaimedByOther(id: number, owner: symbol): boolean {
+  return claimed !== null && claimed.id === id && claimed.owner !== owner;
 }
 
 /** The page follows a third of the drag, up to this far: enough to feel, not to read as a slide. */
@@ -148,7 +157,7 @@ export function useTabSwipe(onSwipe: (direction: 1 | -1) => void) {
     onPointerMove: (event: ReactPointerEvent) => {
       const origin = start.current;
       if (!origin || event.pointerId !== origin.id) return;
-      if (claimed === origin.id) {
+      if (claimed?.id === origin.id) {
         cancel();
         return;
       }
@@ -173,7 +182,7 @@ export function useTabSwipe(onSwipe: (direction: 1 | -1) => void) {
       const origin = start.current;
       const resolved = axis.current;
       cancel();
-      if (!origin || event.pointerId !== origin.id || resolved !== 'horizontal' || claimed === origin.id) return;
+      if (!origin || event.pointerId !== origin.id || resolved !== 'horizontal' || claimed?.id === origin.id) return;
       const dx = event.clientX - origin.x;
       const elapsed = Math.max(1, event.timeStamp - origin.at);
       const committed = Math.abs(dx) > COMMIT_PX || Math.abs(dx) / elapsed > COMMIT_VELOCITY;

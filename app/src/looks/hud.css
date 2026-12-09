@@ -75,6 +75,7 @@
     :scope {
       --dock-fill: color-mix(in oklch, var(--color-surface-0) 95%, transparent);
       --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 95%, transparent);
+      --look-bar-blur: none;
     }
   }
 }

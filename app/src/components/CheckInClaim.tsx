@@ -74,7 +74,10 @@ export function useCheckInClaim(
 /** Why a check-in did not go through, as a badge and its sentence. */
 export function CheckInFailureNote({ failure, className = '' }: { failure: CheckInFailure; className?: string }) {
   return (
-    <p className={`row-arrive flex items-center gap-2 text-caption ${className}`}>
+    <p
+      role={failure.tone === 'danger' ? 'alert' : 'status'}
+      className={`row-arrive flex items-center gap-2 text-caption ${className}`}
+    >
       <Pill variant={failure.tone}>{failure.label}</Pill>
       <span className={failure.tone === 'warn' ? 'text-warn-fg' : 'text-danger-fg'}>{failure.message}</span>
     </p>

@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useRef, useState, type FormEvent } from 'react';
 import { DateTime } from 'luxon';
 import {
   addPulls,
@@ -17,6 +17,8 @@ import {
   type PityTrack,
 } from '@memoria/shared';
 import { useApp } from '../store';
+import { withUndo } from '../codes';
+import { Reveal } from './primitives';
 import { useElementWidth } from '../hooks';
 import { uid } from '../util';
 import { Btn, Field, FileButton, NumInput, Segmented, TextInput } from './ui';
@@ -219,6 +221,20 @@ function PityTrackPanel({
   onSave: (track: PityTrack) => void;
 }) {
   const [panel, setPanel] = useState<Panel>('none');
+  // Each form stays while it folds away, then leaves with its draft.
+  const [fiveMounted, setFiveMounted] = useState(false);
+  const [editMounted, setEditMounted] = useState(false);
+  if (panel === 'five' && !fiveMounted) setFiveMounted(true);
+  if (panel === 'edit' && !editMounted) setEditMounted(true);
+  const unmountFive = useCallback(() => setFiveMounted(false), []);
+  const unmountEdit = useCallback(() => setEditMounted(false), []);
+  const fiveButton = useRef<HTMLButtonElement>(null);
+  const editButton = useRef<HTMLButtonElement>(null);
+  // Closing a form hands focus back to the button that opened it.
+  const closePanel = (opener: typeof fiveButton) => {
+    setPanel('none');
+    opener.current?.focus({ preventScroll: true });
+  };
   const needed = pullsForFeatured(rule, track);
   const stats = pityStats(track);
   const hasFiftyFifty = rule.featured !== undefined && rule.featured < 1;
@@ -257,10 +273,10 @@ function PityTrackPanel({
         aria-valuemax={rule.hard}
         aria-valuenow={Math.min(track.count, rule.hard)}
       >
-        <div className="pity-meter-fill" style={{ width: `${fill * 100}%`, background: ink }} />
+        <div className="pity-meter-fill" style={{ transform: `translateX(${(fill - 1) * 100}%)`, background: ink }} />
         <div className="pity-meter-soft" style={{ left: `${((rule.soft - 1) / rule.hard) * 100}%` }} />
       </div>
-      <div className="mt-1 flex justify-between text-caption text-dim tabular-nums">
+      <div className="mt-1 flex flex-wrap justify-between gap-x-3 text-caption text-dim tabular-nums">
         <span>
           {track.count >= rule.hard ? (
             <span className="text-warn-fg">Past hard pity. Record the 5★ you got.</span>
@@ -282,41 +298,50 @@ function PityTrackPanel({
           +10
         </Btn>
         <Btn
+          ref={fiveButton}
           kind="primary"
           onClick={() => setPanel(panel === 'five' ? 'none' : 'five')}
           aria-expanded={panel === 'five'}
         >
           Got a 5★
         </Btn>
-        <Btn onClick={() => setPanel(panel === 'edit' ? 'none' : 'edit')} aria-expanded={panel === 'edit'}>
+        <Btn
+          ref={editButton}
+          onClick={() => setPanel(panel === 'edit' ? 'none' : 'edit')}
+          aria-expanded={panel === 'edit'}
+        >
           Correct
         </Btn>
       </div>
 
-      {panel === 'five' && (
-        <FiveStarForm
-          rule={rule}
-          track={track}
-          hasFiftyFifty={hasFiftyFifty}
-          onCancel={() => setPanel('none')}
-          onSave={(entry) => {
-            onSave(recordFiveStar(track, rule, { id: uid(), at: Date.now(), ...entry }));
-            setPanel('none');
-          }}
-        />
-      )}
-      {panel === 'edit' && (
-        <CorrectForm
-          rule={rule}
-          track={track}
-          hasGuarantee={hasFiftyFifty}
-          onCancel={() => setPanel('none')}
-          onSave={(next) => {
-            onSave(next);
-            setPanel('none');
-          }}
-        />
-      )}
+      <Reveal open={panel === 'five'} onClosed={unmountFive}>
+        {(panel === 'five' || fiveMounted) && (
+          <FiveStarForm
+            rule={rule}
+            track={track}
+            hasFiftyFifty={hasFiftyFifty}
+            onCancel={() => closePanel(fiveButton)}
+            onSave={(entry) => {
+              onSave(recordFiveStar(track, rule, { id: uid(), at: Date.now(), ...entry }));
+              closePanel(fiveButton);
+            }}
+          />
+        )}
+      </Reveal>
+      <Reveal open={panel === 'edit'} onClosed={unmountEdit}>
+        {(panel === 'edit' || editMounted) && (
+          <CorrectForm
+            rule={rule}
+            track={track}
+            hasGuarantee={hasFiftyFifty}
+            onCancel={() => closePanel(editButton)}
+            onSave={(next) => {
+              onSave(next);
+              closePanel(editButton);
+            }}
+          />
+        )}
+      </Reveal>
 
       {stats.fiveStars > 0 && (
         <>
@@ -336,7 +361,13 @@ function PityTrackPanel({
               </span>
             )}
           </div>
-          <PityLog rule={rule} log={track.log} ink={ink} tz={tz} onRemove={(id) => onSave(removeFiveStar(track, id))} />
+          <PityLog
+            rule={rule}
+            log={track.log}
+            ink={ink}
+            tz={tz}
+            onRemove={(entry, label) => withUndo(`Removed ${label}`, () => onSave(removeFiveStar(track, entry.id)))}
+          />
         </>
       )}
     </div>
@@ -478,11 +509,15 @@ function PityLog({
   log: PityFiveStar[];
   ink: string;
   tz: string;
-  onRemove: (id: string) => void;
+  onRemove: (entry: PityFiveStar, label: string) => void;
 }) {
   const [ref, width] = useElementWidth();
   const [hover, setHover] = useState<number | null>(null);
   const [listOpen, setListOpen] = useState(false);
+  // The list stays while it folds away, then leaves with it.
+  const [listMounted, setListMounted] = useState(false);
+  if (listOpen && !listMounted) setListMounted(true);
+  const unmountList = useCallback(() => setListMounted(false), []);
   const shown = log.slice(-40);
   const plotW = Math.max(width - LOG_PAD.left - LOG_PAD.right, 1);
   const plotH = LOG_HEIGHT - LOG_PAD.top - LOG_PAD.bottom;
@@ -517,7 +552,7 @@ function PityLog({
                 height={Math.max(1, y(0) - y(entry.pity))}
                 rx={Math.min(3, barW / 2)}
                 fill={entry.outcome === 'lost' ? 'var(--color-muted)' : ink}
-                opacity={hover === null || hover === i ? 1 : 0.55}
+                style={{ opacity: hover === null || hover === i ? 1 : 0.55 }}
               />
             ))}
           </svg>
@@ -552,7 +587,7 @@ function PityLog({
         )}
       </div>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2 text-caption text-muted">
-        <span className="flex items-center gap-3">
+        <span className="flex flex-wrap items-center gap-x-3">
           <span className="flex items-center gap-1">
             <span className="history-key-box" style={{ background: ink }} /> Featured
           </span>
@@ -564,33 +599,35 @@ function PityLog({
         </span>
         <button
           type="button"
-          className="text-caption text-muted underline"
+          className="inline-flex min-h-11 items-center px-1 text-caption text-muted underline fine:min-h-8"
           onClick={() => setListOpen(!listOpen)}
           aria-expanded={listOpen}
         >
           {listOpen ? 'Hide list' : 'Show list'}
         </button>
       </div>
-      {listOpen && (
-        <ul className="savings-goals mt-2" aria-label={`${rule.label} 5★ log`}>
-          {[...log].reverse().map((entry) => (
-            <li key={entry.id} className="savings-goal flex items-center justify-between gap-3 py-2">
-              <div className="min-w-0">
-                <div className="truncate text-body text-fg">{entry.name || '5★'}</div>
-                <div className="text-caption text-muted tabular-nums">
-                  Pull {entry.pity} · {OUTCOME_LABEL[entry.outcome]} · {date(entry.at)}
+      <Reveal open={listOpen} onClosed={unmountList}>
+        {(listOpen || listMounted) && (
+          <ul className="savings-goals mt-2" aria-label={`${rule.label} 5★ log`}>
+            {[...log].reverse().map((entry) => (
+              <li key={entry.id} className="savings-goal flex items-center justify-between gap-3 py-2">
+                <div className="min-w-0">
+                  <div className="line-clamp-2 text-body text-fg [overflow-wrap:anywhere]">{entry.name || '5★'}</div>
+                  <div className="text-caption text-muted tabular-nums">
+                    Pull {entry.pity} · {OUTCOME_LABEL[entry.outcome]} · {date(entry.at)}
+                  </div>
                 </div>
-              </div>
-              <Btn
-                onClick={() => onRemove(entry.id)}
-                aria-label={`Remove ${entry.name || '5★'} from ${date(entry.at)}`}
-              >
-                Remove
-              </Btn>
-            </li>
-          ))}
-        </ul>
-      )}
+                <Btn
+                  onClick={() => onRemove(entry, `${entry.name || '5★'} from ${date(entry.at)}`)}
+                  aria-label={`Remove ${entry.name || '5★'} from ${date(entry.at)}`}
+                >
+                  Remove
+                </Btn>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Reveal>
     </div>
   );
 }

@@ -9,7 +9,7 @@ import {
 } from 'react';
 import type { AppState, ChecklistItem, Game, GameUrgency } from '@memoria/shared';
 import { bankCounterOf, effectiveResourceKind, endingSoon, isTickableDaily } from '@memoria/shared';
-import { DESKTOP_CHROME_GLYPHS, keepFocus, type DesktopSurface, type DesktopWindow } from '../desktop-host';
+import { keepFocus, type DesktopSurface, type DesktopWindow } from '../desktop-host';
 import { useNow } from '../hooks';
 import { useDerived } from '../selectors';
 import { useApp } from '../store';
@@ -21,6 +21,7 @@ import { gameServerLabel, sameGameKey } from '../server-choice';
 import { passSession } from '../session-focus';
 import { useIdentityColors } from './roster';
 import { EnergyControlRow, groupChecklist, hiddenRows, QuickSpendControls, type GameControlActions } from './GameCard';
+import { CaptionGlyph } from './CaptionGlyph';
 import { GameLogo } from './GameLogo';
 import { Tick } from './primitives';
 import { ServerChip, Tooltip } from './ui';
@@ -187,7 +188,7 @@ export function CompactGameCard({ host, surface }: { host: DesktopWindow; surfac
                 onMouseDown={keepFocus}
                 onClick={togglePin}
               >
-                <span aria-hidden>{pinned ? DESKTOP_CHROME_GLYPHS.pinned : DESKTOP_CHROME_GLYPHS.pin}</span>
+                <CaptionGlyph kind={pinned ? 'pinned' : 'pin'} />
               </button>
             </Tooltip>
           )}
@@ -202,7 +203,7 @@ export function CompactGameCard({ host, surface }: { host: DesktopWindow; surfac
             onMouseDown={keepFocus}
             onClick={close}
           >
-            <span aria-hidden>{DESKTOP_CHROME_GLYPHS.close}</span>
+            <CaptionGlyph kind="close" />
           </button>
         </div>
       </header>

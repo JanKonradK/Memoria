@@ -1,4 +1,4 @@
-import { useId, useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import {
   defaultRedeemUrl,
   parseCodeList,
@@ -7,10 +7,12 @@ import {
   redeemPortalUrl,
   type Game,
 } from '@memoria/shared';
-import { useCopyCode, useGameCodes, useRedeemed, withUndo, type GameCodeItem } from '../codes';
+import { markFeedCodeRedeemed, useCopyCode, useGameCodes, useRedeemed, withUndo, type GameCodeItem } from '../codes';
+import { useUI } from '../ui-store';
 import { useApp } from '../store';
 import { fmtDur } from '../util';
 import { CodeClaim } from './CodeClaim';
+import { CheckIcon, CloseIcon, Reveal } from './primitives';
 import { Btn, Field, TextArea, TextInput } from './ui';
 
 const LINK_CLASS =
@@ -20,6 +22,9 @@ const LINK_CLASS =
 const ROW_CLASS = '-mx-1.5 flex flex-wrap items-center gap-x-2 rounded-ui-md px-1.5 py-1 transition hover:bg-fill-1';
 
 const plural = (count: number, word: string) => `${count} ${word}${count === 1 ? '' : 's'}`;
+
+/** How long a status note stays before it clears itself. */
+const NOTE_MS = 4000;
 
 /** A `yyyy-mm-dd` date as the last second of that day here; undefined when blank or unreadable. */
 function endOfDay(value: string): number | undefined {
@@ -72,7 +77,7 @@ function AddCodesForm({
   };
 
   return (
-    <form className="row-arrive mt-3 grid gap-3" onSubmit={submit} aria-label={`Add codes for ${game.name}`}>
+    <form className="mt-3 grid gap-3" onSubmit={submit} aria-label={`Add codes for ${game.name}`}>
       <TextArea
         aria-label="Reward codes"
         className="numeral"
@@ -132,10 +137,35 @@ function AddCodesForm({
 /** One game's reward codes, its own tab: what still works, then what was redeemed or ran out. */
 export function GameCodes({ game, now }: { game: Game; now: number }) {
   const { active, redeemed, expired } = useGameCodes(game, now);
-  const mark = useRedeemed((s) => s.mark);
+  const unmark = useRedeemed((s) => s.unmark);
   const { copied, message, copy } = useCopyCode();
   const [adding, setAdding] = useState(false);
+  // The form stays while it folds away, then leaves with its draft.
+  const [formMounted, setFormMounted] = useState(false);
+  if (adding && !formMounted) setFormMounted(true);
+  const unmountForm = useCallback(() => setFormMounted(false), []);
+  const addButton = useRef<HTMLButtonElement>(null);
   const [note, setNote] = useState('');
+  // The copy message that already had its moment; copying again brings it back.
+  const [spentMessage, setSpentMessage] = useState('');
+  const status = note || (message === spentMessage ? '' : message);
+  // A status line says its piece and then clears, so an old note is not read as news.
+  useEffect(() => {
+    if (!status) return;
+    const timer = window.setTimeout(() => {
+      setNote('');
+      setSpentMessage(message);
+    }, NOTE_MS);
+    return () => window.clearTimeout(timer);
+  }, [status, message]);
+  const copyCode = (code: string) => {
+    setSpentMessage('');
+    void copy(code);
+  };
+  const closeForm = () => {
+    setAdding(false);
+    addButton.current?.focus({ preventScroll: true });
+  };
   const headingId = useId();
   const presetKey = game.presetKey ?? presetForGame(game)?.key;
   const autoLink = Boolean(defaultRedeemUrl(presetKey, 'CODE'));
@@ -152,6 +182,13 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
     withUndo(was ? `Unmarked ${item.code}` : `Marked ${item.code} redeemed`, () =>
       useApp.getState().toggleGameCodeRedeemed(game.id, id),
     );
+  };
+  const markRedeemed = (item: GameCodeItem) =>
+    item.customId ? toggle(item) : markFeedCodeRedeemed(item.key, item.code, `Marked ${item.code} redeemed`);
+  const unmarkRedeemed = (item: GameCodeItem) => {
+    if (item.customId) return toggle(item);
+    unmark(item.key, item.code);
+    useUI.getState().showUndo(`Unmarked ${item.code}`, () => useRedeemed.getState().mark(item.key, item.code));
   };
   const remove = (item: GameCodeItem) => {
     const id = item.customId;
@@ -172,6 +209,7 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
           </a>
         )}
         <Btn
+          ref={addButton}
           className="shrink-0"
           aria-expanded={adding}
           aria-label={`Add codes for ${game.name}`}
@@ -184,17 +222,19 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
         </Btn>
       </div>
 
-      {adding && (
-        <AddCodesForm
-          game={game}
-          autoLink={autoLink}
-          onCancel={() => setAdding(false)}
-          onDone={(text) => {
-            setNote(text);
-            setAdding(false);
-          }}
-        />
-      )}
+      <Reveal open={adding} onClosed={unmountForm}>
+        {(adding || formMounted) && (
+          <AddCodesForm
+            game={game}
+            autoLink={autoLink}
+            onCancel={closeForm}
+            onDone={(text) => {
+              setNote(text);
+              closeForm();
+            }}
+          />
+        )}
+      </Reveal>
 
       {active.length > 0 && (
         <ul className="mt-2 grid gap-0.5" aria-label={`${game.name} active codes`}>
@@ -208,24 +248,28 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
                   <code className="numeral select-all break-all text-meta font-semibold text-fg">{item.code}</code>
                   {meta && <p className="aside text-caption text-muted">{meta}</p>}
                 </div>
-                <Btn
-                  className="min-w-16 shrink-0"
-                  aria-label={`Copy ${item.code}`}
-                  onClick={() => void copy(item.code)}
-                >
+                <Btn className="min-w-16 shrink-0" aria-label={`Copy ${item.code}`} onClick={() => copyCode(item.code)}>
                   {copied === item.code ? 'Copied' : 'Copy'}
                 </Btn>
                 <CodeClaim game={game} item={item} linkClassName={LINK_CLASS} onDone={setNote} />
                 <Btn
+                  kind="quiet"
+                  size="icon"
                   className="shrink-0"
                   aria-label={`Mark ${item.code} redeemed`}
-                  onClick={() => (item.customId ? toggle(item) : mark(item.key, item.code))}
+                  onClick={() => markRedeemed(item)}
                 >
-                  ✓
+                  <CheckIcon />
                 </Btn>
                 {item.customId && (
-                  <Btn className="shrink-0" aria-label={`Remove ${item.code}`} onClick={() => remove(item)}>
-                    ×
+                  <Btn
+                    kind="quiet"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Remove ${item.code}`}
+                    onClick={() => remove(item)}
+                  >
+                    <CloseIcon />
                   </Btn>
                 )}
               </li>
@@ -246,14 +290,20 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
                   <s className="numeral break-all text-meta text-muted">{item.code}</s>
                   <span className="ml-2 text-caption text-muted">{tag}</span>
                 </div>
-                {item.customId && tag === 'Redeemed' && (
-                  <Btn className="shrink-0" aria-label={`Unmark ${item.code}`} onClick={() => toggle(item)}>
+                {tag === 'Redeemed' && (
+                  <Btn className="shrink-0" aria-label={`Unmark ${item.code}`} onClick={() => unmarkRedeemed(item)}>
                     Unmark
                   </Btn>
                 )}
                 {item.customId && (
-                  <Btn className="shrink-0" aria-label={`Remove ${item.code}`} onClick={() => remove(item)}>
-                    ×
+                  <Btn
+                    kind="quiet"
+                    size="icon"
+                    className="shrink-0"
+                    aria-label={`Remove ${item.code}`}
+                    onClick={() => remove(item)}
+                  >
+                    <CloseIcon />
                   </Btn>
                 )}
               </li>
@@ -269,7 +319,7 @@ export function GameCodes({ game, now }: { game: Game; now: number }) {
       )}
       <p className="aside mt-3 text-caption text-muted">{redeemInstructionsFor(presetKey)}</p>
       <p role="status" className="text-caption text-muted empty:hidden">
-        {note || message}
+        {status}
       </p>
     </section>
   );

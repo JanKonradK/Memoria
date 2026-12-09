@@ -2,7 +2,8 @@
    At rest it is the row and nothing else: no stacking context, no clip. While a
    finger drags it, its content slides (the `translate` property, so a child's
    own `transform`, like a press scale, is left alone) and the action grows in
-   the space it leaves, never under the text. */
+   the space it leaves, never under the text. Let go, the row's own offset
+   springs back, so the content and the reveal's clip settle as one. */
 /* Registered, so a new offset each frame does not restyle the row's subtree. */
 @property --swipe-x {
   syntax: '<length>';
@@ -16,15 +17,15 @@
 .swipe-row[data-swiping] {
   overflow: clip;
 }
-.swipe-row[data-swiping] > * {
+.swipe-row:is([data-swiping], [data-swipe-release]) > * {
   /* Handed one level down only: the slid content and the reveals read it. */
   --swipe-x: inherit;
 }
 .swipe-row[data-swiping] > :not(.swipe-reveal) {
   translate: var(--swipe-x, 0px) 0;
 }
-.swipe-row[data-swipe-release] > :not(.swipe-reveal) {
-  transition: translate 220ms var(--ease-out);
+.swipe-row[data-swipe-release] {
+  transition: --swipe-x var(--dur-3) var(--ease-out);
 }
 
 .swipe-reveal {
@@ -70,7 +71,7 @@
   flex: none;
   width: 20px;
   height: 20px;
-  transition: scale 160ms var(--ease-out);
+  transition: scale var(--dur-2) var(--ease-out);
 }
 /* The word is drawn, not written, so it is never read as the row's text. */
 .swipe-reveal b::before {
@@ -78,7 +79,7 @@
 }
 .swipe-reveal b {
   opacity: 0;
-  transition: opacity 120ms var(--ease-out);
+  transition: opacity var(--dur-1) var(--ease-out);
 }
 /* Past the point: letting go acts. The icon grows and the word appears. */
 .swipe-row[data-armed] .swipe-reveal svg {
@@ -94,7 +95,7 @@
   display: none;
 }
 @media (prefers-reduced-motion: reduce) {
-  .swipe-row[data-swipe-release] > :not(.swipe-reveal),
+  .swipe-row[data-swipe-release],
   .swipe-reveal svg,
   .swipe-reveal b {
     transition: none;

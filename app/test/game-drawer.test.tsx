@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
-import { emptyState, type AppState } from '@memoria/shared';
+import { emptyState, type AppState, type EnergyProjection } from '@memoria/shared';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeGame, makeResource } from '../../shared/test/helpers';
 import { GameDrawer, useDrawerShortcut } from '../src/components/workspace/GameDrawer';
 import { GameScopeChip } from '../src/components/workspace/GameScopeChip';
 import { GameStrip, sameGameAccounts } from '../src/components/workspace/GameStrip';
 import { TooltipProvider } from '../src/components/ui';
+import { EnergyRow } from '../src/components/EnergyRow';
+import { Sheet } from '../src/components/Sheet';
 import { useApp } from '../src/store';
 
 // The drawer's parts are the game page's own; here they only need to show which one is open.
@@ -164,6 +166,48 @@ describe('GameDrawer', () => {
   it('renders nothing without a live game', () => {
     render(<GameDrawer gameId="missing" open onClose={vi.fn()} now={NOW} />);
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+});
+
+describe('a value field in the drawer', () => {
+  const projection: EnergyProjection = {
+    value: 100,
+    precise: 100,
+    isFull: false,
+    fullAt: null,
+    msToFull: null,
+    overflow: 0,
+    hasSnapshot: true,
+    reserve: null,
+    reserveFullAt: null,
+  };
+
+  it('takes Escape to revert its draft, and leaves the drawer open', async () => {
+    const close = vi.fn();
+    const commit = vi.fn();
+    const resource = roster().resources.find((item) => item.id === 'resin')!;
+    render(
+      <TooltipProvider>
+        <Sheet open onClose={close} title="Genshin Impact">
+          <EnergyRow res={resource} color="#fff" proj={projection} now={NOW} localTz="UTC" onCommit={commit} />
+        </Sheet>
+      </TooltipProvider>,
+    );
+    const dialog = await screen.findByRole('dialog', { name: 'Genshin Impact' });
+    const field = within(dialog).getByRole('textbox', { name: 'Original Resin current value' });
+    act(() => field.focus());
+    fireEvent.change(field, { target: { value: '42' } });
+    expect(field).toHaveValue('42');
+
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(close).not.toHaveBeenCalled();
+    expect(commit).not.toHaveBeenCalled();
+    expect(field).toHaveValue('100');
+    expect(field).not.toHaveFocus();
+
+    // Away from the field, Escape closes the drawer as before.
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(close).toHaveBeenCalledOnce();
   });
 });
 

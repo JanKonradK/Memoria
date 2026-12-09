@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useApp } from '../store';
 import { useUI, type GameEditorSection } from '../ui-store';
 import { ServerSelect } from './ServerSelect';
@@ -34,6 +34,19 @@ export function GameDetailSheet({
   const deleteGame = useApp((store) => store.deleteGame);
   const closeSheet = useUI((store) => store.closeSheet);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Opening the confirmation focuses its delete; Cancel returns to the button that asked.
+  const deleteButton = useRef<HTMLButtonElement>(null);
+  const confirmButton = useRef<HTMLButtonElement>(null);
+  const moveFocus = useRef(false);
+  useEffect(() => {
+    if (!moveFocus.current) return;
+    moveFocus.current = false;
+    (confirmDelete ? confirmButton : deleteButton).current?.focus({ preventScroll: true });
+  }, [confirmDelete]);
+  const askDelete = (ask: boolean) => {
+    moveFocus.current = true;
+    setConfirmDelete(ask);
+  };
   const [dirty, setDirty] = useState(false);
   // Keep a soft-deleted game visible until its sheet finishes exiting.
   const game = games.find((candidate) => candidate.id === gameId);
@@ -106,7 +119,7 @@ export function GameDetailSheet({
         dangerControls={
           <div>
             {!confirmDelete ? (
-              <Btn kind="danger" onClick={() => setConfirmDelete(true)}>
+              <Btn ref={deleteButton} kind="danger" onClick={() => askDelete(true)}>
                 Delete game…
               </Btn>
             ) : (
@@ -116,6 +129,7 @@ export function GameDetailSheet({
                 </p>
                 <div className="flex gap-2">
                   <Btn
+                    ref={confirmButton}
                     kind="danger"
                     onClick={() => {
                       deleteGame(game.id);
@@ -124,7 +138,7 @@ export function GameDetailSheet({
                   >
                     Really delete {game.short}
                   </Btn>
-                  <Btn onClick={() => setConfirmDelete(false)}>Cancel</Btn>
+                  <Btn onClick={() => askDelete(false)}>Cancel</Btn>
                 </div>
               </>
             )}

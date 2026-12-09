@@ -110,6 +110,11 @@
         pointer-events: auto;
         transition: opacity 120ms ease;
       }
+      /* A region drawn under the toolbar sends it to the bottom edge (snip.js). */
+      #bar[data-dock='bottom'] {
+        top: auto;
+        bottom: 20px;
+      }
       body.dragging #bar {
         opacity: 0.15;
         pointer-events: none;

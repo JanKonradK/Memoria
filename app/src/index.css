@@ -138,7 +138,11 @@
      See the Shadows Float Only Rule. */
   --shadow-float: 0 24px 52px -22px rgba(0, 0, 0, 0.9), 0 2px 6px -2px rgba(0, 0, 0, 0.5);
 
-  --font-body: 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-body: 'DM Sans Variable', 'DM Sans', system-ui, -apple-system, 'Segoe UI', sans-serif;
+
+  /* A plain `transition` / `transition-colors` utility lands on the motion ladder. */
+  --default-transition-duration: var(--dur-1);
+  --default-transition-timing-function: var(--ease-move);
 }
 
 :root {
@@ -226,9 +230,9 @@
   --icon-lg: 20px;
 }
 
-/* 32px at any page zoom: --chrome-zoom (the desktop bridge) is the zoom's inverse. */
+/* 34px at any page zoom: --chrome-zoom (the desktop bridge) is the zoom's inverse. */
 :root[data-desktop-chrome] {
-  --desktop-chrome-h: calc(32px * var(--chrome-zoom, 1));
+  --desktop-chrome-h: calc(34px * var(--chrome-zoom, 1));
 }
 
 /* Porcelain Mist light theme; luminous alabaster canvas with frosted pearl shell. */
@@ -392,6 +396,20 @@
     position: absolute;
     inset: -10px 0;
   }
+}
+/* A gradient cannot transition, so the checked fill is its own layer that fades in. */
+.ui-switch::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to right, var(--color-accent), var(--color-accent-2));
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity var(--dur-2) var(--ease-move);
+}
+.ui-switch[data-state='checked']::after {
+  opacity: 1;
 }
 
 html,
@@ -561,9 +579,6 @@ textarea {
    the page is the scroller at every width, so the browser must not re-anchor. */
 html {
   overflow-anchor: none;
-  /* A thin, quiet bar in the theme's own colour, not the system's arrowed one. */
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-line-strong) transparent;
 }
 /* The page is the only scroller. A board with its own scrollbar sat beside the
    page's, and the ruler stays in view by sticking under the page bar instead. */
@@ -583,8 +598,8 @@ html {
   justify-content: center;
   gap: 6px;
   padding: 6px 10px;
-  border-radius: var(--radius-ui-md);
-  color: var(--color-muted);
+  border-radius: var(--radius-ui-full);
+  color: var(--color-fg-soft);
   font-size: var(--text-meta);
   font-weight: 500;
   transition:
@@ -607,6 +622,77 @@ html {
 }
 .shell-control:disabled {
   opacity: 0.6;
+}
+
+/* The one height reveal. Open: mount without data-open, set it next frame, and
+   mark data-settled once the rows land so focus rings and shadows stop being
+   clipped. Close: drop both together, make the body inert, hide it when the rows
+   finish. Opening is slower than closing; text clears before the clip. */
+.reveal {
+  display: grid;
+  grid-template-rows: minmax(0, 0fr);
+  opacity: 0;
+  transition:
+    grid-template-rows var(--dur-2) var(--ease-exit),
+    opacity var(--dur-1) var(--ease-exit);
+}
+.reveal[data-open] {
+  grid-template-rows: minmax(0, 1fr);
+  opacity: 1;
+  transition:
+    grid-template-rows var(--dur-3) var(--ease-enter),
+    opacity var(--dur-2) var(--ease-enter);
+}
+.reveal > * {
+  min-height: 0;
+}
+.reveal:not([data-settled]) > * {
+  overflow: clip;
+}
+
+/* Every native disclosure wears the same leading chevron and opens in place. */
+details > summary {
+  list-style: none;
+}
+details > summary::-webkit-details-marker {
+  display: none;
+}
+details > summary::before {
+  content: '';
+  display: inline-block;
+  flex: none;
+  width: 14px;
+  height: 14px;
+  margin-inline-end: 6px;
+  vertical-align: -2px;
+  background-color: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 4 4 4-4 4'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  transition: rotate var(--dur-fast) var(--ease-move);
+}
+details[open] > summary::before {
+  rotate: 90deg;
+}
+details {
+  interpolate-size: allow-keywords;
+}
+details::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size var(--dur-2) var(--ease-exit),
+    content-visibility var(--dur-2) allow-discrete;
+}
+details[open]::details-content {
+  block-size: auto;
+  transition:
+    block-size var(--dur-3) var(--ease-enter),
+    content-visibility var(--dur-3) allow-discrete;
+}
+@media (prefers-reduced-motion: reduce) {
+  details::details-content {
+    transition: none;
+  }
 }
 
 /* Phone check-in: a readable roster, reachable navigation, and a single
@@ -826,7 +912,18 @@ input[type='number'] {
   }
 }
 /* A sideways drag moves what sits under the page bar with the finger, so the
-   swipe answers before it commits while the bar stays put. */
+   swipe answers before it commits while the bar stays put. Registered and not
+   inherited: each frame restyles only the few layers that pass it down below. */
+@property --page-swipe-x {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0px;
+}
+.page-enter[data-swiping] > .app-page,
+.page-enter[data-swiping] > .app-page > *,
+.page-enter[data-swiping] > .app-page > .focus-workspace > * {
+  --page-swipe-x: inherit;
+}
 .page-enter[data-swiping] > .app-page > :not(.page-bar, .focus-workspace),
 .page-enter[data-swiping] > .app-page > .focus-workspace > :not(.page-bar) {
   translate: var(--page-swipe-x, 0px) 0;
@@ -1149,7 +1246,7 @@ input[type='number'] {
 .check-pop {
   transform-box: fill-box;
   transform-origin: center;
-  animation: checkPop 160ms var(--ease-enter);
+  animation: checkPop var(--dur-2) var(--ease-enter);
 }
 
 /* The completion burst fires only when the LAST segment lands. Ticking three of
@@ -1173,7 +1270,7 @@ input[type='number'] {
 .check-burst {
   transform-box: fill-box;
   transform-origin: center;
-  animation: checkBurst 220ms var(--ease-enter) forwards;
+  animation: checkBurst var(--dur-3) var(--ease-enter) forwards;
 }
 /* The check is written, not stamped: it draws itself as the disc lands. The
    path carries pathLength="1", so one unit is the whole stroke. Resting state
@@ -1186,7 +1283,7 @@ input[type='number'] {
 .check-stroke {
   stroke-dasharray: 1;
   stroke-dashoffset: 0;
-  animation: checkStroke var(--dur-base) var(--ease-out) 40ms backwards;
+  animation: checkStroke var(--dur-base) var(--ease-out) var(--stagger) backwards;
 }
 
 /* Completion echoes the control's outline without covering adjacent tasks. */
@@ -1417,10 +1514,6 @@ input[type='number'] {
 .ui-input {
   border-radius: var(--radius-ui-md);
 }
-.shell-control {
-  border-radius: var(--radius-ui-full);
-  color: var(--color-fg-soft);
-}
 .app-game-scope button {
   border-radius: var(--radius-ui-full);
   padding-inline: 16px;
@@ -1449,19 +1542,6 @@ input[type='number'] {
   --bar-blur: none;
   --look-bar-blur: none;
   --dock-blur: none;
-}
-
-@media (max-width: 767px) {
-  .settings-game-row {
-    gap: 10px;
-    padding: 14px 10px;
-  }
-  .settings-game-action {
-    padding-inline: 8px;
-    min-width: 32px;
-    background: transparent;
-    box-shadow: none;
-  }
 }
 
 .ui-segmented button {
@@ -1678,9 +1758,19 @@ input[type='number'] {
   font-size: var(--text-numeral);
 }
 [data-session-need='dailies'] [data-cadence='daily'] {
-  border-left: 2px solid var(--session-ink);
-  padding-left: 0.5rem;
+  position: relative;
+  padding-left: calc(0.5rem + 2px);
   margin-left: -0.625rem;
+}
+/* The rail is its own layer, so its pulse is opacity only. */
+[data-session-need='dailies'] [data-cadence='daily']::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 2px;
+  background: var(--session-ink);
+  pointer-events: none;
 }
 [data-session-need='dailies'] [data-cadence='daily'] .game-task-row {
   min-height: 3rem;
@@ -1707,10 +1797,10 @@ input[type='number'] {
 @keyframes session-rail {
   0%,
   100% {
-    border-left-color: var(--session-ink);
+    opacity: 1;
   }
   50% {
-    border-left-color: color-mix(in oklab, var(--session-ink) 30%, transparent);
+    opacity: 0.3;
   }
 }
 [data-energy-row][data-need='value'][data-pulse] > .energy-row-line .energy-value-box,
@@ -1726,7 +1816,6 @@ input[type='number'] {
   pointer-events: none;
   box-shadow: 0 0 0 5px color-mix(in oklab, var(--session-ink) 35%, transparent);
   opacity: 0;
-  will-change: opacity, transform;
   animation: session-pulse 1.8s var(--ease-out) 2;
 }
 @media (prefers-reduced-motion: reduce) {
@@ -1736,7 +1825,7 @@ input[type='number'] {
   }
 }
 /* Twice, then the rail stays in the session's ink. */
-[data-session-need='dailies'][data-session-pulse] [data-cadence='daily'] {
+[data-session-need='dailies'][data-session-pulse] [data-cadence='daily']::before {
   animation: session-rail 1.8s var(--ease-out) 2;
 }
 

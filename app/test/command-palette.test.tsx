@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { emptyState } from '@memoria/shared';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { makeGame, makeResource, makeSnapshot, makeTask } from '../../shared/test/helpers';
 import { CommandPalette, matchesCommand } from '../src/components/workspace/CommandPalette';
 import { TooltipProvider } from '../src/components/ui';
@@ -31,6 +31,7 @@ function seed() {
       resources: [makeResource({ id: 'resin', gameId: 'gi', name: 'Original Resin' })],
       snapshots: [makeSnapshot({ id: 's', resourceId: 'resin', value: 20, takenAt: NOW })],
       tasks: [makeTask({ id: 'daily', gameId: 'gi', name: 'Commissions' })],
+      chips: [{ id: 'chip', gameId: 'gi', label: 'Ley line', delta: -40, sort: 0, updatedAt: 1 }],
     },
   });
 }
@@ -45,9 +46,20 @@ function open() {
   return { onClose, input: screen.getByRole('combobox', { name: 'Command' }) };
 }
 
+const nextFrame = () =>
+  act(async () => {
+    await new Promise((resolve) => requestAnimationFrame(resolve));
+  });
+
+const scrollIntoView = vi.fn();
 beforeEach(() => {
   seed();
-  useUI.setState({ undoNotice: null, tab: 'backlog', paletteOpen: true, drawerOpen: false });
+  useUI.setState({ undoNotice: null, tab: 'backlog', paletteOpen: true, drawerOpen: false, sheet: null });
+  scrollIntoView.mockClear();
+  Element.prototype.scrollIntoView = scrollIntoView;
+});
+afterEach(() => {
+  delete (Element.prototype as Partial<Element>).scrollIntoView;
 });
 
 describe('matchesCommand', () => {
@@ -71,13 +83,107 @@ describe('CommandPalette', () => {
     expect(onClose).toHaveBeenCalled();
   });
 
-  it('moves the active option with the arrow keys and opens a drawer', () => {
-    const { input } = open();
+  it('moves the active option with the arrow keys and opens a drawer a frame after closing', async () => {
+    const { input, onClose } = open();
     fireEvent.change(input, { target: { value: 'hsr drawer' } });
     expect(screen.getAllByRole('option')).toHaveLength(1);
     fireEvent.keyDown(input, { key: 'ArrowDown' });
     fireEvent.keyDown(input, { key: 'Enter' });
+    // The palette closes first, so its focus return cannot take focus back from the drawer.
+    expect(onClose).toHaveBeenCalled();
+    expect(useUI.getState().drawerOpen).toBe(false);
+    await nextFrame();
     expect(useUI.getState()).toMatchObject({ drawerOpen: true, drawerGameId: 'hsr' });
+  });
+
+  it('jumps with Home, End, Page Up and Page Down, and scrolls only for the keyboard', () => {
+    const { input } = open();
+    const options = () => screen.getAllByRole('option');
+    const selected = () => options().findIndex((option) => option.getAttribute('aria-selected') === 'true');
+    const count = options().length;
+    expect(count).toBeGreaterThan(6);
+
+    fireEvent.keyDown(input, { key: 'End' });
+    expect(selected()).toBe(count - 1);
+    expect(scrollIntoView).toHaveBeenLastCalledWith({ block: 'nearest', behavior: 'auto' });
+    expect(scrollIntoView.mock.instances.at(-1)).toBe(options()[count - 1]);
+    fireEvent.keyDown(input, { key: 'Home' });
+    expect(selected()).toBe(0);
+    fireEvent.keyDown(input, { key: 'PageDown' });
+    expect(selected()).toBe(5);
+    fireEvent.keyDown(input, { key: 'PageUp' });
+    expect(selected()).toBe(0);
+    fireEvent.keyDown(input, { key: 'PageUp' });
+    expect(selected()).toBe(0);
+    expect(input).toHaveAttribute('aria-activedescendant', options()[0]!.id);
+
+    const calls = scrollIntoView.mock.calls.length;
+    fireEvent.mouseMove(options()[3]!);
+    expect(selected()).toBe(3);
+    expect(scrollIntoView).toHaveBeenCalledTimes(calls);
+  });
+
+  it('leaves keys to an input method while it composes', () => {
+    const { input } = open();
+    fireEvent.keyDown(input, { key: 'ArrowDown', isComposing: true });
+    fireEvent.keyDown(input, { key: 'ArrowDown', keyCode: 229 });
+    expect(screen.getAllByRole('option')[0]).toHaveAttribute('aria-selected', 'true');
+    fireEvent.keyDown(input, { key: 'Enter', keyCode: 229 });
+    expect(useUI.getState().tab).toBe('backlog');
+  });
+
+  it('groups options under one heading each, in a fixed order, as valid listbox groups', () => {
+    const { input } = open();
+    expect(input).toHaveAttribute('type', 'search');
+    const listbox = screen.getByRole('listbox', { name: 'Commands' });
+    const groups = within(listbox).getAllByRole('group');
+    expect(
+      groups
+        .map((group) => group.getAttribute('aria-labelledby'))
+        .map((id) => document.getElementById(id!)!.textContent),
+    ).toEqual(['Places', 'Games', 'Actions', 'Create']);
+    expect(within(groups[0]!).getAllByRole('option')[0]).toHaveTextContent('Go to Today');
+    // Every option is in a group, and each option id is its place in the one list.
+    const options = within(listbox).getAllByRole('option');
+    options.forEach((option, index) => {
+      expect(option.closest('[role="group"]')).not.toBeNull();
+      expect(option.id).toMatch(new RegExp(`-${index}$`));
+    });
+    expect(listbox.querySelector('.ws-palette-group')).toBeNull();
+  });
+
+  it('goes to Notes', () => {
+    const { input } = open();
+    fireEvent.change(input, { target: { value: 'notes' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Go to Notes' }));
+    expect(useUI.getState()).toMatchObject({ tab: 'backlog', backlogPreset: 'notes' });
+  });
+
+  it('opens a Settings section by a word it answers to', () => {
+    const { input } = open();
+    fireEvent.change(input, { target: { value: 'theme' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Settings · Appearance' }));
+    expect(useUI.getState()).toMatchObject({ tab: 'settings', settingsSection: 'appearance' });
+  });
+
+  it('opens a Create sheet only after the palette has closed', async () => {
+    const { input, onClose } = open();
+    fireEvent.change(input, { target: { value: 'reminder' } });
+    const option = screen.getByRole('option', { name: 'New reminder' });
+    expect(option).toHaveAttribute('data-group', 'Create');
+    fireEvent.click(option);
+    expect(onClose).toHaveBeenCalled();
+    expect(useUI.getState().sheet).toBeNull();
+    await nextFrame();
+    expect(useUI.getState().sheet).toEqual({ kind: 'reminder' });
+  });
+
+  it('labels spending as the amount it takes, not an instruction', () => {
+    const { input } = open();
+    fireEvent.change(input, { target: { value: 'ley line' } });
+    const option = screen.getByRole('option', { name: /Original Resin/ });
+    expect(option).toHaveTextContent('−40 Original Resin · Genshin');
+    expect(option).not.toHaveTextContent(/Spend/);
   });
 
   it('ticks a daily with Undo', () => {

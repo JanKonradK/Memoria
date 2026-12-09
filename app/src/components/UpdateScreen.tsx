@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import * as DialogPrimitive from '@radix-ui/react-dialog';
 import {
   APP_VERSION,
@@ -9,6 +10,8 @@ import {
   updateTarget,
   useAppUpdate,
 } from '../app-update';
+import { useReducedMotion } from '../hooks';
+import { duration } from '../motion';
 import { keepOpenForWindowChrome, useDialogsSuspended } from './ConfirmDialog';
 import { Btn } from './ui';
 
@@ -20,30 +23,84 @@ export function ReleaseNotes({ text }: { text: string }) {
     .split(/\r?\n/)
     .filter((line) => line.trim() && !line.trim().startsWith('|') && !/^#\s+Memoria\b/i.test(line));
   if (lines.length === 0) return null;
+  // Each heading starts a group of its own; lines before the first one are a group with no heading.
+  const groups: { heading: string | null; items: { text: string; bullet: boolean }[] }[] = [];
+  for (const line of lines) {
+    const heading = /^#+\s+(.*)$/.exec(line);
+    if (heading) {
+      groups.push({ heading: inline(heading[1] ?? ''), items: [] });
+      continue;
+    }
+    if (!groups.length) groups.push({ heading: null, items: [] });
+    const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
+    groups.at(-1)!.items.push({ text: inline(bullet ? (bullet[1] ?? '') : line), bullet: Boolean(bullet) });
+  }
   return (
-    <ul className="space-y-2 text-body text-fg-soft">
-      {lines.map((line, index) => {
-        const heading = /^#+\s+(.*)$/.exec(line);
-        if (heading) {
-          return (
-            <li key={index} className="pt-2 font-semibold text-fg">
-              {inline(heading[1] ?? '')}
-            </li>
-          );
-        }
-        const bullet = /^\s*[-*]\s+(.*)$/.exec(line);
-        return (
-          <li key={index} className={bullet ? 'relative pl-5' : ''}>
-            {bullet && (
-              <span aria-hidden className="absolute left-0 text-accent-fg">
-                •
-              </span>
-            )}
-            {inline(bullet ? (bullet[1] ?? '') : line)}
-          </li>
-        );
-      })}
-    </ul>
+    <div className="space-y-4 text-body text-fg-soft">
+      {groups.map((group, index) => (
+        <div key={index} className="space-y-2">
+          {group.heading && <h3 className="font-semibold text-fg">{group.heading}</h3>}
+          {group.items.length > 0 && (
+            <ul className="space-y-2">
+              {group.items.map((item, at) => (
+                <li key={at} className={item.bullet ? 'relative pl-5' : ''}>
+                  {item.bullet && (
+                    <span aria-hidden className="absolute left-0 text-accent-fg">
+                      •
+                    </span>
+                  )}
+                  {item.text}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** One pass of the sliver across the track while the size of the download is unknown. */
+const INDETERMINATE_MS = duration[4] * 4 * 1000;
+
+/**
+ * How far the download has come, as a thin pill above the buttons. With no
+ * size to measure against, a short sliver travels the track (and holds still
+ * under reduced motion); once ready, it is full.
+ */
+function DownloadProgress({ progress, ready }: { progress: number | null; ready: boolean }) {
+  const reduced = useReducedMotion();
+  const fill = useRef<HTMLSpanElement>(null);
+  const known = ready ? 1 : progress;
+  const indeterminate = known === null;
+  useEffect(() => {
+    const node = fill.current;
+    if (!indeterminate || reduced || !node || typeof node.animate !== 'function') return;
+    const sweep = node.animate([{ transform: 'translateX(-100%)' }, { transform: 'translateX(334%)' }], {
+      duration: INDETERMINATE_MS,
+      easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
+      iterations: Infinity,
+    });
+    return () => sweep.cancel();
+  }, [indeterminate, reduced]);
+  const value = known === null ? null : Math.round(Math.min(1, Math.max(0, known)) * 100);
+  return (
+    <div
+      role="progressbar"
+      aria-label="Download"
+      aria-valuemin={0}
+      aria-valuemax={100}
+      aria-valuenow={value ?? undefined}
+      className="isolate h-1 w-full overflow-hidden rounded-ui-full bg-(--progress-track)"
+    >
+      <span
+        ref={fill}
+        className={`block h-full rounded-ui-full bg-(--color-accent) ${
+          indeterminate ? 'w-[30%]' : 'w-full transition-transform duration-(--dur-4) ease-(--ease-move)'
+        }`}
+        style={indeterminate ? undefined : { transform: `translateX(calc(-100% + ${value! / 100} * 100%))` }}
+      />
+    </div>
   );
 }
 
@@ -63,7 +120,9 @@ export function UpdateScreen() {
   const primary =
     status === 'ready' ? (
       <Btn kind="primary" className={BIG_BUTTON} onClick={() => void installUpdate()}>
-        Restart and update
+        <span key="ready" className="fade-in">
+          Restart and update
+        </span>
       </Btn>
     ) : (
       <Btn kind="primary" className={BIG_BUTTON} disabled={downloading} onClick={() => void downloadUpdate()}>
@@ -84,7 +143,7 @@ export function UpdateScreen() {
         <DialogPrimitive.Content
           aria-describedby={undefined}
           onInteractOutside={keepOpenForWindowChrome}
-          className="fixed inset-0 z-[75] flex flex-col bg-surface-0 outline-none"
+          className="fixed inset-0 z-[75] flex flex-col bg-surface-0 outline-none data-[state=closed]:animate-[fadeOut_var(--dur-1)_var(--ease-exit)] data-[state=open]:animate-[fadeIn_var(--dur-2)_var(--ease-enter)]"
           style={{
             paddingTop: 'max(env(safe-area-inset-top), var(--desktop-chrome-h))',
             paddingBottom: 'env(safe-area-inset-bottom)',
@@ -94,7 +153,7 @@ export function UpdateScreen() {
             <p className="text-meta text-muted">
               {displayVersion(APP_VERSION)} → {displayVersion(release.version)}
             </p>
-            <DialogPrimitive.Title className="mt-1 text-hero font-black tracking-tight text-fg">
+            <DialogPrimitive.Title className="mt-1 text-hero font-semibold tracking-tight text-fg">
               Update available
             </DialogPrimitive.Title>
           </header>
@@ -117,6 +176,9 @@ export function UpdateScreen() {
 
           <footer className="border-t border-line">
             <div className="mx-auto flex w-full max-w-2xl flex-wrap items-center gap-3 px-6 py-4">
+              {(downloading || status === 'ready') && (
+                <DownloadProgress progress={progress} ready={status === 'ready'} />
+              )}
               {error && (
                 <p role="alert" className="w-full text-body text-danger-fg">
                   {error}

@@ -131,7 +131,7 @@ test('event and reminder forms save from Enter and explain invalid dates', async
   const startValue = await starts.inputValue();
   await starts.fill('');
   await expect(starts).toHaveAttribute('aria-invalid', 'true');
-  await expect(event.getByRole('alert')).toContainText('The end must be after the start');
+  await expect(event.getByRole('alert')).toContainText('Enter a full date and time.');
   await expect(event.getByRole('button', { name: 'Add event', exact: true })).toBeDisabled();
   await starts.fill(startValue);
   await event.getByRole('textbox', { name: 'Notes', exact: true }).fill('Keep a second line');

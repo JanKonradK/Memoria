@@ -58,6 +58,25 @@ export function noteName(note: Pick<Note, 'title' | 'body'>): string {
   return first ? (first.length > 40 ? `${first.slice(0, 40)}…` : first) : 'Empty note';
 }
 
+/**
+ * Writes `text` over `from..to` as typing would, so the browser's own undo
+ * (Ctrl+Z) keeps the change, and the textarea's input event carries it to
+ * React. False where that cannot be done (jsdom, an engine without
+ * execCommand), for the caller to set the text itself.
+ */
+function insertNative(node: HTMLTextAreaElement, from: number, to: number, text: string): boolean {
+  const expected = node.value.slice(0, from) + text + node.value.slice(to);
+  try {
+    node.focus({ preventScroll: true });
+    node.setSelectionRange(from, to);
+    // Chromium ignores an empty insertText; deleting the selection is the same edit.
+    const ran = text === '' ? document.execCommand('delete') : document.execCommand('insertText', false, text);
+    return ran && node.value === expected;
+  } catch {
+    return false;
+  }
+}
+
 /** A box that grows with what is typed into it. */
 function autosize(node: HTMLTextAreaElement | null) {
   if (!node) return;
@@ -157,7 +176,13 @@ export function NoteCard({
                     >
                       <span aria-hidden className="note-box">
                         {line.done && (
-                          <svg viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="2.6">
+                          <svg
+                            viewBox="0 0 20 20"
+                            fill="none"
+                            stroke="currentColor"
+                            strokeWidth="2.6"
+                            className="check-pop"
+                          >
                             <path d="m5 10.5 3.2 3.2L15 7" strokeLinecap="round" strokeLinejoin="round" />
                           </svg>
                         )}
@@ -270,16 +295,19 @@ function NoteEditor({ note, onDone }: { note: Note; onDone: () => void }) {
     if (!node) return;
     const at = node.selectionStart;
     const lineStart = body.lastIndexOf('\n', at - 1) + 1;
-    const next = /^\s*[-*]\s\[[ xX]\]\s?/.test(body.slice(lineStart))
-      ? body
-      : `${body.slice(0, lineStart)}- [ ] ${body.slice(lineStart)}`;
-    caret.current = at + (next.length - body.length);
-    setBody(next);
-    if (next === body) {
+    if (/^\s*[-*]\s\[[ xX]\]\s?/.test(body.slice(lineStart))) {
       node.focus();
-      node.setSelectionRange(caret.current, caret.current);
-      caret.current = null;
+      node.setSelectionRange(at, at);
+      return;
     }
+    const mark = '- [ ] ';
+    // Typed in natively, the box is one step of the field's own undo; its input event updates the body.
+    if (insertNative(node, lineStart, lineStart, mark)) {
+      node.setSelectionRange(at + mark.length, at + mark.length);
+      return;
+    }
+    caret.current = at + mark.length;
+    setBody(`${body.slice(0, lineStart)}${mark}${body.slice(lineStart)}`);
   };
 
   const onKey = (event: KeyboardEvent<HTMLElement>) => {
@@ -298,11 +326,15 @@ function NoteEditor({ note, onDone }: { note: Note; onDone: () => void }) {
     const match = /^(\s*)[-*]\s\[[ xX]\]\s?(.*)$/.exec(line);
     if (!match || node.selectionEnd !== at) return;
     event.preventDefault();
-    const next = match[2]!.trim()
-      ? `${body.slice(0, at)}\n${match[1]}- [ ] ${body.slice(at)}`
-      : `${body.slice(0, lineStart)}${body.slice(at)}`;
-    caret.current = match[2]!.trim() ? at + match[1]!.length + 7 : lineStart;
-    setBody(next);
+    const more = Boolean(match[2]!.trim());
+    // The next box, or (on an empty one) the box taken away: natively first, for Ctrl+Z.
+    if (more ? insertNative(node, at, at, `\n${match[1]}- [ ] `) : insertNative(node, lineStart, at, '')) return;
+    caret.current = more ? at + match[1]!.length + 7 : lineStart;
+    setBody(
+      more
+        ? `${body.slice(0, at)}\n${match[1]}- [ ] ${body.slice(at)}`
+        : `${body.slice(0, lineStart)}${body.slice(at)}`,
+    );
   };
 
   return (

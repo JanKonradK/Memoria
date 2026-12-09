@@ -99,7 +99,7 @@ describe('game event management', () => {
       'Miliastra Wonderland',
     ]);
     fireEvent.click(screen.getByRole('radio', { name: 'Finished (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit My game event: Finished Wonderland' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Edit My game event: Finished Wonderland/ }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id, eventId: 'Finished Wonderland' });
   });
 
@@ -115,12 +115,12 @@ describe('game event management', () => {
       { cardLayout: [{ id: 'events', hidden: true }] },
     );
     render(<GameEvents game={game} now={NOW} />);
-    expect(screen.getByRole('button', { name: 'Edit My game event: Silent' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Edit My game event: Silent/ })).toBeVisible();
     expect(screen.queryByRole('button', { name: /Other account|Deleted|event: Done|event: Ended/ })).toBeNull();
     fireEvent.click(screen.getByRole('radio', { name: 'Finished (2)' }));
-    expect(screen.getByRole('button', { name: 'Edit My game event: Done' })).toBeVisible();
-    expect(screen.getByRole('button', { name: 'Edit My game event: Ended' })).toBeVisible();
-    fireEvent.click(screen.getByRole('button', { name: 'Edit My game event: Done' }));
+    expect(screen.getByRole('button', { name: /^Edit My game event: Done/ })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Edit My game event: Ended/ })).toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: /^Edit My game event: Done/ }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id, eventId: 'Done' });
   });
 
@@ -131,7 +131,7 @@ describe('game event management', () => {
     expect(within(controls).queryByRole('button', { name: 'Add event' })).toBeNull();
     chooseFromEdit('Manage events');
     const panel = screen.getByRole('region', { name: 'Events for My game' });
-    fireEvent.click(within(panel).getByRole('button', { name: 'Edit My game event: Personal window' }));
+    fireEvent.click(within(panel).getByRole('button', { name: /^Edit My game event: Personal window/ }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id, eventId: 'Personal window' });
     fireEvent.click(within(panel).getByRole('button', { name: 'Add event' }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id });
@@ -143,7 +143,7 @@ describe('game event management', () => {
     load([event('Personal window')]);
     render(<GameEditor game={game} />);
     fireEvent.click(screen.getByRole('tab', { name: 'Game', exact: true }));
-    fireEvent.click(screen.getByRole('button', { name: 'Edit My game event: Personal window' }));
+    fireEvent.click(screen.getByRole('button', { name: /^Edit My game event: Personal window/ }));
     expect(useUI.getState().sheet).toEqual({ kind: 'event', gameId: game.id, eventId: 'Personal window' });
   });
 });
@@ -229,7 +229,7 @@ describe('taking a break', () => {
     expect(useApp.getState().state.events).toEqual(events);
     expect(screen.getByRole('button', { name: 'Resume tracking', exact: true })).toBeVisible();
     chooseFromEdit('Manage events');
-    expect(screen.getByRole('button', { name: 'Edit My game event: Personal window' })).toBeVisible();
+    expect(screen.getByRole('button', { name: /^Edit My game event: Personal window/ })).toBeVisible();
     fireEvent.click(screen.getByRole('button', { name: 'Resume tracking', exact: true }));
     expect(useApp.getState().state.games[0]?.paused).toBe(false);
     expect(useApp.getState().state.events).toEqual(events);

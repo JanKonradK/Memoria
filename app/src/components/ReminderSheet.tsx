@@ -1,8 +1,10 @@
 import { useEffect, useId, useState } from 'react';
+import { DateTime } from 'luxon';
 import { NOTIFICATION_STYLES, notificationStyle, type NotificationStyle } from '@memoria/shared';
 import { useApp } from '../store';
 import { useShallow } from 'zustand/react/shallow';
 import { useUI } from '../ui-store';
+import { useNow } from '../hooks';
 import { fmtDateTimeLocalInput, parseDateTimeLocalInput } from '../util';
 import { rosterGames } from './roster';
 import { confirmDiscard, Sheet, SheetFooter } from './Sheet';
@@ -22,6 +24,20 @@ export function ReminderSheet({ open }: { open: boolean }) {
   const at = parseDateTimeLocalInput(when, draftZone);
   const [gameId, setGameId] = useState('');
   const [repeatDays, setRepeatDays] = useState(0);
+  const now = useNow(30_000);
+  // A one-off reminder in the past would never fire; a repeating one starts at its next turn.
+  const passed = at != null && !repeatDays && at <= now;
+  const dateError = at == null ? 'Enter a valid date and time.' : passed ? 'That time has passed.' : '';
+  const quickTimes = [
+    { label: '+1h', name: 'In an hour', at: () => Date.now() + 3600_000 },
+    { label: '+3h', name: 'In three hours', at: () => Date.now() + 3 * 3600_000 },
+    {
+      label: 'Tomorrow',
+      name: 'Tomorrow at 09:00',
+      at: () =>
+        DateTime.now().setZone(draftZone).plus({ days: 1 }).set({ hour: 9, minute: 0 }).startOf('minute').toMillis(),
+    },
+  ];
   const [style, setStyle] = useState<NotificationStyle | ''>('');
   const usual = notificationStyle(state.settings, 'reminder');
   const formId = useId();
@@ -60,7 +76,7 @@ export function ReminderSheet({ open }: { open: boolean }) {
           >
             Cancel
           </Btn>
-          <Btn kind="primary" type="submit" form={formId} disabled={!message.trim() || at == null || unavailableGame}>
+          <Btn kind="primary" type="submit" form={formId} disabled={!message.trim() || !!dateError || unavailableGame}>
             Add reminder
           </Btn>
         </SheetFooter>
@@ -71,7 +87,7 @@ export function ReminderSheet({ open }: { open: boolean }) {
         className="space-y-3"
         onSubmit={(event) => {
           event.preventDefault();
-          if (!message.trim() || at == null || unavailableGame) return;
+          if (!message.trim() || at == null || dateError || unavailableGame) return;
           addReminder(message.trim(), at, gameId || null, repeatDays || undefined, style || undefined);
           closeSheet();
         }}
@@ -91,15 +107,28 @@ export function ReminderSheet({ open }: { open: boolean }) {
                 type="datetime-local"
                 value={when}
                 onChange={(e) => setWhen(e.target.value)}
-                aria-invalid={at == null || undefined}
-                aria-describedby={at == null ? dateErrorId : undefined}
+                aria-invalid={!!dateError || undefined}
+                aria-describedby={dateError ? dateErrorId : undefined}
               />
             </Field>
-            {at == null && (
+            <p className="mt-1 text-caption text-muted">Times in {draftZone}</p>
+            {dateError && (
               <span id={dateErrorId} role="alert" className="mt-2 block text-caption text-danger-fg">
-                Enter a valid date and time.
+                {dateError}
               </span>
             )}
+            <div className="mt-2 flex flex-wrap gap-2" role="group" aria-label="Quick times">
+              {quickTimes.map((option) => (
+                <Btn
+                  key={option.label}
+                  size="sm"
+                  aria-label={option.name}
+                  onClick={() => setWhen(fmtDateTimeLocalInput(option.at(), draftZone))}
+                >
+                  {option.label}
+                </Btn>
+              ))}
+            </div>
           </div>
           <Field label="Game (optional)">
             <Select value={gameId} onChange={(e) => setGameId(e.target.value)}>
@@ -138,7 +167,6 @@ export function ReminderSheet({ open }: { open: boolean }) {
             This game was removed. Pick another game or No game.
           </p>
         )}
-        <p className="text-label text-muted">Times in {draftZone}</p>
       </form>
     </Sheet>
   );

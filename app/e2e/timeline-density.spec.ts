@@ -67,7 +67,7 @@ test('24 events remain reachable in the packed timeline with controls in the Cal
   await expect(bar.getByRole('radiogroup', { name: 'Event view' })).toBeVisible();
   // One game needs no game filter.
   await expect(bar.getByRole('group', { name: 'Games shown' })).toHaveCount(0);
-  await expect(bar.getByRole('group', { name: 'Range' })).toBeVisible();
+  await expect(bar.getByRole('radiogroup', { name: 'Range' })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Show today', exact: true })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Show finished events', exact: true })).toBeVisible();
   await expect(bar.getByRole('button', { name: 'Add an event', exact: true })).toBeVisible();

@@ -146,6 +146,8 @@ export function ValueStepper({
         >
           <input
             ref={inputRef}
+            // Escape reverts this draft and leaves the field; it never closes the sheet around it.
+            data-escape-local=""
             value={value}
             placeholder={placeholder}
             inputMode="numeric"
@@ -372,6 +374,7 @@ export const EnergyRow = memo(function EnergyRow({
 }) {
   const kind = effectiveResourceKind(res);
   const compact = kind === 'counter';
+  const spentAllRef = useRef<HTMLButtonElement>(null);
   // The pulse only runs while the row is on screen; offscreen it would burn frames for nobody.
   const rowRef = useRef<HTMLDivElement>(null);
   const pulsing = Boolean(need && pulse);
@@ -600,6 +603,7 @@ export const EnergyRow = memo(function EnergyRow({
                 aria-label={`Set ${res.name}`}
               >
                 <button
+                  ref={spentAllRef}
                   type="button"
                   className={QUICK_SET}
                   aria-label={`Spent all ${res.name}`}
@@ -607,16 +611,24 @@ export const EnergyRow = memo(function EnergyRow({
                 >
                   Spent all
                 </button>
-                {!proj.isFull && (
-                  <button
-                    type="button"
-                    className={QUICK_SET}
-                    aria-label={`${res.name} full`}
-                    onClick={() => commitWithUndo(res.cap, `${res.name} set to full`)}
-                  >
-                    Full
-                  </button>
-                )}
+                {/* Kept in place while full, only hidden, so the line never reflows under the pointer. */}
+                <button
+                  type="button"
+                  className={`${QUICK_SET} min-w-max transition-[opacity,visibility] duration-(--dur-1) ease-(--ease-move) ${
+                    proj.isFull ? 'pointer-events-none invisible opacity-0' : 'visible opacity-100'
+                  }`}
+                  aria-label={`${res.name} full`}
+                  aria-hidden={proj.isFull || undefined}
+                  tabIndex={proj.isFull ? -1 : undefined}
+                  onClick={(event) => {
+                    // The chip hides once the bar is full, so focus moves on to its neighbour first.
+                    if (document.activeElement === event.currentTarget)
+                      spentAllRef.current?.focus({ preventScroll: true });
+                    commitWithUndo(res.cap, `${res.name} set to full`);
+                  }}
+                >
+                  Full
+                </button>
               </span>
             )}
             {note && (

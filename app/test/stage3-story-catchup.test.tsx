@@ -14,7 +14,7 @@ import { NextInStory } from '../src/components/today/NextInStory';
 import { TreeList, type TreeListRow } from '../src/components/workspace/TreeList';
 import { TooltipProvider } from '../src/components/ui';
 import { useApp } from '../src/store';
-import { useUI } from '../src/ui-store';
+import { DEFAULT_BACKLOG_VIEW, useUI } from '../src/ui-store';
 
 vi.mock('../src/components/workspace/DrawerResources', () => ({ DrawerResources: () => null }));
 vi.mock('../src/components/game-tabs/GamePulls', () => ({ GamePulls: () => null }));
@@ -109,7 +109,12 @@ const details = () => screen.getByRole('complementary', { name: 'Details' });
 
 beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1024 });
-  useUI.setState({ undoNotice: null, showMiliastra: false, storyCatchUpDismissed: {} });
+  useUI.setState({
+    undoNotice: null,
+    showMiliastra: false,
+    storyCatchUpDismissed: {},
+    backlogView: DEFAULT_BACKLOG_VIEW,
+  });
   seed();
 });
 
@@ -120,12 +125,13 @@ describe('first-run Story card', () => {
     const card = screen.getByRole('region', { name: 'Where are you in Genshin Impact?' });
     // Only main-story acts are offered.
     const select = within(card).getByRole('combobox', { name: 'Last finished act' });
-    expect([...select.querySelectorAll('option')].map((option) => option.value)).toEqual([
-      'archon-ch7-act4',
-      'archon-ch7-act5',
-      'archon-ch7-act6',
+    fireEvent.click(select);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual([
+      'Chapter VII · Act Four',
+      'Chapter VII · Hour of Ruin',
+      'Chapter VII · A Yesterday Sent From Beyond',
     ]);
-    fireEvent.change(select, { target: { value: 'archon-ch7-act5' } });
+    fireEvent.click(screen.getByRole('option', { name: 'Chapter VII · Hour of Ruin' }));
     fireEvent.click(within(card).getByRole('button', { name: 'Mark up to here' }));
     expect(live()).toEqual(['g|archon-ch7-act4=done', 'g|archon-ch7-act5=done']);
     expect(dispatch).toHaveBeenCalledWith(
@@ -225,12 +231,16 @@ describe('Catch up… on the Story lane', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Catch up…' }));
     const panel = screen.getByRole('dialog', { name: 'Catch up Genshin Impact' });
     const version = within(panel).getByRole('combobox', { name: 'Everything before version' });
-    expect([...version.querySelectorAll('option')].map((option) => option.value)).toEqual(['6.0', '7.1', '7.2', '7.3']);
+    fireEvent.click(version);
+    expect(screen.getAllByRole('option').map((option) => option.textContent)).toEqual(['6.0', '7.1', '7.2', '7.3']);
+    fireEvent.click(screen.getByRole('option', { name: '7.3' }));
     // Before 7.3: act 5 and both world quests are open; act 4 was skipped.
     expect(within(panel).getByRole('button', { name: 'Mark 3 quests' })).toBeEnabled();
-    fireEvent.change(version, { target: { value: '6.0' } });
+    fireEvent.click(version);
+    fireEvent.click(screen.getByRole('option', { name: '6.0' }));
     expect(within(panel).getByRole('button', { name: 'Mark 0 quests' })).toBeDisabled();
-    fireEvent.change(version, { target: { value: '7.2' } });
+    fireEvent.click(version);
+    fireEvent.click(screen.getByRole('option', { name: '7.2' }));
     expect(within(panel).getByText('1 unfinished quest')).toBeInTheDocument();
     fireEvent.click(within(panel).getByRole('button', { name: 'Mark 1 quest' }));
     expect(live()).toEqual(['g|archon-ch7-act4=skipped', 'g|wq-a=done']);
@@ -246,7 +256,8 @@ describe('Catch up… on the Story lane', () => {
     const step = within(panel).getByRole('group', { name: 'By series or region' });
     // Series first, in catalog order: Chapter VII's three acts are open.
     expect(within(step).getByRole('button', { name: 'Mark 3 quests' })).toBeInTheDocument();
-    fireEvent.change(within(step).getByRole('combobox'), { target: { value: 'region:Nod-Krai' } });
+    fireEvent.click(within(step).getByRole('combobox'));
+    fireEvent.click(screen.getByRole('option', { name: 'Nod-Krai' }));
     expect(within(step).getByText('1 unfinished quest')).toBeInTheDocument();
     fireEvent.click(within(step).getByRole('button', { name: 'Mark 1 quest' }));
     expect(live()).toEqual(['g|wq-a=done', 'g|wq-b=done']);
@@ -260,7 +271,8 @@ describe('Tier A missables and the derived "via" popover', () => {
     useUI.setState({ storyCatchUpDismissed: { g: true } });
     seed({ questMarks: [mark('archon-ch7-act5')] });
     page();
-    fireEvent.change(screen.getByRole('combobox', { name: 'Tree achievements' }), { target: { value: 'off' } });
+    fireEvent.click(screen.getByRole('combobox', { name: 'Tree achievements' }));
+    fireEvent.click(screen.getByRole('option', { name: 'Off' }));
     fireEvent.click(item('ser:chapter-vii').querySelector('.ws-tree-twisty')!);
     const act6 = item('archon-ch7-act6');
     expect(act6.querySelector('[data-missable="2"]')).toHaveTextContent('★ missable');
@@ -294,7 +306,7 @@ describe('Tier A missables and the derived "via" popover', () => {
     expect(item('ev:genshin:21970')).toHaveAttribute('data-derived', 'quest');
     fireEvent.click(item('ev:genshin:21970'));
     const trigger = within(details()).getByRole('button', { name: /Done via Hour of Ruin 1/ });
-    expect(trigger.querySelector('.ws-tree-derived')).toHaveTextContent('✓');
+    expect(trigger.querySelector('.ws-tree-derived svg')).not.toBeNull();
     fireEvent.click(trigger);
     const panel = screen.getByRole('dialog', { name: 'Done via Hour of Ruin 1' });
     fireEvent.click(within(panel).getByRole('button', { name: 'Mark partial' }));

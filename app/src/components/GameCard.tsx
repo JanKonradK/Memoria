@@ -28,7 +28,7 @@ import { useGround } from '../theme';
 import { endTone, fmtDur, localResetLabel } from '../util';
 import { EnergyRow } from './EnergyRow';
 import { AttentionIndicator } from './AttentionIndicator';
-import { Pill, ProgressBar, Tick } from './primitives';
+import { Pill, ProgressBar, Reveal, Tick } from './primitives';
 import { GameEvents } from './GameEvents';
 import { Btn, ServerChip, Tooltip } from './ui';
 import { useIdentityColors } from './roster';
@@ -62,6 +62,8 @@ const TASK_WARN_MS = 120 * 60_000;
 /** Shared geometry for every task row, so the three modes read as one list. */
 const TASK_ROW =
   'game-task-row group flex min-h-11 w-full items-center gap-2 rounded-ui-md px-1.5 py-1 text-left transition duration-(--dur-fast) hover:bg-fill-2 fine:min-h-8';
+/** The same row as a plain label, for a task whose tick is its own button. */
+const TASK_LABEL = 'game-task-row flex min-h-11 w-full items-center gap-2 px-1.5 py-1 text-left fine:min-h-8';
 
 type TaskTone = 'done' | 'waiting' | 'idle' | 'warn' | 'danger';
 
@@ -391,24 +393,14 @@ function TaskRow({
    */
   showDeadline: boolean;
   showTick?: boolean;
-  onToggle: () => void;
+  /** Without it the row only names the task; a sibling control does the ticking. */
+  onToggle?: () => void;
 }) {
   const left = item.resetAt - now;
   const danger = !item.done && left < TASK_DANGER_MS;
   const warn = !item.done && !danger && left < TASK_WARN_MS;
-  return (
-    <button
-      type="button"
-      onClick={() => {
-        haptic();
-        onToggle();
-      }}
-      // A check task is a toggle, unlike its restart/advance siblings, so state
-      // rides on aria-pressed. Deliberately no aria-label: it would override the
-      // content and take the urgency countdown out of the accessible name.
-      aria-pressed={item.done}
-      className={TASK_ROW}
-    >
+  const content = (
+    <>
       <TaskName tone={item.done ? 'done' : danger ? 'danger' : warn ? 'warn' : 'idle'} core={item.core}>
         {item.name}
       </TaskName>
@@ -422,6 +414,23 @@ function TaskRow({
         </span>
       )}
       {showTick && <CompletionTick done={item.done} color={color} />}
+    </>
+  );
+  if (!onToggle) return <span className={TASK_LABEL}>{content}</span>;
+  return (
+    <button
+      type="button"
+      onClick={() => {
+        haptic();
+        onToggle();
+      }}
+      // A check task is a toggle, unlike its restart/advance siblings, so state
+      // rides on aria-pressed. Deliberately no aria-label: it would override the
+      // content and take the urgency countdown out of the accessible name.
+      aria-pressed={item.done}
+      className={TASK_ROW}
+    >
+      {content}
     </button>
   );
 }
@@ -508,9 +517,11 @@ export function EventStrip({
                     {ev.dailyTouch && <Pill variant="warn">daily</Pill>}
                     {ev.pinned && <PinMark className="h-3.5 w-3.5" />}
                     <span
-                      className={`w-full break-words md:w-auto md:truncate ${ev.done ? 'text-muted line-through' : 'text-fg-soft'}`}
+                      className={`w-full break-words md:w-auto md:truncate ${ev.done ? 'text-muted' : 'text-fg-soft'}`}
                     >
-                      {ev.name}
+                      <span className="task-strike" data-done={Boolean(ev.done)}>
+                        {ev.name}
+                      </span>
                     </span>
                   </span>
                   <Tooltip content={calendar?.description ?? 'Time left'}>
@@ -959,14 +970,7 @@ function LinkedTaskRow({
   return (
     <div className="flex flex-wrap items-center gap-1">
       <div className="min-w-0 flex-1">
-        <TaskRow
-          item={item}
-          color={color}
-          now={now}
-          showDeadline={showDeadline}
-          showTick={false}
-          onToggle={() => actions.setTaskDone(item.taskId, item.periodKey, !item.done)}
-        />
+        <TaskRow item={item} color={color} now={now} showDeadline={showDeadline} showTick={false} />
       </div>
       {!item.done && checkIn.available && (
         <button
@@ -1156,7 +1160,6 @@ function GameControlsHeader({
   /** Joins the end of the actions, after the game's own. */
   actionsEnd?: ReactNode;
 }) {
-  const TitleContainer = layout === 'focus' ? 'div' : 'button';
   const focusEvents = useRef(false);
   function toggleEvents() {
     focusEvents.current = !managingEvents;
@@ -1190,18 +1193,24 @@ function GameControlsHeader({
         </Tooltip>
       )}
       {layout === 'focus' && <GameLogo game={game} size={fullLogo ? 136 : 72} />}
-      <TitleContainer
-        type={layout === 'focus' ? undefined : 'button'}
-        onClick={layout === 'focus' ? undefined : onEdit}
-        className={`game-card-title group/title min-w-0 flex-1 py-0.5 text-left ${layout === 'focus' ? '' : '-ml-1 cursor-pointer rounded-ui-md px-1 transition hover:bg-fill-2'}`}
-        aria-label={layout === 'focus' ? undefined : `Edit ${game.name}${accountLabel ? `, ${accountLabel}` : ''}`}
+      {/* A card's whole title edits the game: a button in the heading, stretched over the block. */}
+      <div
+        className={`game-card-title relative min-w-0 flex-1 py-0.5 text-left ${layout === 'focus' ? '' : 'focus-ring-group -ml-1 cursor-pointer rounded-ui-md px-1 transition hover:bg-fill-2'}`}
       >
         <div className="game-card-title-row flex min-w-0 items-center gap-2">
           <h2
-            className={`min-w-0 ${layout === 'focus' ? 'text-title min-[1600px]:text-heading' : 'truncate text-heading'} text-fg transition group-hover/title:text-fg`}
+            className={`min-w-0 ${layout === 'focus' ? 'text-title min-[1600px]:text-heading' : 'truncate text-heading'} text-fg`}
             style={{ ...titleStyle(game.titleFont), color: `var(--game-ink, ${gameTitleInk(game, ground, 4.5)})` }}
           >
             {game.name}
+            {layout !== 'focus' && (
+              <button
+                type="button"
+                onClick={onEdit}
+                aria-label={`Edit ${game.name}${accountLabel ? `, ${accountLabel}` : ''}`}
+                className="after:absolute after:inset-0 after:rounded-ui-md after:content-['']"
+              />
+            )}
           </h2>
           {/* Today's dailies sit on the title line, sized to it. */}
           {!game.paused && dailies.length > 0 && (
@@ -1238,7 +1247,7 @@ function GameControlsHeader({
           <span>reset {resetLabel}</span>
           {urgent && <AttentionIndicator />}
         </div>
-      </TitleContainer>
+      </div>
       {/* Everything the game can do sits in its heading, beside its name. */}
       <div className="game-card-actions flex shrink-0 items-center gap-2" aria-label={`${game.name} tracking controls`}>
         {actions}
@@ -1305,10 +1314,15 @@ function LiveRefreshButton({ game }: { game: Game }) {
     store.status?.hoyolab.gameLinks[game.id] ? 'hoyolab' : store.status?.skport?.gameLinks[game.id] ? 'skport' : null,
   );
   const busy = useConnectors((store) => Boolean(store.busy[`refresh:${game.id}`]));
-  const waiting = useConnectors((store) => {
-    const until = store.status?.hoyolab.backoffUntilMs;
-    return provider === 'hoyolab' && until != null && until > Date.now();
-  });
+  const backoffUntil = useConnectors((store) => store.status?.hoyolab.backoffUntilMs);
+  // A wall-clock read kept in state, so the button re-enables the moment the backoff runs out.
+  const [clock, setClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (backoffUntil == null) return;
+    const timer = window.setTimeout(() => setClock(Date.now()), Math.max(0, backoffUntil - Date.now()) + 50);
+    return () => window.clearTimeout(timer);
+  }, [backoffUntil]);
+  const waiting = provider === 'hoyolab' && backoffUntil != null && backoffUntil > clock;
   const [failure, setFailure] = useState('');
   if (!provider || game.paused) return null;
   const name = provider === 'skport' ? 'SKPORT' : 'HoYoLAB';
@@ -1455,6 +1469,10 @@ export function GameControlsView({
 }) {
   const { game } = entry;
   const [managingEvents, setManagingEvents] = useState(false);
+  // The panel's events stay while it folds away, then leave with it.
+  const [eventsMounted, setEventsMounted] = useState(false);
+  if (managingEvents && !eventsMounted) setEventsMounted(true);
+  const closeEventsPanel = useCallback(() => setEventsMounted(false), []);
   const eventsPanelId = useId();
   const editRef = useRef<HTMLButtonElement>(null);
   const updateGame = useApp((store) => store.updateGame);
@@ -1602,11 +1620,11 @@ export function GameControlsView({
           <Btn onClick={() => updateGame(game.id, { paused: false })}>Resume tracking</Btn>
         </div>
       )}
-      <div id={eventsPanelId} hidden={!managingEvents}>
-        {managingEvents && (
+      <Reveal id={eventsPanelId} open={managingEvents} onClosed={closeEventsPanel}>
+        {(managingEvents || eventsMounted) && (
           <GameEvents key={game.id} game={game} now={now} titled className="mt-4 border-y border-line-edge py-4" />
         )}
-      </div>
+      </Reveal>
       <div
         className={`relative z-10 flex flex-1 flex-col ${game.paused ? 'opacity-50' : ''}`}
         data-session-need={need ?? undefined}

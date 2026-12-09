@@ -413,14 +413,18 @@ fn arm_frame_fallback(app: &AppHandle) {
     tauri::async_runtime::spawn(async move {
         tokio::time::sleep(FRAME_FALLBACK).await;
         let state = handle.state::<App>();
-        state.frame.locked().armed = false;
+        // Held across the check and the restore: a renderer_ready landing in
+        // between waits here, then sees `restored` and takes the frame away
+        // again, so Windows' title bar never sticks over a ready page.
+        let mut frame = state.frame.locked();
+        frame.armed = false;
         if state.close.locked().ready {
             return;
         }
         if let Some(window) = main_window(&handle)
             && window.set_decorations(true).is_ok()
         {
-            state.frame.locked().restored = true;
+            frame.restored = true;
         }
     });
 }
@@ -1126,6 +1130,14 @@ fn window_surface(app: AppHandle, webview: tauri::Webview) -> CommandResult<Valu
     Ok(surface::page_state(&app))
 }
 
+/// The page has drawn the face `memoria:surface-changed` numbered `generation`.
+#[tauri::command]
+fn surface_painted(webview: tauri::Webview, state: tauri::State<'_, App>, generation: u64) -> CommandResult<()> {
+    trusted(&webview, &state)?;
+    surface::painted(generation);
+    Ok(())
+}
+
 type CommandResult<T> = Result<T, String>;
 
 /// Only the app's own page in the main window may call these.
@@ -1389,8 +1401,13 @@ fn renderer_ready(webview: tauri::Webview, state: tauri::State<'_, App>) -> Comm
     trusted(&webview, &state)?;
     state.close.locked().ready = true;
     // A page that came up late draws its own title bar again, so Windows' frame goes.
-    if std::mem::take(&mut state.frame.locked().restored) {
-        let _ = webview.window().set_decorations(false);
+    // Never nested with the close lock: arm_frame_fallback takes frame, then close.
+    let mut frame = state.frame.locked();
+    if std::mem::take(&mut frame.restored) {
+        let window = webview.window();
+        let _ = window.set_decorations(false);
+        // Dropping the frame can drop the undecorated window's shadow and rounded corners with it.
+        let _ = window.set_shadow(true);
     }
     Ok(())
 }
@@ -1804,10 +1821,23 @@ async fn connector_screenshot_set_shortcut(
     Ok(status)
 }
 
+/// The frozen screen as raw BMP bytes: binary IPC, no PNG or base64 pass.
 #[tauri::command]
-fn screenshot_snip_data(app: AppHandle, webview: tauri::Webview) -> CommandResult<Value> {
+async fn screenshot_snip_data(app: AppHandle, webview: tauri::Webview) -> CommandResult<tauri::ipc::Response> {
     snip_trusted(&webview, &app.state::<App>())?;
-    connectors::capture::snip_data(&app)
+    let handle = app.clone();
+    let bytes = tokio::task::spawn_blocking(move || connectors::capture::snip_data(&handle))
+        .await
+        .map_err(|_| "The screen capture stopped unexpectedly.".to_string())??;
+    Ok(tauri::ipc::Response::new(bytes))
+}
+
+/// The snip page has the frozen screen on screen: show its window.
+#[tauri::command]
+fn screenshot_snip_shown(app: AppHandle, webview: tauri::Webview) -> CommandResult<()> {
+    snip_trusted(&webview, &app.state::<App>())?;
+    connectors::capture::snip_shown(&app);
+    Ok(())
 }
 
 /// Reads the snip: `regions` (up to eight `{ x, y, width, height }` in CSS
@@ -2010,6 +2040,7 @@ fn main() {
             window_exit_compact,
             window_set_compact_pin,
             window_surface,
+            surface_painted,
             launch_list,
             launch_choose,
             launch_clear,
@@ -2055,6 +2086,7 @@ fn main() {
             connector_screenshot_capture,
             connector_screenshot_set_shortcut,
             screenshot_snip_data,
+            screenshot_snip_shown,
             screenshot_snip_commit,
             screenshot_snip_cancel,
         ])

@@ -453,6 +453,43 @@ describe('EnergyRow quick readings and hints', () => {
     expect(latest()?.value).toBe(0);
   });
 
+  it('keeps Full in place but hidden once full, handing its focus to Spent all', () => {
+    const onCommit = vi.fn((value: number) => useApp.getState().setEnergy(resource.id, value));
+    const { rerender } = render(
+      <EnergyRow
+        res={resource}
+        color="#f2a7c8"
+        proj={projectionAt(100)}
+        reserve={320}
+        now={now}
+        localTz="UTC"
+        onCommit={onCommit}
+      />,
+    );
+    const full = screen.getByRole('button', { name: 'Trailblaze Power full' });
+    act(() => full.focus());
+    fireEvent.click(full);
+    expect(onCommit).toHaveBeenLastCalledWith(300, 320);
+    expect(screen.getByRole('button', { name: 'Spent all Trailblaze Power' })).toHaveFocus();
+
+    rerender(
+      <EnergyRow
+        res={resource}
+        color="#f2a7c8"
+        proj={projectionAt(300)}
+        reserve={320}
+        now={now}
+        localTz="UTC"
+        onCommit={onCommit}
+      />,
+    );
+    expect(screen.queryByRole('button', { name: 'Trailblaze Power full' })).toBeNull();
+    // Still in the line, so nothing beside it moves.
+    expect(full).toBeInTheDocument();
+    expect(full).toHaveAttribute('aria-hidden', 'true');
+    expect(full).toHaveAttribute('tabindex', '-1');
+  });
+
   it('offers no Undo when a quick reading changed nothing', () => {
     renderRow({ proj: projectionAt(100), onCommit: vi.fn() });
     fireEvent.click(screen.getByRole('button', { name: 'Spent all Trailblaze Power' }));

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   PRESETS,
   presetForGame,
@@ -15,6 +15,7 @@ import { useElementWidth, useNow } from '../hooks';
 import { useGround } from '../theme';
 import { assignGameInks } from '../game-color';
 import { SectionTitle, Tooltip } from './ui';
+import { Reveal } from './primitives';
 import { GameSavingsPanel, useOpenBanners } from './Savings';
 import { GamePityPanel } from './Pity';
 import { rosterGames } from './roster';
@@ -76,20 +77,31 @@ export function GamePullsView({ game }: { game: Game }) {
   const preset = game.presetKey ?? presetForGame(game)?.key;
   const ink = inks[game.id] ?? game.color;
   const title = game.accountLabel ? `${game.name} · ${game.accountLabel}` : game.name;
+  // Savings for a game Version history covers reads its income from that file,
+  // so it holds a place until the file is in (or failed), then settles in.
+  const waiting = Boolean(preset && VERSION_HISTORY_GAMES.includes(preset)) && !loaded.history && !loaded.error;
+  const [arrives] = useState(waiting);
 
   return (
     <div className="history-page">
       {loaded.error && <p className="mb-4 text-body text-danger-fg">{loaded.error}</p>}
       <section className="pulls-game" aria-label={title}>
         <div className="pulls-game-grid">
-          <GameSavingsPanel
-            game={game}
-            history={loaded.history}
-            ink={ink}
-            banners={banners.get(game.id) ?? []}
-            tz={state.settings.localTz}
-            now={now}
-          />
+          {waiting ? (
+            <div className="pulls-panel savings-placeholder">
+              <p className="sr-only">Loading savings…</p>
+            </div>
+          ) : (
+            <GameSavingsPanel
+              game={game}
+              history={loaded.history}
+              ink={ink}
+              banners={banners.get(game.id) ?? []}
+              tz={state.settings.localTz}
+              now={now}
+              className={arrives ? 'savings-arrive' : ''}
+            />
+          )}
           <GamePityPanel game={game} ink={ink} tz={state.settings.localTz} />
         </div>
         <details className="pulls-about mt-6">
@@ -302,7 +314,8 @@ function PullsComparison({ games }: { games: GameMeta[] }) {
                       key={p.record.version}
                       cx={x(p.record.start)}
                       cy={y(p.pulls!)}
-                      r={hover?.row === p ? 5.5 : 4}
+                      r={4}
+                      style={{ r: hover?.row === p ? 5.5 : 4 }}
                       fill={game.ink}
                       className="history-dot"
                     />
@@ -353,6 +366,10 @@ function PullsComparison({ games }: { games: GameMeta[] }) {
 function GameHistory({ game }: { game: GameMeta }) {
   const summary = summarizeVersions(game.rows);
   const [table, setTable] = useState(false);
+  // The table stays while it folds away, then leaves with it.
+  const [tableMounted, setTableMounted] = useState(false);
+  if (table && !tableMounted) setTableMounted(true);
+  const unmountTable = useCallback(() => setTableMounted(false), []);
   return (
     <section className="history-card mb-5" aria-labelledby={`history-${game.key}`}>
       <div className="flex flex-wrap items-baseline justify-between gap-x-3">
@@ -387,13 +404,15 @@ function GameHistory({ game }: { game: GameMeta }) {
 
       <button
         type="button"
-        className="mt-3 min-h-9 text-meta font-semibold text-accent-fg underline underline-offset-4"
+        className="mt-3 inline-flex min-h-11 items-center px-1 text-meta font-semibold text-accent-fg underline underline-offset-4 fine:min-h-8"
         aria-expanded={table}
         onClick={() => setTable((open) => !open)}
       >
         {table ? 'Hide table' : 'Show table'}
       </button>
-      {table && <VersionTable game={game} />}
+      <Reveal open={table} onClosed={unmountTable}>
+        {(table || tableMounted) && <VersionTable game={game} />}
+      </Reveal>
       {game.methodology && (
         <details className="pulls-about mt-3">
           <summary>How this is counted</summary>
@@ -458,7 +477,7 @@ function Columns({ game }: { game: GameMeta }) {
             const r = Math.min(4, h, barW / 2);
             const left = cx(i) - barW / 2;
             return (
-              <g key={row.record.version} opacity={hover === null || hover === i ? 1 : 0.55}>
+              <g key={row.record.version} style={{ opacity: hover === null || hover === i ? 1 : 0.55 }}>
                 {total === null ? (
                   <line x1={left} x2={left + barW} y1={y(0) - 1} y2={y(0) - 1} className="history-missing" />
                 ) : (
@@ -605,18 +624,21 @@ function VersionTable({ game }: { game: GameMeta }) {
               </td>
               <td>
                 {row.record.sources.map((source, index) => (
-                  <Tooltip key={source.url} content={source.label}>
-                    <a
-                      href={source.url}
-                      target="_blank"
-                      rel="noreferrer"
-                      aria-label={`${source.label}, ${new URL(source.url).hostname.replace(/^www\./, '')}`}
-                      className="history-source"
-                    >
-                      {index > 0 && <span aria-hidden> · </span>}
-                      {new URL(source.url).hostname.replace(/^www\./, '')}
-                    </a>
-                  </Tooltip>
+                  <Fragment key={source.url}>
+                    {/* The separator sits between the links, never inside one's underline or hit area. */}
+                    {index > 0 && <span aria-hidden> · </span>}
+                    <Tooltip content={source.label}>
+                      <a
+                        href={source.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        aria-label={`${source.label}, ${new URL(source.url).hostname.replace(/^www\./, '')}`}
+                        className="history-source"
+                      >
+                        {new URL(source.url).hostname.replace(/^www\./, '')}
+                      </a>
+                    </Tooltip>
+                  </Fragment>
                 ))}
               </td>
             </tr>

@@ -12,19 +12,21 @@ import {
   type MouseEvent,
   type ReactNode,
   type Ref,
+  type SVGProps,
+  type TransitionEvent,
 } from 'react';
 import { useReducedMotion } from '../hooks';
 import { duration, easing } from '../motion';
 import './workspace/workspace.css';
 
+/** `paused` is `muted` under its older name. */
 export type PillVariant = 'neutral' | 'muted' | 'warn' | 'danger' | 'paused';
 
-const PILL_VARIANTS: Record<PillVariant, string> = {
+const PILL_VARIANTS: Record<Exclude<PillVariant, 'paused'>, string> = {
   neutral: 'bg-fill-2 text-muted',
   muted: 'bg-fill-3 text-muted',
   warn: 'bg-warn/10 text-warn-fg',
   danger: 'bg-danger/10 text-danger-fg',
-  paused: 'bg-fill-3 text-muted',
 };
 
 /**
@@ -49,12 +51,58 @@ export function Pill({
 }) {
   return (
     <span
-      className={`shrink-0 rounded-ui-sm font-black ${caps ? 'uppercase tracking-wider' : 'font-semibold'} ${
+      className={`shrink-0 rounded-ui-sm font-semibold ${caps ? 'uppercase tracking-wide' : ''} ${
         size === 'sm' ? 'px-1 text-caption' : 'px-2 py-0.5 text-caption'
-      } ${PILL_VARIANTS[variant]} ${className}`}
+      } ${PILL_VARIANTS[variant === 'paused' ? 'muted' : variant]} ${className}`}
     >
       {children}
     </span>
+  );
+}
+
+type IconProps = Omit<SVGProps<SVGSVGElement>, 'children'>;
+
+/** The stroked 16-unit icon frame: --icon-sm square, drawn in --icon-stroke. */
+function StrokeIcon({ className = '', style, children, ...props }: IconProps & { children: ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      aria-hidden
+      fill="none"
+      stroke="currentColor"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+      className={`shrink-0 ${className}`}
+      style={{ width: 'var(--icon-sm)', height: 'var(--icon-sm)', strokeWidth: 'var(--icon-stroke)', ...style }}
+    >
+      {children}
+    </svg>
+  );
+}
+
+export function CheckIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m3.5 8.5 3 3 6-7" />
+    </StrokeIcon>
+  );
+}
+
+export function CloseIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m4.5 4.5 7 7m0-7-7 7" />
+    </StrokeIcon>
+  );
+}
+
+/** Points down; a select or menu trigger rotates it to point up while open. */
+export function CaretIcon(props: IconProps) {
+  return (
+    <StrokeIcon {...props}>
+      <path d="m4.5 6.5 3.5 3.5 3.5-3.5" />
+    </StrokeIcon>
   );
 }
 
@@ -340,7 +388,7 @@ type MeterProps = Omit<HTMLAttributes<HTMLDivElement>, 'children'> & {
   children?: ReactNode;
 };
 
-/** One shared meter for linear bars and rings: clamped [0, max], GPU scaleX fill, optional ARIA meter semantics. */
+/** One shared meter for linear bars and rings: clamped [0, max], GPU-translated fill, optional ARIA meter semantics. */
 export function Meter({
   value,
   max = 1,
@@ -398,12 +446,13 @@ export function Meter({
       {...meterAria}
       {...props}
       data-full={fraction >= 1 || undefined}
-      className={`meter relative mt-1.5 overflow-hidden rounded-ui-full bg-fill-3 ${className}`}
+      className={`meter relative isolate mt-1.5 overflow-hidden rounded-ui-full bg-fill-3 ${className}`}
       style={{ height, '--meter-ink': color, ...style } as CSSProperties}
     >
+      {/* Slid in from the left, not scaled, so its curved end keeps its shape at every level. */}
       <div
-        className="meter-fill h-full w-full origin-left rounded-ui-full transition-transform duration-(--dur-4) ease-(--ease-move) motion-reduce:transition-none"
-        style={{ transform: `scaleX(${fraction})`, background: color, ...fillStyle }}
+        className="meter-fill h-full w-full rounded-ui-full transition-transform duration-(--dur-4) ease-(--ease-move) motion-reduce:transition-none"
+        style={{ transform: `translateX(${(fraction - 1) * 100}%)`, background: color, ...fillStyle }}
       />
     </div>
   );
@@ -570,6 +619,85 @@ export function Toolbar({
   );
 }
 
+type RevealPhase = 'closed' | 'mounting' | 'opening' | 'open' | 'closing';
+
+/** Past the longest reveal leg, in case `transitionend` never comes. */
+const REVEAL_BUFFER_MS = 40;
+
+/**
+ * The lifecycle behind `.reveal` (index.css). Opening un-hides the body
+ * collapsed, sets `data-open` a frame later, and marks it `data-settled` once
+ * the rows land, so focus rings and shadows inside stop being clipped. Closing
+ * drops both at once, makes the body inert, and hides it when the rows finish.
+ * Spread `props` on the `.reveal` element, whose single child is the body.
+ */
+export function useReveal(open: boolean) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [phase, setPhase] = useState<RevealPhase>(open ? 'open' : 'closed');
+  useLayoutEffect(() => {
+    setPhase((current) => {
+      if (open) return current === 'closed' ? 'mounting' : current === 'closing' ? 'opening' : current;
+      return current === 'closed' ? current : 'closing';
+    });
+  }, [open]);
+  useEffect(() => {
+    if (phase === 'mounting') {
+      const frame = requestAnimationFrame(() => {
+        // Style the collapsed frame first, or there is nothing to transition from.
+        void ref.current?.offsetHeight;
+        setPhase((current) => (current === 'mounting' ? 'opening' : current));
+      });
+      return () => cancelAnimationFrame(frame);
+    }
+    if (phase !== 'opening' && phase !== 'closing') return;
+    const settled = phase === 'opening' ? 'open' : 'closed';
+    const timer = window.setTimeout(
+      () => setPhase((current) => (current === phase ? settled : current)),
+      (phase === 'opening' ? duration[3] : duration[2]) * 1000 + REVEAL_BUFFER_MS,
+    );
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+  const onTransitionEnd = (event: TransitionEvent<HTMLElement>) => {
+    if (event.target !== event.currentTarget || event.propertyName !== 'grid-template-rows') return;
+    setPhase((current) => (current === 'opening' ? 'open' : current === 'closing' ? 'closed' : current));
+  };
+  return {
+    phase,
+    /** Mid-flight, for a `data-animating` hook such as paint containment. */
+    animating: phase === 'mounting' || phase === 'opening' || phase === 'closing',
+    props: {
+      ref,
+      'data-open': phase === 'opening' || phase === 'open' ? '' : undefined,
+      'data-settled': phase === 'open' ? '' : undefined,
+      hidden: phase === 'closed',
+      inert: phase === 'closing' || undefined,
+      onTransitionEnd,
+    },
+  };
+}
+
+/** A `.reveal` with its single body wrapper; `onClosed` fires once it has fully folded away. */
+export function Reveal({
+  open,
+  onClosed,
+  className = '',
+  children,
+  ...props
+}: { open: boolean; onClosed?: () => void } & Omit<HTMLAttributes<HTMLDivElement>, 'hidden'>) {
+  const reveal = useReveal(open);
+  const closed = reveal.phase === 'closed';
+  const wasClosed = useRef(closed);
+  useEffect(() => {
+    if (closed && !wasClosed.current) onClosed?.();
+    wasClosed.current = closed;
+  }, [closed, onClosed]);
+  return (
+    <div {...props} {...reveal.props} className={`reveal ${className}`}>
+      <div>{children}</div>
+    </div>
+  );
+}
+
 /**
  * A titled group: Backlog's lanes, the drawer's parts, Settings' groups. Its
  * count and action sit on the title's line; a collapsible one folds under its
@@ -604,6 +732,7 @@ export function Section({
   const id = useId();
   const [ownOpen, setOwnOpen] = useState(defaultOpen);
   const shown = !collapsible || (open ?? ownOpen);
+  const reveal = useReveal(shown);
   const Heading = level === 2 ? 'h2' : 'h3';
   const toggle = () => {
     const next = !shown;
@@ -623,6 +752,7 @@ export function Section({
       aria-labelledby={`${id}-title`}
       data-collapsible={collapsible || undefined}
       data-open={shown || undefined}
+      data-animating={reveal.animating || undefined}
     >
       <div className="ws-section-head">
         <Heading id={`${id}-title`} className="ws-section-title">
@@ -643,8 +773,8 @@ export function Section({
         </Heading>
         {action && <div className="ws-section-action">{action}</div>}
       </div>
-      <div id={`${id}-body`} className="ws-section-body" hidden={!shown}>
-        {children}
+      <div id={`${id}-body`} className="ws-section-body reveal" {...reveal.props}>
+        <div>{children}</div>
       </div>
     </section>
   );
@@ -780,19 +910,19 @@ export function Popover({
             className={`ws-popover-panel ${className}`}
             data-align={align}
             data-side={side}
-            style={{ transformOrigin: origin }}
-            initial={reduced ? { opacity: 0, x: shiftX } : { opacity: 0, x: shiftX, y: enterY, scale: 0.96 }}
+            // The edge clamp is its own `translate`, apart from the entrance's transform.
+            style={{ transformOrigin: origin, translate: `${shiftX}px 0` }}
+            initial={reduced ? { opacity: 0 } : { opacity: 0, y: enterY, scale: 0.96 }}
             animate={
               reduced
-                ? { opacity: 1, x: shiftX, transition: { duration: duration[1] } }
-                : { opacity: 1, x: shiftX, y: 0, scale: 1, transition: { duration: duration[1], ease: easing.enter } }
+                ? { opacity: 1, transition: { duration: duration[1] } }
+                : { opacity: 1, y: 0, scale: 1, transition: { duration: duration[1], ease: easing.enter } }
             }
             exit={
               reduced
                 ? { opacity: 0, transition: { duration: duration[1] } }
                 : {
                     opacity: 0,
-                    x: shiftX,
                     y: enterY,
                     scale: 0.96,
                     transition: { duration: duration[1], ease: easing.exit },

@@ -1,25 +1,27 @@
-import { useState, type ReactNode } from 'react';
+import { cloneElement, isValidElement, useState, type ReactNode } from 'react';
 import { DateTime } from 'luxon';
-import {
-  endsOvernight,
-  lastPlayDay,
-  morningOf,
-  type AppState,
-  type GameEvent,
-  type TodayWeekItem,
-} from '@memoria/shared';
+import { lastPlayDay, morningOf, shownEnd, type AppState, type GameEvent, type TodayWeekItem } from '@memoria/shared';
 import { nextBroadcast } from '../../catch-up-status';
+import { useLiveCodes } from '../../codes';
+import { useFlip } from '../../flip';
 import { useUI, type TodaySideCardId } from '../../ui-store';
 import { moveItem } from '../../util';
 import { GameLogo } from '../GameLogo';
 import { NightMark } from '../NightMark';
 import { TodayCodes } from '../TodayCodes';
+import { MoveMenu, type MoveMenuProps } from './MoveMenu';
 import type { StepGame } from './StepRow';
 import { cadenceNoun, hhmm, shortLeft, weekWhen } from './step-format';
 
 const LIVESTREAMS_SHOWN = 3;
 const STARTING_SHOWN = 4;
 const WEEK_SHOWN = 6;
+const SIDE_LABEL: Record<TodaySideCardId, string> = {
+  week: 'This week',
+  streams: 'Livestreams',
+  starting: 'Starting soon',
+  codes: 'Codes',
+};
 const TYPE_WORD: Partial<Record<GameEvent['type'], string>> = {
   banner: 'Banner',
   event: 'Event',
@@ -76,8 +78,9 @@ function WeekRow({
   zone: string;
   morning: number;
 }) {
-  // An event ending in the small hours shows the night before, as the calendar does.
-  const overnight = item.kind === 'event' && endsOvernight(item.at, zone, morning);
+  // An event ending in the small hours shows the night before, as the calendar does,
+  // until that midnight has passed: then it is the real end, still running.
+  const overnight = item.kind === 'event' && shownEnd(item.at, now, zone, morning) < item.at;
   const what =
     item.kind === 'cap'
       ? `${item.name} caps`
@@ -125,6 +128,13 @@ export function TodaySide({
   const sideOrder = useUI((ui) => ui.todaySideOrder);
   const setSideOrder = useUI((ui) => ui.setTodaySideOrder);
   const codesPinned = useUI((ui) => ui.todayWidgets.includes('codes'));
+  const morning = morningOf(state.settings);
+  // The pinboard's codes widget hides while it has nothing for the games shown; then the side keeps its card.
+  const boardCodes = useLiveCodes(
+    [...games.values()].map((entry) => entry.game),
+    now,
+  ).length;
+  const sideCodes = useLiveCodes(state.games, now).length;
   const [dragging, setDragging] = useState<TodaySideCardId | null>(null);
   const [over, setOver] = useState<TodaySideCardId | null>(null);
   const [weekOpen, setWeekOpen] = useState(false);
@@ -153,6 +163,7 @@ export function TodaySide({
 
   const dragProps = (id: TodaySideCardId) => ({
     draggable: true,
+    'data-side-card': id,
     'data-dragging': dragging === id ? '' : undefined,
     'data-drag-over': over === id && dragging !== id ? '' : undefined,
     onDragStart: (event: React.DragEvent<HTMLElement>) => {
@@ -198,7 +209,7 @@ export function TodaySide({
                 game={games.get(item.gameId)!}
                 now={now}
                 zone={zone}
-                morning={morningOf(state.settings)}
+                morning={morning}
               />
             ))}
           </ul>
@@ -247,23 +258,39 @@ export function TodaySide({
                 key={event.id}
                 game={games.get(event.gameId)!}
                 event={event}
-                sub={`${TYPE_WORD[event.type] ?? 'Event'} · ${at(event.start, 'ccc HH:mm')} to ${at(event.end, 'd LLL')}`}
+                sub={`${TYPE_WORD[event.type] ?? 'Event'} · ${at(event.start, 'ccc HH:mm')} to ${lastPlayDay(event.end, now, zone, morning).toFormat('d LLL')}`}
                 right={shortLeft(event.start - now)}
               />
             ))}
           </ul>
         </section>
       ) : null,
-    codes: codesPinned ? null : (
-      <div key="codes" className="today-side-codes-slot" {...dragProps('codes')}>
-        <TodayCodes games={state.games} now={now} />
-      </div>
-    ),
+    codes:
+      sideCodes === 0 || (codesPinned && boardCodes > 0) ? null : (
+        <div key="codes" className="today-side-codes-slot" {...dragProps('codes')}>
+          <TodayCodes games={state.games} now={now} />
+        </div>
+      ),
   };
 
+  const shown = sideOrder.filter((id) => sections[id] != null);
+  const sideRef = useFlip<HTMLElement>(
+    ':scope > [data-side-card]',
+    (node) => node.dataset.sideCard ?? null,
+    shown.join(),
+  );
   return (
-    <aside className="today-side" aria-label="Coming up">
-      {sideOrder.map((id) => sections[id])}
+    <aside ref={sideRef} className="today-side" aria-label="Coming up">
+      {shown.map((id) => (
+        <MoveMenu key={id} id={id} label={SIDE_LABEL[id]} order={sideOrder} shown={shown} onOrder={setSideOrder}>
+          {(menu) => withMenu(sections[id], menu)}
+        </MoveMenu>
+      ))}
     </aside>
   );
+}
+
+/** The card with its Move up / Move down menu on it. */
+function withMenu(card: ReactNode, menu: MoveMenuProps): ReactNode {
+  return isValidElement<Record<string, unknown>>(card) ? cloneElement(card, menu) : card;
 }

@@ -8,7 +8,9 @@ import { useFlip } from '../../flip';
 import { gameInk, legible, mix } from '../../game-color';
 import { useGround, useSurfaces } from '../../theme';
 import { gameAccountTag, useIdentityColors } from '../roster';
+import { Reveal } from '../primitives';
 import { DayStrip } from './DayStrip';
+import { usePageArriving } from './leaving';
 import type { StoryRow } from './NextInStory';
 import { gameWithAccount, StepRow, stepWhat, type StepGame } from './StepRow';
 import { TodaySide } from './TodaySide';
@@ -151,10 +153,24 @@ export function TodaySteps({
   // The live order moved on while the list was held: say so, and offer it.
   const orderPending = held !== null && layoutOrder(layout) !== layoutOrder(layoutOf(plan));
   const stepsRef = useFlip<HTMLDivElement>('[data-step]', (node) => node.dataset.step ?? null, layoutOrder(layout));
+  const bodyRef = useRef<HTMLDivElement>(null);
+  usePageArriving(bodyRef);
+  // Re-sort hands the list back: the order is live again, and focus lands on its first control.
+  const resort = () => {
+    inside.current.focus = false;
+    setHeld(null);
+    requestAnimationFrame(() =>
+      stepsRef.current
+        ?.querySelector<HTMLElement>('[data-step] button, [data-step] input')
+        ?.focus({ preventScroll: true }),
+    );
+  };
   const otherBars = plan.otherBars.filter((step) => games.has(step.gameId));
 
   const [unfolded, setUnfolded] = useState<ReadonlySet<string>>(new Set());
   const [doneOpen, setDoneOpen] = useState(false);
+  // The finished rows stay drawn while the list folds shut, then go.
+  const [doneDrawn, setDoneDrawn] = useState(false);
   const week = plan.week.filter((item) => games.has(item.gameId));
   // Each group's first number: the count runs on across groups, folded rows included.
   const starts = layout.groups.reduce<number[]>(
@@ -178,7 +194,7 @@ export function TodaySteps({
   return (
     <>
       {!pinboardBelow && pinboard}
-      <div className="today-steps-body">
+      <div ref={bodyRef} className="today-steps-body">
         <div
           ref={stepsRef}
           className="today-steps"
@@ -201,13 +217,15 @@ export function TodaySteps({
             release();
           }}
         >
-          {orderPending && (
-            <div className="today-steps-paused" role="status" aria-live="polite">
-              <button type="button" onClick={() => setHeld(null)}>
-                Order paused · <span>Re-sort now</span>
-              </button>
-            </div>
-          )}
+          <div className="today-steps-paused" role="status" aria-live="polite">
+            <Reveal open={orderPending}>
+              <div className="today-steps-paused-row">
+                <button type="button" onClick={resort}>
+                  Order paused · <span>Re-sort now</span>
+                </button>
+              </div>
+            </Reveal>
+          </div>
           {layout.groups.length === 0 && empty}
           {layout.groups.map(({ group, steps }, at) => {
             const { title, sub } = groupTitle(group, plan, games, zone, now);
@@ -242,12 +260,12 @@ export function TodaySteps({
                 aria-labelledby={headingId}
               >
                 {quietHeading ? (
-                  <h2 id={headingId} className="sr-only">
+                  <h2 id={headingId} className="sr-only" tabIndex={-1}>
                     {title}
                   </h2>
                 ) : (
                   <div className="today-steps-rule">
-                    <h2 id={headingId} data-tone={groupTone(group)}>
+                    <h2 id={headingId} data-tone={groupTone(group)} tabIndex={-1}>
                       {title}
                     </h2>
                     {sub && <span>{sub}</span>}
@@ -272,7 +290,7 @@ export function TodaySteps({
           {otherBars.length > 0 && (
             <section className="today-steps-group today-steps-other" aria-labelledby="today-group-other-bars">
               <div className="today-steps-rule">
-                <h2 id="today-group-other-bars" data-tone="calm">
+                <h2 id="today-group-other-bars" data-tone="calm" tabIndex={-1}>
                   Other bars
                 </h2>
               </div>
@@ -304,7 +322,10 @@ export function TodaySteps({
                 className="today-steps-done-toggle"
                 aria-expanded={doneOpen}
                 aria-controls="today-done-list"
-                onClick={() => setDoneOpen(!doneOpen)}
+                onClick={() => {
+                  if (!doneOpen) setDoneDrawn(true);
+                  setDoneOpen(!doneOpen);
+                }}
               >
                 <svg viewBox="0 0 20 20" aria-hidden className="icon h-4 w-4" fill="none" stroke="currentColor">
                   <path d="m7 5 5 5-5 5" strokeLinecap="round" strokeLinejoin="round" />
@@ -312,40 +333,40 @@ export function TodaySteps({
                 <span className="text-fg-soft">
                   Done today · <span className="numeral">{layout.done.length}</span>
                 </span>
-                {!doneOpen && (
-                  <span className="truncate text-muted">
-                    {' '}
-                    ·{' '}
-                    {listNames([
-                      ...layout.done.slice(0, 2).map((step) => {
-                        const game = games.get(step.gameId);
-                        return `${game ? gameWithAccount(game, true) : ''} ${stepWhat(step)}`;
-                      }),
-                      ...(layout.done.length > 2 ? [`${layout.done.length - 2} more`] : []),
-                    ])}
-                  </span>
-                )}
+                <span className="today-steps-done-summary truncate text-muted" aria-hidden={doneOpen || undefined}>
+                  {' '}
+                  ·{' '}
+                  {listNames([
+                    ...layout.done.slice(0, 2).map((step) => {
+                      const game = games.get(step.gameId);
+                      return `${game ? gameWithAccount(game, true) : ''} ${stepWhat(step)}`;
+                    }),
+                    ...(layout.done.length > 2 ? [`${layout.done.length - 2} more`] : []),
+                  ])}
+                </span>
               </button>
-              {doneOpen && (
-                <ul id="today-done-list" className="today-steps-list">
-                  {layout.done.map((step) => {
-                    const game = games.get(step.gameId);
-                    return game ? (
-                      <StepRow
-                        key={step.key}
-                        step={step}
-                        group={DONE_GROUP}
-                        index={0}
-                        game={game}
-                        now={now}
-                        zone={zone}
-                        settings={state.settings}
-                        compact={compact}
-                      />
-                    ) : null;
-                  })}
-                </ul>
-              )}
+              <Reveal id="today-done-list" open={doneOpen} onClosed={() => setDoneDrawn(false)}>
+                {(doneOpen || doneDrawn) && (
+                  <ul className="today-steps-list">
+                    {layout.done.map((step) => {
+                      const game = games.get(step.gameId);
+                      return game ? (
+                        <StepRow
+                          key={step.key}
+                          step={step}
+                          group={DONE_GROUP}
+                          index={0}
+                          game={game}
+                          now={now}
+                          zone={zone}
+                          settings={state.settings}
+                          compact={compact}
+                        />
+                      ) : null;
+                    })}
+                  </ul>
+                )}
+              </Reveal>
             </section>
           )}
         </div>

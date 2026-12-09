@@ -1,4 +1,4 @@
-import { memo, useCallback, useDeferredValue, useMemo, useState, type FormEvent } from 'react';
+import { memo, useCallback, useDeferredValue, useMemo, useRef, useState, type FormEvent } from 'react';
 import {
   availableQuests,
   customLine,
@@ -16,13 +16,13 @@ import {
   type QuestState,
 } from '@memoria/shared';
 import { useApp } from '../store';
-import { useMediaQuery, useNow } from '../hooks';
+import { useMediaQuery, useNow, useReducedMotion } from '../hooks';
 import { useGround } from '../theme';
 import { assignGameInks } from '../game-color';
 import { fmtDur } from '../util';
 import { rosterGames } from './roster';
-import { Btn, ConfirmAction, Field, Select, TextArea, TextInput } from './ui';
-import { ProgressBar, Tick } from './primitives';
+import { Btn, ConfirmAction, Field, SearchInput, Select, TextArea, TextInput } from './ui';
+import { ProgressBar, Reveal, Tick } from './primitives';
 import { Sheet } from './Sheet';
 import '../history.css';
 import '../quests.css';
@@ -75,6 +75,17 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [adding, setAdding] = useState(false);
+  // The form stays while it folds away, then leaves with its draft.
+  const [formMounted, setFormMounted] = useState(false);
+  if (adding && !formMounted) setFormMounted(true);
+  const unmountForm = useCallback(() => setFormMounted(false), []);
+  // Whichever Add control this layout shows; closing the form returns focus to it.
+  const addButton = useRef<HTMLButtonElement>(null);
+  const closeForm = () => {
+    setAdding(false);
+    addButton.current?.focus({ preventScroll: true });
+  };
+  const reduced = useReducedMotion();
   const [filtersOpen, setFiltersOpen] = useState(false);
   const phone = useMediaQuery('(max-width: 767px)');
   const activeFilters = Number(kind !== 'all') + Number(status !== 'all');
@@ -122,15 +133,20 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
       }),
     [],
   );
-  const reveal = useCallback((id: string) => {
-    setKind('all');
-    setStatus('all');
-    setQuery('');
-    setOpen((current) => new Set(current).add(id));
-    requestAnimationFrame(() =>
-      document.getElementById(`quest-${id}`)?.scrollIntoView({ block: 'start', behavior: 'smooth' }),
-    );
-  }, []);
+  const reveal = useCallback(
+    (id: string) => {
+      setKind('all');
+      setStatus('all');
+      setQuery('');
+      setOpen((current) => new Set(current).add(id));
+      requestAnimationFrame(() =>
+        document
+          .getElementById(`quest-${id}`)
+          ?.scrollIntoView({ block: 'start', behavior: reduced ? 'auto' : 'smooth' }),
+      );
+    },
+    [reduced],
+  );
 
   return (
     <section aria-label={`${title} quests`}>
@@ -221,13 +237,12 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
       )}
 
       <div className="quests-tools">
-        <TextInput
-          type="search"
+        <SearchInput
           placeholder={phone ? 'Search quests' : 'Search quests, places, characters'}
           aria-label="Search quests"
           value={query}
           onChange={(event) => setQuery(event.target.value)}
-          className="quests-search"
+          containerClassName="quests-search"
         />
         {phone ? (
           <>
@@ -235,6 +250,7 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
               Filters{activeFilters > 0 ? ` · ${activeFilters}` : ''}
             </Btn>
             <Btn
+              ref={addButton}
               size="sm"
               className="shrink-0"
               aria-label={adding ? 'Close' : 'Add a quest line'}
@@ -316,13 +332,15 @@ function GameQuests({ game, ink }: { game: Game; ink: string }) {
               <option value="started">In progress</option>
               <option value="done">Finished</option>
             </Select>
-            <Btn onClick={() => setAdding((value) => !value)} aria-expanded={adding}>
+            <Btn ref={addButton} onClick={() => setAdding((value) => !value)} aria-expanded={adding}>
               {adding ? 'Close' : 'Add a quest line'}
             </Btn>
           </>
         )}
       </div>
-      {adding && <CustomQuestForm game={game} onDone={() => setAdding(false)} />}
+      <Reveal open={adding} onClosed={unmountForm}>
+        {(adding || formMounted) && <CustomQuestForm game={game} onDone={closeForm} />}
+      </Reveal>
 
       {lines.length > 0 && !shown.length && <p className="quests-empty text-body text-muted">No quest matches.</p>}
       {groups.map((group) => (
@@ -389,6 +407,10 @@ const QuestRow = memo(function QuestRow({
   const own = marks.get(questMarkId(game.id, line.id));
   const finished = progress.status === 'done' || progress.status === 'skipped';
   const panelId = `quest-panel-${line.id.replace(/[^a-z0-9-]/gi, '-')}`;
+  // The details stay while they fold away, then leave with them.
+  const [panelMounted, setPanelMounted] = useState(false);
+  if (open && !panelMounted) setPanelMounted(true);
+  const unmountPanel = useCallback(() => setPanelMounted(false), []);
   // Games without version numbers date their story content instead.
   const version = line.version ? (/^\d{4}-/.test(line.version) ? line.version : `v${line.version}`) : null;
   const meta = [line.region, version, `${progress.done}/${progress.total}`].filter(Boolean);
@@ -425,8 +447,10 @@ const QuestRow = memo(function QuestRow({
           aria-controls={panelId}
           onClick={() => onToggle(line.id)}
         >
-          <span className={`text-body font-medium ${finished ? 'text-muted line-through decoration-1' : 'text-fg'}`}>
-            {line.title}
+          <span className={`text-body font-medium ${finished ? 'text-muted' : 'text-fg'}`}>
+            <span className="task-strike" data-done={finished}>
+              {line.title}
+            </span>
           </span>
           <span className="text-meta tabular-nums text-muted">
             {own === 'skipped' ? 'Skipped · ' : ''}
@@ -434,123 +458,125 @@ const QuestRow = memo(function QuestRow({
           </span>
         </button>
       </SwipeRow>
-      {open && (
-        <div id={panelId} className="quests-panel">
-          {line.summary && <p className="text-body text-fg-soft">{line.summary}</p>}
-          {line.notes && <p className="whitespace-pre-wrap text-body text-fg-soft">{line.notes}</p>}
-          {line.start && (
-            <p className="text-meta text-muted">
-              <span className="font-semibold text-fg-soft">How to start: </span>
-              {line.start}
-            </p>
-          )}
-          {line.requires.length > 0 && (
-            <p className="text-meta text-muted">
-              <span className="font-semibold text-fg-soft">After: </span>
-              {line.requires.map((id, i) => (
-                <span key={id}>
-                  {i > 0 && ', '}
-                  <button type="button" className="quests-link" onClick={() => onReveal(id)}>
-                    {titleById.get(id) ?? id}
-                  </button>
-                </span>
-              ))}
-            </p>
-          )}
-          {line.characters.length > 0 && (
-            <div className="quests-people" aria-label="Characters">
-              {line.characters.map((name) => (
-                <button
-                  key={name}
-                  type="button"
-                  className="quests-person"
-                  onClick={() => onFind(name)}
-                  aria-label={`Find quests with ${name}`}
-                >
-                  {name}
-                </button>
-              ))}
-            </div>
-          )}
-          <ol className="quests-parts">
-            {line.parts.map((part, index) => {
-              const state = marks.get(questMarkId(game.id, line.id, part.id));
-              const covered = own === 'done' || own === 'skipped';
-              const shown = covered ? own : state;
-              const partDone = shown === 'done' || shown === 'skipped';
-              const mark = (to: QuestState | null) => () =>
-                setQuestMarks(game.id, [{ questId: line.id, partId: part.id, state: to }]);
-              return (
-                <SwipeRow
-                  as="li"
-                  key={part.id}
-                  className="quests-part"
-                  data-state={shown ?? 'open'}
-                  ink={ink}
-                  right={covered || partDone ? null : { label: 'Done', run: mark('done') }}
-                  left={covered || !shown ? null : { label: 'Clear', run: mark(null) }}
-                >
+      <Reveal id={panelId} open={open} onClosed={unmountPanel}>
+        {(open || panelMounted) && (
+          <div className="quests-panel">
+            {line.summary && <p className="text-body text-fg-soft">{line.summary}</p>}
+            {line.notes && <p className="whitespace-pre-wrap text-body text-fg-soft">{line.notes}</p>}
+            {line.start && (
+              <p className="text-meta text-muted">
+                <span className="font-semibold text-fg-soft">How to start: </span>
+                {line.start}
+              </p>
+            )}
+            {line.requires.length > 0 && (
+              <p className="text-meta text-muted">
+                <span className="font-semibold text-fg-soft">After: </span>
+                {line.requires.map((id, i) => (
+                  <span key={id}>
+                    {i > 0 && ', '}
+                    <button type="button" className="quests-link" onClick={() => onReveal(id)}>
+                      {titleById.get(id) ?? id}
+                    </button>
+                  </span>
+                ))}
+              </p>
+            )}
+            {line.characters.length > 0 && (
+              <div className="quests-people" aria-label="Characters">
+                {line.characters.map((name) => (
                   <button
+                    key={name}
                     type="button"
-                    className="group quests-tick"
-                    role="checkbox"
-                    aria-checked={
-                      shown === 'done' || shown === 'skipped' ? 'true' : shown === 'partial' ? 'mixed' : 'false'
-                    }
-                    aria-label={`${part.title}: ${stateLabel(shown)}. Press to mark ${stateLabel(nextPartState(state) ?? undefined)}.`}
-                    disabled={covered}
-                    onClick={() =>
-                      setQuestMarks(game.id, [{ questId: line.id, partId: part.id, state: nextPartState(state) }])
-                    }
+                    className="quests-person"
+                    onClick={() => onFind(name)}
+                    aria-label={`Find quests with ${name}`}
                   >
-                    <Tick
-                      color={ink}
-                      checked={shown === 'done' || shown === 'skipped'}
-                      fraction={shown === 'partial' ? 0.5 : undefined}
-                    />
+                    {name}
                   </button>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-body text-fg">
-                      <span className="mr-1.5 tabular-nums text-muted">{index + 1}.</span>
-                      {part.title}
-                      {shown === 'partial' && <span className="quests-partial">partly done</span>}
-                    </p>
-                    {(part.characters.length > 0 || part.note) && (
-                      <p className="text-meta text-muted">
-                        {part.characters.join(', ')}
-                        {part.characters.length > 0 && part.note ? ' · ' : ''}
-                        {part.note}
+                ))}
+              </div>
+            )}
+            <ol className="quests-parts">
+              {line.parts.map((part, index) => {
+                const state = marks.get(questMarkId(game.id, line.id, part.id));
+                const covered = own === 'done' || own === 'skipped';
+                const shown = covered ? own : state;
+                const partDone = shown === 'done' || shown === 'skipped';
+                const mark = (to: QuestState | null) => () =>
+                  setQuestMarks(game.id, [{ questId: line.id, partId: part.id, state: to }]);
+                return (
+                  <SwipeRow
+                    as="li"
+                    key={part.id}
+                    className="quests-part"
+                    data-state={shown ?? 'open'}
+                    ink={ink}
+                    right={covered || partDone ? null : { label: 'Done', run: mark('done') }}
+                    left={covered || !shown ? null : { label: 'Clear', run: mark(null) }}
+                  >
+                    <button
+                      type="button"
+                      className="group quests-tick"
+                      role="checkbox"
+                      aria-checked={
+                        shown === 'done' || shown === 'skipped' ? 'true' : shown === 'partial' ? 'mixed' : 'false'
+                      }
+                      aria-label={`${part.title}: ${stateLabel(shown)}. Press to mark ${stateLabel(nextPartState(state) ?? undefined)}.`}
+                      disabled={covered}
+                      onClick={() =>
+                        setQuestMarks(game.id, [{ questId: line.id, partId: part.id, state: nextPartState(state) }])
+                      }
+                    >
+                      <Tick
+                        color={ink}
+                        checked={shown === 'done' || shown === 'skipped'}
+                        fraction={shown === 'partial' ? 0.5 : undefined}
+                      />
+                    </button>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-body text-fg">
+                        <span className="mr-1.5 tabular-nums text-muted">{index + 1}.</span>
+                        {part.title}
+                        {shown === 'partial' && <span className="quests-partial">partly done</span>}
                       </p>
-                    )}
-                  </div>
-                </SwipeRow>
-              );
-            })}
-          </ol>
-          <p className="text-label text-muted">Press a part once for done, again for partly done, again to clear.</p>
-          <div className="flex flex-wrap items-center gap-2">
-            {!finished && <Btn onClick={finishAll}>Mark all done</Btn>}
-            {own !== 'skipped' && !finished && (
-              <Btn onClick={() => setQuestMarks(game.id, [{ questId: line.id, state: 'skipped' }])}>Skip</Btn>
-            )}
-            {(progress.done > 0 || progress.partial > 0 || own) && (
-              <ConfirmAction label="Clear progress" confirmLabel="Clear" onConfirm={clearAll} />
-            )}
-            {line.url && (
-              <a className="quests-link ml-auto text-meta" href={line.url} target="_blank" rel="noreferrer">
-                Open the wiki page ↗
-              </a>
-            )}
-            {line.custom && (
-              <ConfirmAction
-                label="Delete quest line"
-                confirmLabel="Delete"
-                onConfirm={() => deleteCustomQuest(line.id.slice(3))}
-              />
-            )}
+                      {(part.characters.length > 0 || part.note) && (
+                        <p className="text-meta text-muted">
+                          {part.characters.join(', ')}
+                          {part.characters.length > 0 && part.note ? ' · ' : ''}
+                          {part.note}
+                        </p>
+                      )}
+                    </div>
+                  </SwipeRow>
+                );
+              })}
+            </ol>
+            <p className="text-label text-muted">Press a part once for done, again for partly done, again to clear.</p>
+            <div className="flex flex-wrap items-center gap-2">
+              {!finished && <Btn onClick={finishAll}>Mark all done</Btn>}
+              {own !== 'skipped' && !finished && (
+                <Btn onClick={() => setQuestMarks(game.id, [{ questId: line.id, state: 'skipped' }])}>Skip</Btn>
+              )}
+              {(progress.done > 0 || progress.partial > 0 || own) && (
+                <ConfirmAction label="Clear progress" confirmLabel="Clear" onConfirm={clearAll} />
+              )}
+              {line.url && (
+                <a className="quests-link ml-auto text-meta" href={line.url} target="_blank" rel="noreferrer">
+                  Open the wiki page ↗
+                </a>
+              )}
+              {line.custom && (
+                <ConfirmAction
+                  label="Delete quest line"
+                  confirmLabel="Delete"
+                  onConfirm={() => deleteCustomQuest(line.id.slice(3))}
+                />
+              )}
+            </div>
           </div>
-        </div>
-      )}
+        )}
+      </Reveal>
     </li>
   );
 });
@@ -616,10 +642,10 @@ function EventsNow({ game, ink }: { game: Game; ink: string }) {
                   />
                 </button>
                 <div className="quests-row-title">
-                  <span
-                    className={`text-meta font-semibold ${event.done ? 'text-muted line-through decoration-1' : 'text-fg'}`}
-                  >
-                    {event.name}
+                  <span className={`text-meta font-semibold ${event.done ? 'text-muted' : 'text-fg'}`}>
+                    <span className="task-strike" data-done={Boolean(event.done)}>
+                      {event.name}
+                    </span>
                   </span>
                   <span className={`text-caption tabular-nums ${toneClass}`}>
                     ends in {fmtDur(left)}

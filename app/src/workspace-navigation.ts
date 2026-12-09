@@ -6,6 +6,14 @@ import { startViewTransitionOf } from './view-transition';
 let morph: ViewTransition | undefined;
 let rosterScroll = 0;
 let historyReady = false;
+/** The entry an unwind is travelling to; its own popstate is ours, not a Back press. */
+let ignoringUnwind: { depth: number; timer: ReturnType<typeof setTimeout> } | undefined;
+
+/** How many game entries this one sits above the app's base entry. */
+const depthOf = (state: unknown): number => {
+  const depth = (state as { memoriaDepth?: unknown } | null)?.memoriaDepth;
+  return typeof depth === 'number' && depth > 0 ? depth : 0;
+};
 
 /** Browser Back owns the same game-to-Today transition as the rail's Today button and Alt+Left. */
 export function initWorkspaceHistory(): () => void {
@@ -13,7 +21,10 @@ export function initWorkspaceHistory(): () => void {
   const previousScrollRestoration = 'scrollRestoration' in history ? history.scrollRestoration : undefined;
   if (previousScrollRestoration) history.scrollRestoration = 'manual';
   // Focused games are session routes; a reload starts at the overview.
-  history.replaceState({ ...history.state, memoriaWorkspace: null, memoriaTab: useUI.getState().tab }, '');
+  history.replaceState(
+    { ...history.state, memoriaWorkspace: null, memoriaTab: useUI.getState().tab, memoriaDepth: 0 },
+    '',
+  );
   let restoringOverlay = false;
   const onPopState = (event: PopStateEvent) => {
     if (restoringOverlay) {
@@ -22,6 +33,13 @@ export function initWorkspaceHistory(): () => void {
     }
     const route = event.state as { memoriaWorkspace?: string | null; memoriaTab?: string } | null;
     if (!route || !Object.hasOwn(route, 'memoriaWorkspace')) return;
+    if (ignoringUnwind && depthOf(route) === ignoringUnwind.depth) {
+      // The route already changed before the unwind began; the base entry only learns where it is.
+      clearTimeout(ignoringUnwind.timer);
+      ignoringUnwind = undefined;
+      history.replaceState({ ...history.state, memoriaTab: useUI.getState().tab }, '');
+      return;
+    }
     const state = useUI.getState();
     // One still playing its exit (Radix marks it closed) is already gone as far as Back is concerned.
     if (
@@ -51,6 +69,8 @@ export function initWorkspaceHistory(): () => void {
   window.addEventListener('popstate', onPopState);
   return () => {
     historyReady = false;
+    if (ignoringUnwind) clearTimeout(ignoringUnwind.timer);
+    ignoringUnwind = undefined;
     if (previousScrollRestoration) history.scrollRestoration = previousScrollRestoration;
     window.removeEventListener('popstate', onPopState);
   };
@@ -58,10 +78,60 @@ export function initWorkspaceHistory(): () => void {
 
 export function recordWorkspaceHistory(gameId: string): void {
   if (historyReady && history.state?.memoriaWorkspace !== gameId)
-    history.pushState({ ...history.state, memoriaWorkspace: gameId, memoriaTab: 'home' }, '');
+    history.pushState(
+      // Each game entry counts how far above the base entry it sits, so leaving can unwind every one.
+      { ...history.state, memoriaWorkspace: gameId, memoriaTab: 'home', memoriaDepth: depthOf(history.state) + 1 },
+      '',
+    );
 }
 
-/** Leave a game's page for Today. Elsewhere this only clears the game filter. */
+/**
+ * Steps history back to the base entry after the route has already changed,
+ * so Back and a reload never land on a game that was left. Its own popstate
+ * is ignored; a lost one stops being waited for.
+ */
+function unwindToBase(): void {
+  const depth = historyReady ? depthOf(history.state) : 0;
+  if (depth === 0) return;
+  if (ignoringUnwind) clearTimeout(ignoringUnwind.timer);
+  const timer = setTimeout(() => {
+    if (ignoringUnwind?.timer === timer) ignoringUnwind = undefined;
+  }, 300);
+  ignoringUnwind = { depth: 0, timer };
+  history.go(-depth);
+}
+
+/**
+ * Today, at once, from anywhere: the rail's Today and Alt+1. Never a Back step
+ * (which could land on an earlier game) and never a morph: the route changes
+ * in this call, the drawer and the dock's shelf close, and pressing Today on
+ * Today returns to its top.
+ */
+export function goToToday(): void {
+  arrivePage(null, 0);
+  morph?.skipTransition();
+  morph = undefined;
+  document.documentElement.style.viewTransitionName = '';
+  const ui = useUI.getState();
+  const previousGameId = ui.tab === 'home' ? ui.focusedGameId : null;
+  const already = ui.tab === 'today' && ui.focusedGameId === null;
+  flushSync(() => {
+    if (ui.drawerOpen) ui.closeDrawer();
+    if (ui.shelfOpen) ui.setShelfOpen(false);
+    ui.setFocusedGameId(null);
+    if (ui.tab !== 'today') ui.setTab('today');
+  });
+  unwindToBase();
+  if (already) {
+    window.scrollTo({ top: 0, behavior: 'instant' });
+  } else if (previousGameId) {
+    window.scrollTo({ top: rosterScroll, behavior: 'instant' });
+    const row = document.querySelector<HTMLElement>(`[data-roster-game="${CSS.escape(previousGameId)}"]`);
+    row?.focus({ preventScroll: true });
+  }
+}
+
+/** Leave a game's page for Today. */
 export function closeWorkspace(): void {
   const ui = useUI.getState();
   navigateWorkspace(null, ui.focusedGameId, () => {
@@ -98,13 +168,21 @@ export function navigateWorkspace(
   const fromRoster = gameId !== null && previousId === null && row !== null;
   const toRoster = gameId === null && previousId !== null && !!document.querySelector('.focus-workspace');
   if (fromRoster) {
-    if (historyReady)
+    if (historyReady && !fromHistory)
       history.replaceState({ ...history.state, memoriaTab: useUI.getState().tab, memoriaWorkspace: null }, '');
     rosterScroll = window.scrollY;
   }
   if (toRoster && document.activeElement instanceof HTMLElement) document.activeElement.blur();
   if (toRoster && historyReady && !fromHistory && history.state?.memoriaWorkspace === previousId) {
-    history.back();
+    // One Back is Today only when Today's list lies directly below this game;
+    // its popstate plays the logo morph. A game opened over another would
+    // step back onto that game, so leaving lands at once and unwinds them all.
+    if (depthOf(history.state) <= 1) {
+      history.back();
+      return;
+    }
+    arrive(update, true, findRow, originalFocus, window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    unwindToBase();
     return;
   }
 

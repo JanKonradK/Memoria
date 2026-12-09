@@ -52,7 +52,8 @@ export function GameDrawer({
       <div className="ws-drawer-tabs">
         <Segmented ariaLabel={`${game.name} drawer`} options={[...DRAWER_SECTIONS]} value={section} onChange={choose} />
       </div>
-      <Suspense fallback={null}>
+      {/* Holds the panel's room while a part's chunk loads, so the sheet does not jump shut and open again. */}
+      <Suspense fallback={<div className="min-h-48" aria-busy="true" />}>
         <div key={section} className="ws-drawer-panel" data-drawer-section={section}>
           {section === 'resources' && <DrawerResources game={game} now={now} />}
           {section === 'pulls' && <GamePulls game={game} />}

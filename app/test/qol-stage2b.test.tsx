@@ -18,7 +18,7 @@ import { WrapUpCard } from '../src/components/today/WrapUpCard';
 import { GameStrip } from '../src/components/workspace/GameStrip';
 import { dismissWrapUp, finishSession, startSession, useSession } from '../src/session-focus';
 import { useApp } from '../src/store';
-import { useUI } from '../src/ui-store';
+import { DEFAULT_BACKLOG_VIEW, useUI } from '../src/ui-store';
 
 vi.mock('../src/connectors-state', async (original) => ({
   ...(await original<typeof import('../src/connectors-state')>()),
@@ -87,7 +87,14 @@ const item = (ref: string) => document.querySelector<HTMLElement>(`[data-ref="${
 
 beforeEach(() => {
   Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1280 });
-  useUI.setState({ undoNotice: null, todayPace: 'full', todayBudgetMinutes: null, awayUntil: null, sheet: null });
+  useUI.setState({
+    undoNotice: null,
+    todayPace: 'full',
+    todayBudgetMinutes: null,
+    awayUntil: null,
+    sheet: null,
+    backlogView: DEFAULT_BACKLOG_VIEW,
+  });
   useSession.setState({ session: null, pendingWrapUp: null });
   seed();
 });
@@ -266,7 +273,8 @@ describe('Today QoL', () => {
   it('starts on Full with no budget, and switches pace from the mode control', () => {
     render(<ModeControl state={useApp.getState().state} now={NOW} games={[genshin]} />);
     const trigger = screen.getByRole('button', { name: /Full/ });
-    expect(trigger).toHaveTextContent('Full · Away…');
+    expect(trigger).toHaveTextContent('Full');
+    expect(trigger).not.toHaveTextContent(/Away/);
     expect(useUI.getState().todayBudgetMinutes).toBeNull();
     fireEvent.click(trigger);
     fireEvent.click(screen.getByRole('radio', { name: 'Balanced' }));

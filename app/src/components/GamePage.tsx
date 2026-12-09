@@ -26,10 +26,25 @@ import { gameTabAvailable } from './game-tabs/availability';
 import './game-tabs/game-tabs.css';
 import { isEventDone } from '../event-status';
 
-const GamePulls = lazy(() => import('./game-tabs/GamePulls').then((module) => ({ default: module.GamePulls })));
-const GameQuests = lazy(() => import('./game-tabs/GameQuests').then((module) => ({ default: module.GameQuests })));
-const GameNews = lazy(() => import('./game-tabs/GameNews').then((module) => ({ default: module.GameNews })));
-const GameCodes = lazy(() => import('./GameCodes').then((module) => ({ default: module.GameCodes })));
+/** The tabs whose code loads on first use; the module cache makes a second call free. */
+const LAZY_TABS = {
+  pulls: () => import('./game-tabs/GamePulls'),
+  quests: () => import('./game-tabs/GameQuests'),
+  news: () => import('./game-tabs/GameNews'),
+  codes: () => import('./GameCodes'),
+} satisfies Partial<Record<GameTab, () => Promise<unknown>>>;
+
+const GamePulls = lazy(() => LAZY_TABS.pulls().then((module) => ({ default: module.GamePulls })));
+const GameQuests = lazy(() => LAZY_TABS.quests().then((module) => ({ default: module.GameQuests })));
+const GameNews = lazy(() => LAZY_TABS.news().then((module) => ({ default: module.GameNews })));
+const GameCodes = lazy(() => LAZY_TABS.codes().then((module) => ({ default: module.GameCodes })));
+
+const isLazyTab = (tab: GameTab): tab is keyof typeof LAZY_TABS => tab in LAZY_TABS;
+
+/** Starts loading a tab's code before it is chosen, so it opens without a loading line. */
+function prefetchTab(tab: GameTab) {
+  if (isLazyTab(tab)) void LAZY_TABS[tab]().catch(() => undefined);
+}
 
 const TAB_LABEL: Record<GameTab, string> = {
   track: 'Track',
@@ -151,16 +166,34 @@ function GameTabs({
   const strip = useRef<HTMLDivElement | null>(null);
   // One underline in the game's colour, slid from tab to tab rather than
   // switched off under one and on under the next.
-  const underline = useSlidingIndicator(
-    strip,
-    '[aria-selected="true"]',
-    `${current}|${tabs.join()}`,
-    useReducedMotion(),
-  );
+  const reduced = useReducedMotion();
+  const underline = useSlidingIndicator(strip, '[aria-selected="true"]', `${current}|${tabs.join()}`, reduced);
   // On a narrow screen the strip scrolls sideways; the open tab is kept in view.
+  // Only the strip moves: scrolling the tab into view would also scroll the page.
   useEffect(() => {
-    refs.current.get(current)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
-  }, [current]);
+    const tab = refs.current.get(current);
+    const node = strip.current;
+    if (!tab || !node) return;
+    const max = node.scrollWidth - node.clientWidth;
+    if (max <= 0) return;
+    node.scrollTo?.({
+      left: Math.min(Math.max(tab.offsetLeft - 28, 0), max),
+      behavior: reduced ? 'auto' : 'smooth',
+    });
+  }, [current, reduced]);
+  // Once the page is idle, the tabs that load on demand are fetched ahead of a tap.
+  const tabKey = tabs.join(' ');
+  useEffect(() => {
+    const lazyTabs = tabKey.split(' ').filter((tab) => isLazyTab(tab as GameTab)) as GameTab[];
+    if (lazyTabs.length === 0) return;
+    const load = () => lazyTabs.forEach(prefetchTab);
+    if (typeof window.requestIdleCallback === 'function') {
+      const handle = window.requestIdleCallback(load, { timeout: 4000 });
+      return () => window.cancelIdleCallback(handle);
+    }
+    const timer = window.setTimeout(load, 2000);
+    return () => window.clearTimeout(timer);
+  }, [tabKey]);
   const move = (event: KeyboardEvent<HTMLDivElement>) => {
     const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
     if (!step && event.key !== 'Home' && event.key !== 'End') return;
@@ -196,6 +229,9 @@ function GameTabs({
           tabIndex={tab === current ? 0 : -1}
           className="game-tab"
           onClick={() => setGameTab(tab)}
+          onPointerEnter={() => prefetchTab(tab)}
+          onPointerDown={() => prefetchTab(tab)}
+          onFocus={() => prefetchTab(tab)}
         >
           {TAB_LABEL[tab]}
           {tab === 'events' && eventCount > 0 && <span className="game-tab-count numeral">{eventCount}</span>}
@@ -357,12 +393,17 @@ export function GamePage({ now }: { now: number }) {
           )}
           {tab === 'events' && <GameEvents game={focusedEntry.game} now={now} />}
           {tab === 'notes' && <GameNotes game={game} />}
-          <Suspense fallback={<p className="py-8 text-center text-meta text-muted">Loading…</p>}>
-            {tab === 'pulls' && <GamePulls game={focusedEntry.game} />}
-            {tab === 'quests' && <GameQuests game={focusedEntry.game} />}
-            {tab === 'news' && <GameNews game={focusedEntry.game} now={now} />}
-            {tab === 'codes' && <GameCodes game={focusedEntry.game} now={now} />}
-          </Suspense>
+          {isLazyTab(tab) && (
+            <Suspense fallback={<p className="py-8 text-center text-meta text-muted">Loading…</p>}>
+              {/* Mounts once the tab's code is in, so a late arrival fades rather than pops. */}
+              <div className="fade-in">
+                {tab === 'pulls' && <GamePulls game={focusedEntry.game} />}
+                {tab === 'quests' && <GameQuests game={focusedEntry.game} />}
+                {tab === 'news' && <GameNews game={focusedEntry.game} now={now} />}
+                {tab === 'codes' && <GameCodes game={focusedEntry.game} now={now} />}
+              </div>
+            </Suspense>
+          )}
         </div>
       </section>
     </Page>

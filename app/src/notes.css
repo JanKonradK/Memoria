@@ -63,7 +63,7 @@
 }
 @media (hover: hover) {
   .notes-new:hover {
-    background: color-mix(in srgb, var(--color-accent) 88%, var(--color-fg));
+    background: color-mix(in oklab, var(--color-accent) 88%, var(--color-fg));
   }
   .notes-add-quiet:hover {
     background: var(--color-fill-2);
@@ -106,7 +106,7 @@
   gap: 10px;
   min-width: 0;
   padding-bottom: 8px;
-  border-bottom: 2px solid color-mix(in srgb, var(--group-ink, var(--color-fg-soft)) 45%, transparent);
+  border-bottom: 2px solid color-mix(in oklab, var(--group-ink, var(--color-fg-soft)) 45%, transparent);
 }
 .notes-group-mark {
   display: grid;
@@ -199,8 +199,8 @@
     box-shadow var(--dur-fast) var(--ease-out);
 }
 .note[data-color] .note-inner {
-  background: color-mix(in srgb, var(--note-ink) 13%, var(--color-surface-1));
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--note-ink) 34%, transparent);
+  background: color-mix(in oklab, var(--note-ink) 8%, var(--color-surface-1));
+  box-shadow: inset 0 0 0 1px var(--color-line-hairline);
 }
 .note[data-color] .note-inner::before {
   /* The edge in the note's colour: thick down the left, following the rounded
@@ -210,7 +210,7 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  border-left: 5px solid var(--note-ink);
+  border-left: 3px solid var(--note-ink);
   -webkit-mask: linear-gradient(to right, #000 0 10px, transparent 34px);
   mask: linear-gradient(to right, #000 0 10px, transparent 34px);
   pointer-events: none;
@@ -218,7 +218,7 @@
 .note[data-editing] .note-inner {
   box-shadow:
     inset 0 0 0 1px var(--color-line-strong),
-    0 0 0 3px color-mix(in srgb, var(--color-accent) 30%, transparent);
+    0 0 0 3px color-mix(in oklab, var(--color-accent) 30%, transparent);
 }
 .note-pin {
   position: absolute;
@@ -298,7 +298,7 @@
 .note-check[aria-checked='true'] .note-check-text {
   color: var(--color-muted);
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--color-muted) 70%, transparent);
+  text-decoration-color: color-mix(in oklab, var(--color-muted) 70%, transparent);
 }
 .note-check-text {
   min-width: 0;
@@ -349,7 +349,7 @@
   font-weight: 650;
 }
 .note-count[data-all] {
-  background: color-mix(in srgb, var(--color-ok) 20%, transparent);
+  background: color-mix(in oklab, var(--color-ok) 20%, transparent);
   color: var(--color-ok-fg, var(--color-ok));
 }
 .note-ago {
@@ -365,7 +365,8 @@
   color: var(--color-muted);
   transition:
     background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out);
+    color var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out);
 }
 .note-icon svg {
   width: 17px;
@@ -383,8 +384,8 @@
 }
 @media (pointer: coarse) {
   .note-icon {
-    width: 40px;
-    height: 40px;
+    width: 44px;
+    height: 44px;
   }
 }
 
@@ -455,7 +456,7 @@
     color: var(--color-fg);
   }
   .note-done:hover {
-    background: color-mix(in srgb, var(--color-fill-3) 70%, var(--color-fg) 12%);
+    background: color-mix(in oklab, var(--color-fill-3) 70%, var(--color-fg) 12%);
   }
 }
 @media (pointer: coarse) {

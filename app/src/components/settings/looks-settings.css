@@ -26,7 +26,7 @@
   flex-direction: column;
   min-height: 204px;
   overflow: hidden;
-  border-radius: 16px;
+  border-radius: var(--radius-ui-lg);
   font-family: var(--font-body);
   color: var(--color-fg);
   background:
@@ -49,7 +49,7 @@
 .look-preview-h1 {
   display: block;
   margin-bottom: 2px;
-  font-size: 1.125rem;
+  font-size: var(--text-title);
   line-height: 1.1;
   color: var(--color-fg);
 }
@@ -233,9 +233,15 @@
 }
 .glyph-option[data-highlighted] {
   background: var(--color-fill-2);
+  box-shadow: 0 0 0 var(--focus-ring-width) var(--focus-ring-color);
 }
 .glyph-option[data-state='checked'] {
   box-shadow: inset 0 0 0 2px var(--color-accent);
+}
+.glyph-option[data-state='checked'][data-highlighted] {
+  box-shadow:
+    inset 0 0 0 2px var(--color-accent),
+    0 0 0 var(--focus-ring-width) var(--focus-ring-color);
 }
 .portrait-picker {
   display: flex;

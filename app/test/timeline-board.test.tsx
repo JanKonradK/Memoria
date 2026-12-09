@@ -1,6 +1,6 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { emptyState, type GameEvent } from '@memoria/shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { makeEvent, makeGame } from '../../shared/test/helpers';
 import { TimelinePage } from '../src/components/Timeline';
 import { TooltipProvider } from '../src/components/ui';
@@ -174,13 +174,61 @@ describe('the packed timeline', () => {
     const { container } = show([]);
     const days = () => container.querySelectorAll('[data-timeline-tick]').length;
     expect(days()).toBe(28);
-    fireEvent.click(screen.getByRole('button', { name: 'Week' }));
+    fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
     expect(days()).toBe(7);
     expect(container.querySelector('[data-timeline-now]')).not.toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Later week' }));
     expect(container.querySelector('[data-timeline-now]')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Show today' }));
     expect(container.querySelector('[data-timeline-now]')).not.toBeNull();
+  });
+
+  it('steps one week per trackpad swipe, however long its momentum runs', () => {
+    vi.useFakeTimers();
+    try {
+      const { container } = show([]);
+      fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+      const board = container.querySelector('.tl-board')!;
+      expect(container.querySelector('[data-timeline-now]')).not.toBeNull();
+      // One swipe and its momentum tail: the first 140px step, then a stream with no rest.
+      fireEvent.wheel(board, { deltaX: 160, deltaY: 0 });
+      expect(container.querySelector('[data-timeline-now]')).toBeNull();
+      for (let i = 0; i < 6; i++) {
+        act(() => vi.advanceTimersByTime(100));
+        fireEvent.wheel(board, { deltaX: 160, deltaY: 0 });
+      }
+      // The wheel rests, then a fresh swipe back steps once to this week again.
+      act(() => vi.advanceTimersByTime(200));
+      fireEvent.wheel(board, { deltaX: -160, deltaY: 0 });
+      expect(container.querySelector('[data-timeline-now]')).not.toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('steps weeks with [ and ], and T brings today back, never while typing', () => {
+    const { container } = show([]);
+    fireEvent.click(screen.getByRole('radio', { name: 'Week' }));
+    const now = () => container.querySelector('[data-timeline-now]');
+    fireEvent.keyDown(window, { key: ']' });
+    expect(now()).toBeNull();
+    fireEvent.keyDown(window, { key: 't' });
+    expect(now()).not.toBeNull();
+    fireEvent.keyDown(window, { key: '[' });
+    expect(now()).toBeNull();
+    fireEvent.keyDown(window, { key: 'T' });
+    expect(now()).not.toBeNull();
+    // A modifier, a field or an open sheet keeps the keys for themselves.
+    fireEvent.keyDown(window, { key: ']', ctrlKey: true });
+    expect(now()).not.toBeNull();
+    const field = document.createElement('input');
+    document.body.append(field);
+    fireEvent.keyDown(field, { key: ']' });
+    expect(now()).not.toBeNull();
+    field.remove();
+    act(() => useUI.setState({ sheet: { kind: 'event' } }));
+    fireEvent.keyDown(window, { key: ']' });
+    expect(now()).not.toBeNull();
   });
 
   it('draws maintenance as a band and a livestream as a milestone, both openable', () => {

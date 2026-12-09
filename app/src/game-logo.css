@@ -196,6 +196,10 @@
   :where(a, button, [role='button']):hover .game-logo {
     transform: translateY(-1.5px) scale(1.07);
   }
+  /* A look's miniature and a portrait choice are pictures of a logo; their card moves, not the logo. */
+  :is(.look-preview, .portrait-choice) .game-logo {
+    transform: none;
+  }
 }
 /* Never capture a hovered/lifted or pulsing logo during a View Transition morph. */
 :root[data-vt='game-logo'] .game-logo,
@@ -215,7 +219,9 @@
   display: grid;
   flex: none;
   place-items: center;
-  overflow: hidden;
+  /* Clipped a little outside the edge, so a pulse halo still glows round it. */
+  overflow: clip;
+  overflow-clip-margin: 4px;
   border-radius: var(--logo-radius);
   background: linear-gradient(140deg, var(--logo-a) 0%, color-mix(in oklab, var(--logo-a) 55%, var(--logo-b)) 100%);
   box-shadow:

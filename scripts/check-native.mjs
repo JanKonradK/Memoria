@@ -321,6 +321,21 @@ const titleBar = () => page.locator('[data-window-chrome]');
 const windowState = () => page.evaluate(() => window.memoriaDesktop.window.getState());
 /** The page's viewport in CSS pixels: the window's inner size at 100% zoom. */
 const viewport = () => page.evaluate(() => [window.innerWidth, window.innerHeight]);
+/** The caption button under a pixel on the window's top edge, by its label. */
+const captionAt = (x) =>
+  page.evaluate(
+    (x) =>
+      document
+        .elementFromPoint(x < 0 ? window.innerWidth + x : x, 0)
+        ?.closest('button')
+        ?.getAttribute('aria-label'),
+    x,
+  );
+/** The top-edge pixel over a caption button's middle, where a flick to the edge lands. */
+const topEdgeOf = async (button) => {
+  const box = await button.boundingBox();
+  return box.x + box.width / 2;
+};
 /** Every WebView showing the app: the quick card must stay the one window, never a second. */
 const appViews = () =>
   browser
@@ -368,12 +383,22 @@ try {
     workers: 0,
     presence: { canStartWithWindows: false, startupBlockedByWindows: false, closeToTray: false, gameWatch: true },
   });
-  // A frameless window: the page draws a 32px title bar, and its buttons work.
+  // A frameless window: the page draws a 34px title bar, and its buttons work.
   const chrome = titleBar();
   await expect(chrome).toBeVisible();
-  expect(Math.round((await chrome.boundingBox()).height)).toBe(32);
+  expect(Math.round((await chrome.boundingBox()).height)).toBe(34);
   expect(await captionHeight(await windowHandle())).toBeLessThan(4);
   expect(await windowState()).toMatchObject({ maximized: false, zoom: 1 });
+  // The buttons run to the window's edges: its top-right pixel is Close, and a
+  // click on the top edge over Maximize maximizes, restored or maximized.
+  expect(await captionAt(-1)).toBe('Close');
+  const maximize = chrome.getByRole('button', { name: 'Maximize', exact: true });
+  await page.mouse.click(await topEdgeOf(maximize), 0);
+  await expect.poll(async () => (await windowState()).maximized).toBe(true);
+  await expect.poll(() => captionAt(-1)).toBe('Close');
+  const restore = chrome.getByRole('button', { name: 'Restore', exact: true });
+  await page.mouse.click(await topEdgeOf(restore), 0);
+  await expect.poll(async () => (await windowState()).maximized).toBe(false);
   await chrome.getByRole('button', { name: 'Maximize', exact: true }).click();
   await expect.poll(async () => (await windowState()).maximized).toBe(true);
   await chrome.getByRole('button', { name: 'Restore', exact: true }).click();
@@ -420,6 +445,11 @@ try {
   // The open editor hides the rest of the page from assistive tech, so the button is found by its mark.
   await titleBar().locator('button[data-close]').click();
   await expect(confirm).toBeVisible();
+  await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(confirm).toHaveCount(0);
+  // A flick into the window's top-right corner lands on Close as well.
+  await page.mouse.click((await viewport())[0] - 1, 0);
+  await expect(confirm).toBeVisible();
   await expect(page.getByRole('alertdialog', { name: 'Discard your unsaved changes?', exact: true })).toHaveCount(0);
   await confirm.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(confirm).toHaveCount(0);
@@ -434,8 +464,8 @@ try {
   const width = await page.evaluate(() => window.innerWidth);
   await page.keyboard.press('Control+Equal');
   await expect.poll(() => page.evaluate(() => window.innerWidth)).toBeLessThan(width);
-  // The title bar undoes the zoom: still 32px on the screen.
-  await expect.poll(async () => Math.round((await titleBar().boundingBox()).height * 1.1)).toBe(32);
+  // The title bar undoes the zoom: still 34px on the screen.
+  await expect.poll(async () => Math.round((await titleBar().boundingBox()).height * 1.1)).toBe(34);
   await expect
     .poll(
       () => existsSync(join(dataDir, 'desktop-zoom.json')) && readFileSync(join(dataDir, 'desktop-zoom.json'), 'utf8'),

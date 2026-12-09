@@ -7,6 +7,13 @@
   padding: 0.5rem 0 0.25rem;
   text-align: center;
 }
+.guide-slide {
+  display: grid;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  animation: guide-in var(--dur-slow) var(--ease-out);
+}
 .guide-stage {
   display: grid;
   place-items: center;
@@ -17,11 +24,10 @@
   border-radius: var(--radius-ui-lg, 20px);
   background: var(--color-inset);
   border: 1px solid var(--color-line-hairline);
-  animation: guide-in var(--dur-slow) var(--ease-out);
 }
 .guide-title {
   margin: 0;
-  font-size: 1.25rem;
+  font-size: var(--text-title);
   font-weight: 700;
   color: var(--color-fg);
 }
@@ -84,6 +90,7 @@
   display: block;
   height: 4px;
   overflow: hidden;
+  isolation: isolate;
   border-radius: 999px;
   background: var(--color-fill-3);
 }
@@ -91,7 +98,6 @@
   position: absolute;
   inset: 0;
   border-radius: inherit;
-  transform-origin: left;
   transition: transform var(--dur-4) var(--ease-move);
 }
 .guide-meter[data-full] i {
@@ -300,8 +306,7 @@
   font-size: var(--text-caption);
   font-weight: 700;
   color: var(--color-fg);
-  transform-origin: left;
-  animation: guide-draw 900ms var(--ease-out) 200ms both;
+  animation: guide-draw var(--dur-4) var(--ease-out) var(--dur-2) both;
 }
 /* Where the bar would have run on to: past midnight, into the hours you sleep. */
 .guide-night-ghost {
@@ -320,12 +325,15 @@
 }
 @keyframes guide-draw {
   from {
-    transform: scaleX(0.2);
+    clip-path: inset(0 80% 0 0);
     opacity: 0;
+  }
+  to {
+    clip-path: inset(0);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .guide-stage,
+  .guide-slide,
   .guide-night-bar {
     animation: none;
   }

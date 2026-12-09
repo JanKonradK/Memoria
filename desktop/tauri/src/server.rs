@@ -474,8 +474,8 @@ async fn handle(State(server): State<Arc<Server>>, request: Request) -> Response
 }
 
 /// The snip window's page: static, no secrets, and a policy that allows its
-/// own script, the frozen screen as a data URL and Tauri's IPC. Nothing else.
-const SNIP_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data:; connect-src 'self' http://ipc.localhost ipc:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+/// own script, the frozen screen as a blob URL of IPC bytes and Tauri's IPC. Nothing else.
+const SNIP_POLICY: &str = "default-src 'none'; script-src 'self'; style-src 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' http://ipc.localhost ipc:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 fn snip_page(path: &str) -> Option<Response> {
     let (body, content_type) = match path {
@@ -554,8 +554,10 @@ mod tests {
     fn snip_page_has_its_own_narrow_policy() {
         let page = snip_page(crate::connectors::capture::SNIP_PATH).unwrap();
         let policy = page.headers()["content-security-policy"].to_str().unwrap();
-        assert!(policy.contains("img-src 'self' data:") && policy.contains("script-src 'self'"));
-        assert!(!policy.contains("unsafe-eval") && !policy.contains("blob:"));
+        assert!(policy.contains("img-src 'self' data: blob:") && policy.contains("script-src 'self'"));
+        // Blob URLs are for the frozen screen only: never scripts or connections.
+        assert!(!policy.contains("unsafe-eval") && !policy.contains("script-src 'self' blob:"));
+        assert!(!policy.contains("connect-src 'self' blob:") && !policy.contains("default-src blob:"));
         assert_eq!(page.headers()[header::CONTENT_TYPE], "text/html; charset=utf-8");
         assert!(snip_page(crate::connectors::capture::SNIP_SCRIPT_PATH).is_some());
         assert!(snip_page("/__memoria-snip.css").is_none());

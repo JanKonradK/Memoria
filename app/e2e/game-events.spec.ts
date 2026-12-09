@@ -41,7 +41,7 @@ test('a game page adds, renames, changes behavior, and deletes finished events f
   const panel = page.getByRole('region', { name: 'Events for Genshin Impact' });
   await expect(page.getByRole('tab', { name: /^Events/ })).toHaveAttribute('aria-selected', 'true');
   await panel.getByRole('searchbox', { name: 'Find event' }).fill('My personal window');
-  const row = panel.getByRole('button', { name: 'Edit Genshin Impact event: My personal window', exact: true });
+  const row = panel.getByRole('button', { name: /^Edit Genshin Impact event: My personal window\b/ });
   await expect(row).toContainText('Daily check-in');
   const unlisted = row.locator('[aria-label="Not on Today or in reminders"]');
   await expect(unlisted).toBeVisible();
@@ -60,7 +60,7 @@ test('a game page adds, renames, changes behavior, and deletes finished events f
   await expect(dialog).toHaveCount(0);
   await panel.getByRole('searchbox', { name: 'Find event' }).fill('My renamed cycle');
   await panel.getByRole('radio', { name: /^Finished/ }).click();
-  const done = panel.getByRole('button', { name: 'Edit Genshin Impact event: My renamed cycle', exact: true });
+  const done = panel.getByRole('button', { name: /^Edit Genshin Impact event: My renamed cycle\b/ });
   await expect(done).toContainText('cycle');
   await expect(done).toContainText('Done');
   await expect
@@ -77,9 +77,8 @@ test('a game page adds, renames, changes behavior, and deletes finished events f
   await done.click();
   dialog = page.getByRole('dialog', { name: 'Edit event' });
   await dialog.getByRole('button', { name: 'Delete', exact: true }).click();
-  await expect(dialog.getByRole('button', { name: 'Keep event', exact: true })).toBeVisible();
-  await dialog.getByRole('button', { name: 'Confirm delete', exact: true }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo', exact: true })).toBeVisible();
   await expect(done).toHaveCount(0);
   await expect
     .poll(async () => (await readStoredState(page))?.events.find((event) => event.name === 'My renamed cycle')?.deleted)

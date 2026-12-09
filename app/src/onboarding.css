@@ -82,6 +82,18 @@
   background: var(--color-fg);
   box-shadow: none;
 }
+/* The check is always there; picking a game grows it in, so the row never re-lays out. */
+.onboarding-check svg {
+  opacity: 0;
+  transform: scale(0.6);
+  transition:
+    transform var(--dur-2) var(--ease-enter),
+    opacity var(--dur-1) var(--ease-move);
+}
+.onboarding-game[aria-pressed='true'] .onboarding-check svg {
+  opacity: 1;
+  transform: none;
+}
 
 .onboarding-setup {
   display: grid;
@@ -177,7 +189,8 @@
 
 @media (prefers-reduced-motion: reduce) {
   .onboarding-game,
-  .onboarding-server {
+  .onboarding-server,
+  .onboarding-check svg {
     transition: none;
   }
 }

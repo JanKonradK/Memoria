@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { useReducedMotion } from '../hooks';
+import { duration } from '../motion';
 
-const TICK_MS = 260;
+const TICK_MS = duration[3] * 1000;
 
 /**
  * A whole number that counts to its new value instead of swapping to it, so a

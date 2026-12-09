@@ -27,6 +27,27 @@ function sourceFiles(): { path: string; text: string }[] {
 
 const FILES = sourceFiles();
 
+/**
+ * Every stylesheet under src, keyed by its src-relative path, with comments
+ * blanked to spaces (newlines kept) so prose about "320ms" or "15px" never
+ * trips a guard and line numbers stay true.
+ */
+const STYLESHEETS: { file: string; text: string }[] = (() => {
+  const out: { file: string; text: string }[] = [];
+  (function walk(dir: string) {
+    for (const entry of readdirSync(dir)) {
+      const full = join(dir, entry);
+      if (statSync(full).isDirectory()) walk(full);
+      else if (entry.endsWith('.css'))
+        out.push({
+          file: full.slice(SRC.length + 1).replace(/\\/g, '/'),
+          text: readFileSync(full, 'utf8').replace(/\/\*[\s\S]*?\*\//g, (comment) => comment.replace(/[^\n]/g, ' ')),
+        });
+    }
+  })(SRC);
+  return out;
+})();
+
 /** Every match of `pattern`, as `relative/path.tsx:12  offending-text` lines. */
 function offenders(pattern: RegExp): string[] {
   const found: string[] = [];
@@ -215,6 +236,58 @@ describe('the type scale is closed', () => {
     const smallest = Math.min(...[...CSS.matchAll(/--text-[\w-]+:\s*([\d.]+)rem/g)].map((match) => Number(match[1])));
     expect(smallest).toBeGreaterThanOrEqual(0.625);
   });
+
+  it('only shrinks the stylesheet font-sizes that bypass the scale', () => {
+    // Stylesheets are the other half of the surface the Tailwind check above
+    // cannot see: a raw `font-size: 0.9375rem` is a seventh type scale written
+    // one rule at a time. New rules reach for `var(--text-*)`; the legacy sizes
+    // that remain are pinned per file, and each count may only go DOWN.
+    //
+    // Out of scope, by construction rather than by list:
+    //   - `--text-*` definitions in @theme/:root are custom properties, which
+    //     the `(?<![-\w])` lookbehind never matches;
+    //   - keyword and relative values (`inherit`, `0`, `100%`, `0.9em`) and
+    //     functions — the iOS zoom guard `max(1rem, 1em)` in index.css and the
+    //     three display `clamp()` heroes (catch-up, shell, index) — never start
+    //     with a number followed by rem/px.
+    // Out of scope by file: each look restyles type wholesale by design, and the
+    // compact card scales its own miniature.
+    const EXEMPT = (file: string) => file.startsWith('looks/') || file === 'compact-card.css';
+    // Legacy sizes, frozen 2026-12-09. Lower a count when you convert a rule;
+    // never raise one, and never add a file.
+    //
+    //   history.css    11px axis / 12px label: SVG chart text in user units
+    //   shell.css      includes the 9px rail badge
+    //   the rest       0.6875rem / 0.75rem micro labels and px/rem steps that
+    //                  predate the semantic scale
+    const BASELINE: Record<string, number> = {
+      'components/calendar/calendar.css': 3,
+      'components/settings/looks-settings.css': 4,
+      'components/shell/shell.css': 10,
+      'components/today/today-steps.css': 4,
+      'components/workspace/workspace.css': 1,
+      'guide.css': 2,
+      'history.css': 2,
+      'timeline.css': 4,
+      'today.css': 1,
+    };
+    const actual: Record<string, number> = {};
+    for (const { file, text } of STYLESHEETS) {
+      if (EXEMPT(file)) continue;
+      const count = [...text.matchAll(/(?<![-\w])font-size\s*:\s*[\d.]+(?:rem|px)\b/g)].length;
+      if (count > 0) actual[file] = count;
+    }
+    // Exact, not `<=`: a count that shrank without the baseline following it
+    // leaves slack for the next raw size to slip back in unnoticed.
+    for (const [file, count] of Object.entries(actual)) {
+      expect(count, `${file}: raw font-size count grew past its baseline — use var(--text-*)`).toBeLessThanOrEqual(
+        BASELINE[file] ?? 0,
+      );
+    }
+    for (const [file, count] of Object.entries(BASELINE)) {
+      expect(actual[file] ?? 0, `${file}: raw font-sizes shrank — lower its baseline to lock that in`).toBe(count);
+    }
+  });
 });
 
 describe('the radius scale is closed', () => {
@@ -248,6 +321,9 @@ describe('depth is tonal, not cast', () => {
     // uses `shadow-float`; everything else casts nothing.
     expect(offenders(/\bshadow-(?:sm|md|lg|xl|2xl|inner|\[[^\]]+\])/g)).toEqual([]);
     expect(offenders(/\bdrop-shadow-\[[^\]]+\]/g)).toEqual([]);
+    // A bare `shadow` utility too, in a className only, so prose and SVG paths
+    // that say "shadow" are not caught.
+    expect(offenders(/className=.*(?<![-\w[/.])shadow(?![-\w(])/g)).toEqual([]);
   });
 
   it('only lets dialogs and popovers float', () => {
@@ -348,5 +424,61 @@ describe('motion runs on the shared ladder', () => {
       expect(motion).toContain(`${name}: [${curve}]`);
     }
     expect(CSS).toContain('--ease-out: var(--ease-enter);');
+  });
+
+  describe('stylesheet timing', () => {
+    // The whole declaration, up to its `;` — a multi-line `transition:` list
+    // keeps its fifth layer four lines below the property name.
+    const DECLARATION = /(?<![-\w])(?:transition|animation)(?:-(?:duration|delay))?\s*:[^;{}]*/g;
+    const where = (file: string, text: string, index: number, declaration: string) =>
+      `${file}:${text.slice(0, index).split('\n').length}  ${declaration.replace(/\s+/g, ' ').trim()}`;
+
+    it('never hard-codes a millisecond duration', () => {
+      // Everything interactive rides --dur-1…4 and --stagger, so a raw `310ms` —
+      // including one hiding as a `var(--x, 310ms)` fallback — is a duration the
+      // ladder does not know about and motion.ts cannot mirror.
+      const RAW_MS = /(?<![\d.])\d{2,4}ms\b/;
+      const found: string[] = [];
+      for (const { file, text } of STYLESHEETS) {
+        for (const hit of text.matchAll(DECLARATION))
+          if (RAW_MS.test(hit[0])) found.push(where(file, text, hit.index, hit[0]));
+        // A custom property is how a raw duration would route around the
+        // declaration check, so only the ladder itself may hold one.
+        for (const hit of text.matchAll(/(--[\w-]+)\s*:[^;{}]*/g)) {
+          const ladder = file === 'index.css' && /^--(?:dur-\d|stagger)$/.test(hit[1]!);
+          if (!ladder && RAW_MS.test(hit[0])) found.push(where(file, text, hit.index, hit[0]));
+        }
+      }
+      expect(found).toEqual([]);
+    });
+
+    it('keeps second-long timings to the ambient loops', () => {
+      // Seconds are the other spelling of a raw duration. The only ones allowed
+      // are the slow ambient loops, which sit deliberately off the ladder: a
+      // breath or a spinner timed like a tap would read as a twitch. Matched on
+      // file and declaration, never a line number: prettier reflows.
+      const AMBIENT = new Set([
+        'game-logo.css  animation: game-logo-pulse 3.2s ease-in-out infinite',
+        'index.css  animation: attentionBreath 3.2s cubic-bezier(0.37, 0, 0.63, 1) infinite',
+        'index.css  animation: loaderSpin 1.6s linear infinite',
+        'index.css  animation: session-pulse 1.8s var(--ease-out) 2',
+        'index.css  animation: session-rail 1.8s var(--ease-out) 2',
+        'looks/looks.css  animation: brand-dust 2.6s ease-in-out 4 alternate',
+        'looks/looks.css  animation-delay: -1.3s',
+      ]);
+      const found: string[] = [];
+      for (const { file, text } of STYLESHEETS) {
+        for (const hit of text.matchAll(DECLARATION)) {
+          // `0s` is a step, not a duration (shell.css delays a grid snap by it).
+          const seconds = [...hit[0].matchAll(/(?<![\w.-])-?(?:\d+\.?\d*|\.\d+)s\b/g)].filter(
+            (value) => Number(value[0].slice(0, -1)) !== 0,
+          );
+          if (seconds.length === 0) continue;
+          const declaration = `${file}  ${hit[0].replace(/\s+/g, ' ').trim()}`;
+          if (!AMBIENT.has(declaration)) found.push(where(file, text, hit.index, hit[0]));
+        }
+      }
+      expect(found).toEqual([]);
+    });
   });
 });

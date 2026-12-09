@@ -1,4 +1,4 @@
-import { useDeferredValue, useId, useMemo, useState, type KeyboardEvent } from 'react';
+import { useDeferredValue, useId, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
 import {
   buildGameTree,
   checklistFor,
@@ -10,34 +10,80 @@ import {
   type QuickEntry,
 } from '@memoria/shared';
 import { useApp } from '../../store';
-import { useUI, type Tab } from '../../ui-store';
+import { useReducedMotion } from '../../hooks';
+import { useUI, type SettingsSection, type Tab } from '../../ui-store';
 import { useEvents } from '../../event-status';
 import { useQuestCatalogs } from '../../data/quest-catalogs';
 import { SEED_EVENTS, SEED_RENAMED } from '../../data/seed-feed';
-import { openGame } from '../../workspace-navigation';
+import { goToToday, openGame } from '../../workspace-navigation';
 import { rosterGames } from '../roster';
 import { Sheet } from '../Sheet';
+import { SearchInput } from '../ui';
 import { sweepCheckIns, sweepTargets } from '../today/SweepButton';
 import { spendWithUndo } from './GameStrip';
 
+export type PaletteGroup = 'Entry' | 'Places' | 'Games' | 'Actions' | 'Create' | 'Backlog';
+
 export interface PaletteCommand {
   id: string;
-  group: 'Entry' | 'Places' | 'Games' | 'Actions' | 'Backlog';
+  group: PaletteGroup;
   label: string;
   detail?: string;
   /** Other words it answers to. */
   keywords?: string;
+  /** Opens another overlay: it runs a frame after the palette has closed, so the palette's focus return never takes it back. */
+  overlay?: boolean;
   run: () => void;
 }
+
+/** The order the groups are listed in, whatever order they were found in. */
+const GROUP_ORDER: readonly PaletteGroup[] = ['Entry', 'Places', 'Games', 'Actions', 'Create', 'Backlog'];
+/** How far Page Up and Page Down move. */
+const PAGE_ROWS = 5;
 
 const FEED = { events: SEED_EVENTS, renamed: SEED_RENAMED };
 const MAX_SHOWN = 30;
 const MAX_NODES = 8;
 const PLACES: { tab: Tab; label: string; keywords: string }[] = [
   { tab: 'today', label: 'Today', keywords: 'home steps' },
-  { tab: 'backlog', label: 'Backlog', keywords: 'tree quests events notes' },
+  { tab: 'backlog', label: 'Backlog', keywords: 'tree quests events' },
   { tab: 'timeline', label: 'Calendar', keywords: 'timeline lanes month' },
   { tab: 'settings', label: 'Settings', keywords: 'preferences options' },
+];
+/** Settings' sections, by the names Settings shows them under. */
+const SETTINGS: { key: SettingsSection; label: string; keywords: string }[] = [
+  { key: 'games', label: 'Games', keywords: 'roster add remove edit accounts servers' },
+  { key: 'reminders', label: 'Time & reminders', keywords: 'timezone notifications quiet hours alerts' },
+  { key: 'appearance', label: 'Appearance', keywords: 'look theme dark light colour color font' },
+  { key: 'connections', label: 'Accounts', keywords: 'hoyolab connect login sign in' },
+  { key: 'sync', label: 'This device & sync', keywords: 'pc phone cloud lan backup device' },
+  { key: 'data', label: 'Data & About', keywords: 'export import backup version update activity about' },
+];
+const CREATE: { id: string; label: string; keywords: string; open: () => void }[] = [
+  {
+    id: 'event',
+    label: 'New event',
+    keywords: 'add banner deadline',
+    open: () => useUI.getState().openSheet({ kind: 'event' }),
+  },
+  {
+    id: 'reminder',
+    label: 'New reminder',
+    keywords: 'add alarm notify',
+    open: () => useUI.getState().openSheet({ kind: 'reminder' }),
+  },
+  {
+    id: 'game',
+    label: 'Add a game',
+    keywords: 'new game account',
+    open: () => useUI.getState().openSheet({ kind: 'addGame' }),
+  },
+  {
+    id: 'shortcuts',
+    label: 'Keyboard shortcuts',
+    keywords: 'keys hotkeys help',
+    open: () => useUI.getState().openSheet({ kind: 'shortcuts' }),
+  },
 ];
 
 const fold = (value: string) =>
@@ -107,7 +153,22 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
         group: 'Places',
         label: `Go to ${place.label}`,
         keywords: place.keywords,
-        run: () => useUI.getState().setTab(place.tab),
+        run: place.tab === 'today' ? goToToday : () => useUI.getState().setTab(place.tab),
+      });
+    out.push({
+      id: 'place:notes',
+      group: 'Places',
+      label: 'Go to Notes',
+      keywords: 'notes wall memo',
+      run: () => useUI.getState().openBacklog({ preset: 'notes' }),
+    });
+    for (const section of SETTINGS)
+      out.push({
+        id: `settings:${section.key}`,
+        group: 'Places',
+        label: `Settings · ${section.label}`,
+        keywords: `settings preferences ${section.keywords}`,
+        run: () => useUI.getState().openSettings(section.key),
       });
     for (const game of games) {
       out.push({
@@ -123,6 +184,7 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
         label: `${game.short || game.name} drawer`,
         detail: 'Resources, pulls, codes',
         keywords: game.name,
+        overlay: true,
         run: () => useUI.getState().openDrawer(game.id),
       });
     }
@@ -152,8 +214,8 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
       out.push({
         id: `spend:${chip.id}`,
         group: 'Actions',
-        label: `Spend ${-chip.delta} ${res.name}`,
-        detail: `${game.short || game.name} · ${chip.label}`,
+        label: `−${-chip.delta} ${res.name} · ${game.short || game.name}`,
+        detail: chip.label,
         keywords: 'energy spend use',
         run: () => spendWithUndo(res.id, -chip.delta, `Spent ${-chip.delta} ${res.name}`),
       });
@@ -164,7 +226,7 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
         out.push({
           id: `code:${game.id}:${code.id}`,
           group: 'Actions',
-          label: `Mark ${code.code} redeemed`,
+          label: `${code.code} redeemed`,
           detail: game.short || game.name,
           keywords: 'code redeem gift',
           run: () =>
@@ -182,6 +244,15 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
         label: `Claim all HoYoLAB check-ins (${targets.length})`,
         keywords: 'sweep check in daily hoyolab',
         run: () => void sweepCheckIns(targets),
+      });
+    for (const item of CREATE)
+      out.push({
+        id: `create:${item.id}`,
+        group: 'Create',
+        label: item.label,
+        keywords: item.keywords,
+        overlay: true,
+        run: item.open,
       });
     return out;
   }, [games, state, now]);
@@ -231,9 +302,33 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
         run: () => runQuickEntry(entry),
       });
     list.push(...base.filter((command) => matchesCommand(command, query)), ...nodes);
+    // Stable, so each group keeps the order its commands were found in.
+    list.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group));
     return list.slice(0, MAX_SHOWN);
   }, [entry, base, nodes, query]);
   const current = Math.min(active, Math.max(0, commands.length - 1));
+  // One heading per group; each row keeps its place in the flat list the keys move through.
+  const groups = useMemo(() => {
+    const out: { group: PaletteGroup; rows: { command: PaletteCommand; index: number }[] }[] = [];
+    commands.forEach((command, index) => {
+      const last = out.at(-1);
+      if (last?.group === command.group) last.rows.push({ command, index });
+      else out.push({ group: command.group, rows: [{ command, index }] });
+    });
+    return out;
+  }, [commands]);
+
+  // A move made with the keys brings its row into view; a pointer is already over it.
+  const reduced = useReducedMotion();
+  const keyMove = useRef<{ repeat: boolean } | null>(null);
+  useLayoutEffect(() => {
+    const move = keyMove.current;
+    keyMove.current = null;
+    if (!move) return;
+    document
+      .getElementById(`${listId}-${current}`)
+      ?.scrollIntoView?.({ block: 'nearest', behavior: move.repeat || reduced ? 'auto' : 'smooth' });
+  }, [current, listId, reduced]);
 
   const close = () => {
     setQuery('');
@@ -243,76 +338,90 @@ export function CommandPalette({ open, onClose, now: fixedNow }: { open: boolean
   const run = (command: PaletteCommand | undefined) => {
     if (!command) return;
     close();
-    command.run();
+    if (command.overlay) requestAnimationFrame(command.run);
+    else command.run();
   };
   const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === 'ArrowDown') {
-      event.preventDefault();
-      setActive((current + 1) % Math.max(1, commands.length));
-    } else if (event.key === 'ArrowUp') {
-      event.preventDefault();
-      setActive((current - 1 + commands.length) % Math.max(1, commands.length));
-    } else if (event.key === 'Enter') {
+    // Keys pressed to compose a character belong to the input method.
+    if (event.nativeEvent.isComposing || event.keyCode === 229) return;
+    if (event.key === 'Enter') {
       event.preventDefault();
       run(commands[current]);
+      return;
     }
+    const count = commands.length;
+    const last = Math.max(0, count - 1);
+    const next =
+      event.key === 'ArrowDown'
+        ? (current + 1) % Math.max(1, count)
+        : event.key === 'ArrowUp'
+          ? (current - 1 + count) % Math.max(1, count)
+          : event.key === 'Home'
+            ? 0
+            : event.key === 'End'
+              ? last
+              : event.key === 'PageDown'
+                ? Math.min(last, current + PAGE_ROWS)
+                : event.key === 'PageUp'
+                  ? Math.max(0, current - PAGE_ROWS)
+                  : null;
+    if (next === null) return;
+    event.preventDefault();
+    keyMove.current = { repeat: event.repeat };
+    setActive(next);
   };
 
   return (
     <Sheet open={open} onClose={close} title="Command palette" hideTitle>
       <div className="ws-palette">
-        <div className="ws-palette-field">
-          <svg
-            viewBox="0 0 20 20"
-            width="16"
-            height="16"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.75"
-            strokeLinecap="round"
-            aria-hidden
-            className="ws-palette-icon"
-          >
-            <circle cx="9" cy="9" r="5.5" />
-            <path d="m13.5 13.5 3.5 3.5" />
-          </svg>
-          <input
-            // A palette opens to be typed into.
-            autoFocus
-            type="text"
-            role="combobox"
-            aria-label="Command"
-            aria-expanded
-            aria-controls={listId}
-            aria-autocomplete="list"
-            aria-activedescendant={commands[current] ? `${listId}-${current}` : undefined}
-            className="ws-palette-input"
-            placeholder="Go to, do, or type “Genshin resin 140”"
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setActive(0);
-            }}
-            onKeyDown={onKeyDown}
-          />
-        </div>
+        <SearchInput
+          // A palette opens to be typed into.
+          autoFocus
+          role="combobox"
+          aria-label="Command"
+          aria-expanded
+          aria-controls={listId}
+          aria-autocomplete="list"
+          aria-activedescendant={commands[current] ? `${listId}-${current}` : undefined}
+          placeholder="Go to, do, or type “Genshin resin 140”"
+          value={query}
+          onChange={(event) => {
+            setQuery(event.target.value);
+            setActive(0);
+          }}
+          onKeyDown={onKeyDown}
+        />
         <ul id={listId} role="listbox" aria-label="Commands" className="ws-palette-list">
-          {commands.map((command, index) => (
-            <li
-              key={command.id}
-              id={`${listId}-${index}`}
-              role="option"
-              aria-selected={index === current}
-              className="ws-palette-option"
-              data-group={command.group}
-              onMouseMove={() => setActive(index)}
-              onClick={() => run(command)}
-            >
-              <span className="ws-palette-label">{command.label}</span>
-              {command.detail && <span className="ws-palette-detail">{command.detail}</span>}
-              <span className="ws-palette-group">{command.group}</span>
-            </li>
-          ))}
+          {groups.map(({ group, rows }) => {
+            const headingId = `${listId}-group-${group}`;
+            return (
+              <li key={group} role="presentation" className="ws-palette-section">
+                <div role="presentation" id={headingId} className="ws-palette-heading">
+                  {group}
+                </div>
+                <ul role="group" aria-labelledby={headingId} className="ws-palette-options">
+                  {rows.map(({ command, index }) => (
+                    <li
+                      key={command.id}
+                      id={`${listId}-${index}`}
+                      role="option"
+                      aria-selected={index === current}
+                      className="ws-palette-option"
+                      data-group={command.group}
+                      onMouseMove={() => {
+                        keyMove.current = null;
+                        setActive(index);
+                      }}
+                      onClick={() => run(command)}
+                    >
+                      <span className="ws-palette-label">{command.label}</span>
+                      {command.detail && <span className="ws-palette-detail">{command.detail}</span>}
+                    </li>
+                  ))}
+                </ul>
+              </li>
+            );
+          })}
           {commands.length === 0 && (
             <li role="option" aria-selected={false} aria-disabled className="ws-palette-empty">
               Nothing matches.

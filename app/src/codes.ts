@@ -32,21 +32,44 @@ function readRedeemed(): string[] {
   }
 }
 
+function writeRedeemed(redeemed: string[]): void {
+  try {
+    localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemed));
+  } catch {
+    // The list still holds for this session.
+  }
+}
+
 /** Codes this device has marked redeemed, as `game:CODE`. */
-export const useRedeemed = create<{ redeemed: string[]; mark(game: string, code: string): void }>((set, get) => ({
+export const useRedeemed = create<{
+  redeemed: string[];
+  mark(game: string, code: string): void;
+  unmark(game: string, code: string): void;
+}>((set, get) => ({
   redeemed: readRedeemed(),
   mark(game, code) {
     const key = `${game}:${code.toUpperCase()}`;
     if (get().redeemed.includes(key)) return;
     const redeemed = [...get().redeemed, key].slice(-500);
     set({ redeemed });
-    try {
-      localStorage.setItem(REDEEMED_KEY, JSON.stringify(redeemed));
-    } catch {
-      // The list still holds for this session.
-    }
+    writeRedeemed(redeemed);
+  },
+  unmark(game, code) {
+    const key = `${game}:${code.toUpperCase()}`;
+    if (!get().redeemed.includes(key)) return;
+    const redeemed = get().redeemed.filter((item) => item !== key);
+    set({ redeemed });
+    writeRedeemed(redeemed);
   },
 }));
+
+/** Marks a feed code redeemed on this device, with Undo; it was never in the synced history. */
+export function markFeedCodeRedeemed(game: string, code: string, text: string): void {
+  const { redeemed, mark, unmark } = useRedeemed.getState();
+  if (redeemed.includes(`${game}:${code.toUpperCase()}`)) return;
+  mark(game, code);
+  useUI.getState().showUndo(text, () => unmark(game, code));
+}
 
 /** Every known code: the signed feed's, this build's, and the version digests'. */
 export function allCodes(remote: FeedCode[]): FeedCode[] {

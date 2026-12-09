@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useRef } from 'react';
 import {
   nextUnlockedStoryLeaves,
   presetForGame,
@@ -14,8 +14,12 @@ import { getLinkIndex } from '../../data/link-indexes';
 import { useQuestCatalogs } from '../../data/quest-catalogs';
 import { SEED_EVENTS, SEED_RENAMED } from '../../data/seed-feed';
 import { fmtDur } from '../../util';
+import { gameInk } from '../../game-color';
+import { useGround } from '../../theme';
 import { Pill, Row, Tick } from '../primitives';
+import { useIdentityColors } from '../roster';
 import { useContextMenu } from '../workspace/ContextMenu';
+import { handOffRowFocus, useLeavingRows } from './leaving';
 
 const presetKeyOf = (game: Game) => game.presetKey ?? presetForGame(game)?.key ?? null;
 
@@ -69,22 +73,41 @@ function markStoryLeaf(row: StoryRow, state: QuestState): void {
     useUI.getState().showUndo(`${row.leaf.title} ${MARK_LABELS[state]}`, () => useApp.getState().dispatchAction(undo));
 }
 
-function StoryItemRow({ row, several, now }: { row: StoryRow; several: boolean; now: number }) {
+/** One row per game and part: the key a leaving row keeps while it fades. */
+const storyKey = (row: StoryRow) => `${row.game.id}:${row.leaf.ref}`;
+
+function StoryItemRow({
+  row,
+  several,
+  now,
+  ink,
+  leaving,
+  onMark,
+}: {
+  row: StoryRow;
+  several: boolean;
+  now: number;
+  /** The game's identity ink on this ground, as the rest of Today draws it. */
+  ink: string;
+  leaving: boolean;
+  onMark: (state: QuestState, from: HTMLElement | null) => void;
+}) {
   const { game, leaf } = row;
   const left = leaf.deadline != null ? leaf.deadline - now : null;
+  const rowRef = useRef<HTMLDivElement>(null);
   const openBacklog = () => useUI.getState().openBacklog({ gameId: game.id, preset: 'all', focusRef: leaf.ref });
   const menu = useContextMenu<HTMLDivElement>(() => ({
     label: leaf.title,
     items: [
-      { id: 'done', label: 'Mark done', onSelect: () => markStoryLeaf(row, 'done') },
-      { id: 'partial', label: 'Mark partial', onSelect: () => markStoryLeaf(row, 'partial') },
-      { id: 'skip', label: 'Skip', onSelect: () => markStoryLeaf(row, 'skipped') },
+      { id: 'done', label: 'Mark done', onSelect: () => onMark('done', rowRef.current) },
+      { id: 'partial', label: 'Mark partial', onSelect: () => onMark('partial', rowRef.current) },
+      { id: 'skip', label: 'Skip', onSelect: () => onMark('skipped', rowRef.current) },
       { kind: 'separator', id: 'sep' },
       { id: 'open', label: 'Open in Backlog', onSelect: openBacklog },
     ],
   }));
   return (
-    <div role="listitem">
+    <div ref={rowRef} role="listitem" data-leave-row data-leaving={leaving || undefined} inert={leaving || undefined}>
       <Row
         data-story-ref={leaf.ref}
         title={
@@ -109,9 +132,9 @@ function StoryItemRow({ row, several, now }: { row: StoryRow; several: boolean; 
             type="button"
             className="today-story-tick"
             aria-label={`Mark ${leaf.title} done`}
-            onClick={() => markStoryLeaf(row, 'done')}
+            onClick={() => onMark('done', rowRef.current)}
           >
-            <Tick color={game.color} checked={false} checkEnter="auto" />
+            <Tick color={ink} checked={false} checkEnter="auto" />
           </button>
         }
         trailing={
@@ -129,20 +152,37 @@ function StoryItemRow({ row, several, now }: { row: StoryRow; several: boolean; 
 
 /** Today's short "Next in story": tick a part done, or open it in the Backlog. */
 export function NextInStory({ rows, now }: { rows: readonly StoryRow[]; now: number }) {
-  if (!rows.length) return null;
-  const several = new Set(rows.map((row) => row.game.id)).size > 1;
+  const roster = useApp((store) => store.state.games);
+  const colors = useIdentityColors(roster);
+  const ground = useGround();
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  const { rows: shown, leave } = useLeavingRows(rows, storyKey);
+  if (!shown.length) return null;
+  const several = new Set(shown.map(({ row }) => row.game.id)).size > 1;
   return (
     <section className="today-story" aria-labelledby="today-story-heading">
       <div className="today-group-rule">
-        <h2 id="today-story-heading" className="text-meta font-semibold text-fg-soft">
+        <h2 ref={headingRef} id="today-story-heading" className="text-meta font-semibold text-fg-soft">
           Next in story
         </h2>
         <span aria-hidden />
         <span className="numeral text-caption text-muted">{rows.length}</span>
       </div>
       <div role="list" aria-label="Next in story">
-        {rows.map((row) => (
-          <StoryItemRow key={`${row.game.id}:${row.leaf.ref}`} row={row} several={several} now={now} />
+        {shown.map(({ row, key, leaving }) => (
+          <StoryItemRow
+            key={key}
+            row={row}
+            several={several}
+            now={now}
+            ink={gameInk({ ...row.game, ...colors[row.game.id] }, ground)}
+            leaving={leaving}
+            onMark={(state, from) => {
+              handOffRowFocus(from, '.today-story-tick', headingRef.current);
+              leave(row);
+              markStoryLeaf(row, state);
+            }}
+          />
         ))}
       </div>
     </section>

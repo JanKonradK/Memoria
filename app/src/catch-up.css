@@ -9,33 +9,6 @@
   gap: 20px;
   padding-bottom: 8px;
 }
-.catch-up-header {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
-.catch-up-label {
-  color: var(--color-muted);
-  font-size: var(--text-caption);
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-}
-.catch-up-scope {
-  display: flex;
-}
-
-/* One quiet line, not a card: the stream matters less than what it announced. */
-.catch-up-stream {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 10px 14px;
-  border-radius: var(--radius-ui-lg, 24px);
-  background: var(--color-fill-1);
-}
-
 .catch-up-version + .catch-up-version {
   padding-top: 20px;
   border-top: 1px solid var(--color-line);
@@ -222,28 +195,14 @@
   display: none;
 }
 .catch-up-fold .text-heading {
-  font-size: var(--text-lead, 1.125rem);
-}
-.catch-up-chevron {
-  color: var(--color-muted);
-  font-size: 1.4rem;
-  transition: transform 260ms var(--ease-out, ease);
-}
-.catch-up-fold[open] .catch-up-chevron {
-  transform: rotate(90deg);
+  font-size: var(--text-lead);
 }
 .catch-up-empty {
   padding: 2rem 0.5rem;
   text-align: center;
 }
 @media (hover: hover) {
-  .catch-up-fold > summary:hover .catch-up-chevron,
   .catch-up-spoiler > summary:hover {
     color: var(--color-fg);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .catch-up-chevron {
-    transition: none;
   }
 }

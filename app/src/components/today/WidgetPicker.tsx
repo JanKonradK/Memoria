@@ -2,7 +2,7 @@ import { ALL_TODAY_WIDGETS, useUI, type TodayWidgetId } from '../../ui-store';
 import { useMediaQuery } from '../../hooks';
 import { moveItem } from '../../util';
 import { Popover } from '../primitives';
-import { Btn, Toggle } from '../ui';
+import { Btn, Toggle, Tooltip } from '../ui';
 
 export const WIDGET_CATALOG: Readonly<Record<TodayWidgetId, { title: string; blurb: string }>> = {
   pulse: { title: 'Daily Pulse', blurb: 'Completion ring and per-game daily progress bars' },
@@ -112,7 +112,7 @@ export function WidgetOptions({ heading = true }: { heading?: boolean }) {
   );
 }
 
-/** The widgets control on a wide window: the pinboard's count behind one pill. */
+/** The widgets control on a wide window: a quiet pill, the pinboard behind it. */
 export function WidgetPicker() {
   const pinned = useUI((ui) => ui.todayWidgets);
   return (
@@ -121,25 +121,24 @@ export function WidgetPicker() {
       align="end"
       className="today-widgets-panel"
       trigger={(props) => (
-        <button type="button" className="today-mode today-widgets-btn" {...props}>
-          <svg
-            viewBox="0 0 16 16"
-            aria-hidden
-            className="h-3.5 w-3.5 shrink-0"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="1.5"
-          >
-            <rect x="2" y="2" width="5" height="5" rx="1.2" />
-            <rect x="9" y="2" width="5" height="5" rx="1.2" />
-            <rect x="2" y="9" width="5" height="5" rx="1.2" />
-            <rect x="9" y="9" width="5" height="5" rx="1.2" />
-          </svg>
-          <span>Widgets</span>
-          <span className="today-widgets-count numeral">
-            {pinned.length}/{ALL_TODAY_WIDGETS.length}
-          </span>
-        </button>
+        <Tooltip content={`${pinned.length} of ${ALL_TODAY_WIDGETS.length} shown`}>
+          <button type="button" className="today-mode today-widgets-btn" aria-label="Widgets" {...props}>
+            <svg
+              viewBox="0 0 16 16"
+              aria-hidden
+              className="h-3.5 w-3.5 shrink-0"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.5"
+            >
+              <rect x="2" y="2" width="5" height="5" rx="1.2" />
+              <rect x="9" y="2" width="5" height="5" rx="1.2" />
+              <rect x="2" y="9" width="5" height="5" rx="1.2" />
+              <rect x="9" y="9" width="5" height="5" rx="1.2" />
+            </svg>
+            <span>Widgets</span>
+          </button>
+        </Tooltip>
       )}
     >
       <WidgetOptions />

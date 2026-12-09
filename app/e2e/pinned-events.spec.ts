@@ -51,11 +51,11 @@ test('a pinned event stands out on the calendar in both views and in its strip',
 
   await showTimeline(page);
   await expect(page.locator('[data-event-id="pinned-event"] [data-event-bar]')).toHaveAttribute('data-pinned', 'true');
-  // The pinned bar wears the gold rim; its neighbour keeps its game's ink.
+  // The pinned bar wears the gold outline (box-shadow, zero border shift); its neighbour keeps its game's ink.
   const rimOf = (id: string) =>
-    page.locator(`[data-event-id="${id}"] [data-event-bar]`).evaluate((node) => getComputedStyle(node).borderTopColor);
+    page.locator(`[data-event-id="${id}"] [data-event-bar]`).evaluate((node) => getComputedStyle(node).boxShadow);
   const pinnedRim = await rimOf('pinned-event');
-  expect(pinnedRim).not.toBe('rgba(0, 0, 0, 0)');
+  expect(pinnedRim).not.toBe('none');
   expect(pinnedRim).not.toBe(await rimOf('plain-event'));
   // Scan the settled lanes, not a frame of their entrance animation.
   await page.waitForTimeout(400);
@@ -66,7 +66,8 @@ test('a pinned event stands out on the calendar in both views and in its strip',
   // A pinned chip opens the quick view, where the pin is turned off.
   await strip.getByRole('button').click();
   const peek = page.getByRole('dialog', { name: 'Pinned strip event' });
-  await peek.getByRole('button', { name: 'Pinned', exact: true }).click();
+  await expect(peek.getByRole('button', { name: 'Pin', exact: true })).toHaveAttribute('aria-pressed', 'true');
+  await peek.getByRole('button', { name: 'Pin', exact: true }).click();
   await expect(peek.getByRole('button', { name: 'Pin', exact: true })).toHaveAttribute('aria-pressed', 'false');
   await page.keyboard.press('Escape');
   await expect(page.getByRole('region', { name: 'Pinned events' })).toHaveCount(0);

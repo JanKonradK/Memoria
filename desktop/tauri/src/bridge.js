@@ -133,6 +133,9 @@
         setCompactPin: (pinned) => invoke('window_set_compact_pin', { pinned: pinned === true }),
         getSurface: () => invoke('window_surface'),
         onSurfaceChanged: (listener) => subscribe('memoria:surface-changed', listener, isSurface),
+        // The page has drawn the face numbered `generation`: the window may be seen again.
+        surfacePainted: (generation) =>
+          invoke('surface_painted', { generation: Number.isSafeInteger(generation) ? generation : 0 }),
       }),
       // A game is named by id only. Paths are picked in a native dialog and stay in Rust.
       launch: Object.freeze({

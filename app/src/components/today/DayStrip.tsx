@@ -1,4 +1,4 @@
-import { useId, useMemo, useState, type CSSProperties, type ReactNode } from 'react';
+import { useEffect, useId, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import {
   actBy,
   activePassiveBonuses,
@@ -13,16 +13,20 @@ import type { Derived } from '../../selectors';
 import { useApp } from '../../store';
 import { useUI, type TodayWidgetId } from '../../ui-store';
 import { useMediaQuery } from '../../hooks';
+import { prefersReducedMotion, useFlip } from '../../flip';
+import { duration } from '../../motion';
 import { SEED_EVENTS, SEED_RENAMED } from '../../data/seed-feed';
-import { useCopyCode, useLiveCodes } from '../../codes';
+import { useCopyCode, useLiveCodes, type LiveCode } from '../../codes';
 import { fmtDur, moveItem } from '../../util';
 import { openGame } from '../../workspace-navigation';
 import { CodeClaim, markCodeRedeemed } from '../CodeClaim';
 import { GameLogo } from '../GameLogo';
-import { Pill, ProgressBar, Tick } from '../primitives';
+import { CloseIcon, Pill, ProgressBar, Tick } from '../primitives';
 import { Sheet } from '../Sheet';
 import { Btn, Tooltip } from '../ui';
 import { bonusModifier } from './ActiveNow';
+import { handOffRowFocus, useLeavingRows, usePageArriving } from './leaving';
+import { MoveMenu, type MoveMenuProps } from './MoveMenu';
 import type { StoryRow } from './NextInStory';
 import { gameWithAccount, type StepGame } from './StepRow';
 import { WIDGET_CATALOG } from './WidgetPicker';
@@ -34,6 +38,18 @@ const CLUSTER_MS = 10 * 60_000;
 const FEED = { events: SEED_EVENTS, renamed: SEED_RENAMED };
 const CODE_LINK_CLASS =
   'min-h-8 shrink-0 content-center px-1 text-label font-semibold text-accent-fg underline underline-offset-4';
+const storyKey = (row: StoryRow) => `${row.game.id}:${row.leaf.ref}`;
+const codeKey = (item: LiveCode) => `${item.game.id}:${item.code}`;
+
+/** A widget with nothing in it says so in one mark, not a sentence. */
+function EmptyBody() {
+  return (
+    <p className="today-deck-empty">
+      <span aria-hidden>—</span>
+      <span className="sr-only">None right now</span>
+    </p>
+  );
+}
 
 function clusterMarks(marks: TodayMark[]): TodayMark[] {
   const out: TodayMark[] = [];
@@ -60,13 +76,12 @@ function UnpinBtn({ id }: { id: TodayWidgetId }) {
       type="button"
       className="pin-unpin"
       aria-label={`Hide ${title} widget`}
-      title={`Hide ${title}`}
       onClick={(event) => {
         event.stopPropagation();
         toggle(id);
       }}
     >
-      ×
+      <CloseIcon />
     </button>
   );
 }
@@ -102,6 +117,14 @@ export function DayStrip({
   const stripHeadingId = useId();
   const sheetHeadingId = useId();
   const [expandedId, setExpandedId] = useState<Exclude<TodayWidgetId, 'upcoming'> | null>(null);
+  // The last widget opened, kept while its sheet closes so the title and body leave with it.
+  const [sheetId, setSheetId] = useState<Exclude<TodayWidgetId, 'upcoming'> | null>(null);
+  const expand = (id: Exclude<TodayWidgetId, 'upcoming'>) => {
+    setSheetId(id);
+    setExpandedId(id);
+  };
+  // A checkpoint picked in the sheet waits for the sheet to hand focus back, then jumps.
+  const pendingJump = useRef<TodayMark | null>(null);
   const [dragging, setDragging] = useState<TodayWidgetId | null>(null);
   const [over, setOver] = useState<TodayWidgetId | null>(null);
   const [codeNote, setCodeNote] = useState('');
@@ -118,6 +141,9 @@ export function DayStrip({
   const roster = useMemo(() => [...games.values()], [games]);
   const activeGames = useMemo(() => roster.map((entry) => entry.game), [roster]);
   const liveCodes = useLiveCodes(activeGames, now);
+  // Ticked story parts and redeemed codes stay one short beat as they leave.
+  const storyRows = useLeavingRows(story, storyKey);
+  const codeRows = useLeavingRows(liveCodes, codeKey);
 
   // Per-game daily checklist progress for the Daily Pulse widget.
   const dailyBreakdown = useMemo(() => {
@@ -192,17 +218,22 @@ export function DayStrip({
     return [...bonuses, ...banners];
   }, [events, games, now]);
 
+  // The steps group the checkpoint names, else Within the hour, else the top of the steps.
+  // It never leaves Today: the steps are where a checkpoint is acted on.
   const jumpToCheckpoint = (mark: TodayMark) => {
     const clock = hhmm(mark.at, zone);
     const headings = [...document.querySelectorAll<HTMLElement>('.today-steps-group h2')];
     const target =
       headings.find((el) => el.textContent?.includes(clock)) ??
-      (mark.at - now <= HOUR ? headings.find((el) => el.textContent?.includes('Within the hour')) : undefined);
+      headings.find((el) => el.textContent?.includes('Within the hour'));
+    const behavior: ScrollBehavior = prefersReducedMotion() ? 'auto' : 'smooth';
     if (target) {
-      target.closest('.today-steps-group')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      target.closest('.today-steps-group')?.scrollIntoView({ behavior, block: 'start' });
+      target.focus({ preventScroll: true });
       return;
     }
-    if (mark.gameIds[0]) openGame(mark.gameIds[0]);
+    document.querySelector('.today-steps')?.scrollIntoView({ behavior, block: 'start' });
+    headings[0]?.focus({ preventScroll: true });
   };
 
   const dragProps = (id: TodayWidgetId) => ({
@@ -238,11 +269,28 @@ export function DayStrip({
     },
   });
 
-  if (boardIds.length === 0) return null;
+  // An empty codes widget is noise: it shows only while a code waits to be claimed.
+  const shownIds = boardIds.filter((id) => id !== 'codes' || codeRows.rows.length > 0);
+  const hasBoard = shownIds.length > 0;
+  const boardRef = useFlip<HTMLDivElement>(
+    ':scope > [data-widget]',
+    (node) => node.dataset.widget ?? null,
+    shownIds.join(),
+  );
+  usePageArriving(boardRef);
+  // The board's entrance plays once; a widget shown again later never replays it.
+  const [arrived, setArrived] = useState(false);
+  useEffect(() => {
+    if (arrived || !hasBoard) return;
+    const timer = window.setTimeout(() => setArrived(true), duration[2] * 1000 + 40);
+    return () => window.clearTimeout(timer);
+  }, [arrived, hasBoard]);
+
+  if (!hasBoard && expandedId == null && sheetId == null) return null;
 
   const renderTitle = (id: Exclude<TodayWidgetId, 'upcoming'>, label: string, inSheet: boolean) =>
     phone && !inSheet ? (
-      <button type="button" className="pin-title pin-title-btn" onClick={() => setExpandedId(id)}>
+      <button type="button" className="pin-title pin-title-btn" onClick={() => expand(id)}>
         <span>{label}</span>
         <span className="pin-title-expand" aria-hidden>
           ↗
@@ -252,8 +300,12 @@ export function DayStrip({
       <span className="pin-title">{label}</span>
     );
 
-  const renderWidget = (id: Exclude<TodayWidgetId, 'upcoming'>, inSheet = false): ReactNode => {
-    const drag = phone || inSheet ? {} : dragProps(id);
+  const renderWidget = (
+    id: Exclude<TodayWidgetId, 'upcoming'>,
+    inSheet = false,
+    menu: MoveMenuProps | Record<string, never> = {},
+  ): ReactNode => {
+    const drag = { ...(phone || inSheet ? { 'data-widget': id } : dragProps(id)), ...menu };
     const headingId = inSheet ? sheetHeadingId : stripHeadingId;
     switch (id) {
       case 'pulse':
@@ -318,7 +370,7 @@ export function DayStrip({
                     <GameLogo game={entry.logo} size={22} pulse={false} />
                     <span className="pin-pulse-name">{entry.game.short}</span>
                     <span className="pin-bar" aria-hidden>
-                      <i style={{ transform: `scaleX(${done / total})`, background: entry.ink }} />
+                      <i style={{ transform: `translateX(${(done / total - 1) * 100}%)`, background: entry.ink }} />
                     </span>
                     <span className="pin-pulse-frac numeral">
                       {done}/{total}
@@ -340,7 +392,7 @@ export function DayStrip({
               </div>
             </div>
             {energyRadar.length === 0 ? (
-              <p className="today-deck-empty">Add a game with regenerating energy to track caps here.</p>
+              <EmptyBody />
             ) : (
               <div className="pin-energy-grid">
                 {energyRadar.map(({ entry, resource, known, value, level, full, msLeft }) => (
@@ -364,7 +416,7 @@ export function DayStrip({
                       </span>
                       <span className="pin-energy-bottom">
                         <span className="pin-bar" aria-hidden>
-                          <i style={{ transform: `scaleX(${level})`, background: entry.ink }} />
+                          <i style={{ transform: `translateX(${(level - 1) * 100}%)`, background: entry.ink }} />
                         </span>
                         <span className="pin-energy-val numeral">
                           {known ? value : '—'}/{resource.cap}
@@ -426,8 +478,12 @@ export function DayStrip({
                           type="button"
                           className="today-deck-pill"
                           onClick={() => {
-                            if (inSheet) setExpandedId(null);
-                            jumpToCheckpoint(mark);
+                            if (!inSheet) {
+                              jumpToCheckpoint(mark);
+                              return;
+                            }
+                            pendingJump.current = mark;
+                            setExpandedId(null);
                           }}
                         >
                           <span className="today-deck-pill-top">
@@ -473,7 +529,7 @@ export function DayStrip({
               </div>
             </div>
             {activeFeed.length === 0 ? (
-              <p className="today-deck-empty">No 2× drop events or limited banners active right now.</p>
+              <EmptyBody />
             ) : (
               <ul className="pin-list">
                 {activeFeed.slice(0, inSheet ? activeFeed.length : 5).map((item) => {
@@ -515,17 +571,34 @@ export function DayStrip({
                 {!inSheet && <UnpinBtn id="codes" />}
               </div>
             </div>
-            {liveCodes.length === 0 ? (
-              <p className="today-deck-empty">All live gift codes claimed across your games.</p>
+            {codeRows.rows.length === 0 ? (
+              <EmptyBody />
             ) : (
               <>
                 <ul className="pin-codes-list">
-                  {liveCodes
-                    .slice(0, inSheet ? liveCodes.length : 4)
-                    .map(({ game, key, code, rewards, expiresAt, redeemUrl, customId }) => {
+                  {codeRows.rows
+                    .slice(0, inSheet ? codeRows.rows.length : 4)
+                    .map(({ row: item, key: rowKey, leaving }) => {
+                      const { game, key, code, rewards, expiresAt, redeemUrl, customId } = item;
                       const entry = games.get(game.id);
                       return (
-                        <li key={`${game.id}:${code}`} className="pin-code-row">
+                        <li
+                          key={rowKey}
+                          className="pin-code-row"
+                          data-leave-row
+                          data-leaving={leaving || undefined}
+                          inert={leaving || undefined}
+                          onClickCapture={(event) => {
+                            // Focus moves on before the redeemed row starts to leave.
+                            if (!(event.target as Element).closest('[data-code-done]')) return;
+                            handOffRowFocus(
+                              event.currentTarget,
+                              '[data-code-done]',
+                              event.currentTarget.closest('.pin-widget')?.querySelector<HTMLElement>('.pin-title') ??
+                                null,
+                            );
+                          }}
+                        >
                           {entry && <GameLogo game={entry.logo} size={26} pulse={false} />}
                           <div className="min-w-0 flex-1">
                             <div className="flex items-center gap-1.5">
@@ -552,9 +625,11 @@ export function DayStrip({
                             />
                             <Btn
                               className="shrink-0"
-                              onClick={() =>
-                                markCodeRedeemed(game.id, { code, key, customId }, `Marked ${code} redeemed`)
-                              }
+                              data-code-done
+                              onClick={() => {
+                                codeRows.leave(item);
+                                markCodeRedeemed(game.id, { code, key, customId }, `Marked ${code} redeemed`);
+                              }}
                               aria-label={`Mark ${code} redeemed`}
                             >
                               ✓
@@ -583,20 +658,33 @@ export function DayStrip({
                 {!inSheet && <UnpinBtn id="story" />}
               </div>
             </div>
-            {story.length === 0 ? (
-              <p className="today-deck-empty">All unlocked main story quests complete.</p>
+            {storyRows.rows.length === 0 ? (
+              <EmptyBody />
             ) : (
               <ul className="pin-list">
-                {story.slice(0, inSheet ? story.length : 5).map((row) => {
+                {storyRows.rows.slice(0, inSheet ? storyRows.rows.length : 5).map(({ row, key: rowKey, leaving }) => {
                   const entry = games.get(row.game.id);
                   const left = row.leaf.deadline != null ? row.leaf.deadline - now : null;
                   return (
-                    <li key={`${row.game.id}:${row.leaf.ref}`} className="pin-story-item">
+                    <li
+                      key={rowKey}
+                      className="pin-story-item"
+                      data-leave-row
+                      data-leaving={leaving || undefined}
+                      inert={leaving || undefined}
+                    >
                       <button
                         type="button"
                         className="today-story-tick"
                         aria-label={`Mark ${row.leaf.title} done`}
-                        onClick={() => {
+                        onClick={(event) => {
+                          const widget = event.currentTarget.closest('.pin-widget');
+                          handOffRowFocus(
+                            event.currentTarget.closest('li'),
+                            '.today-story-tick',
+                            widget?.querySelector<HTMLElement>('.pin-title') ?? null,
+                          );
+                          storyRows.leave(row);
                           const undo = useApp.getState().dispatchAction({
                             kind: 'track.mark',
                             gameId: row.game.id,
@@ -610,7 +698,7 @@ export function DayStrip({
                           }
                         }}
                       >
-                        <Tick color={row.game.color} checked={false} checkEnter="auto" />
+                        <Tick color={entry?.ink ?? row.game.color} checked={false} checkEnter="auto" />
                       </button>
                       <button
                         type="button"
@@ -643,16 +731,41 @@ export function DayStrip({
 
   return (
     <>
-      <div className="today-pinboard" style={{ '--pin-count': boardIds.length } as CSSProperties}>
-        {boardIds.map((id) => renderWidget(id, false))}
-      </div>
+      {hasBoard && (
+        <div
+          ref={boardRef}
+          className="today-pinboard"
+          data-arrived={arrived || undefined}
+          style={{ '--pin-count': shownIds.length } as CSSProperties}
+        >
+          {shownIds.map((id) => (
+            <MoveMenu
+              key={id}
+              id={id}
+              label={WIDGET_CATALOG[id].title}
+              order={pinnedAll}
+              shown={shownIds}
+              onOrder={setWidgets}
+            >
+              {(menu) => renderWidget(id, false, menu)}
+            </MoveMenu>
+          ))}
+        </div>
+      )}
       {phone && (
         <Sheet
           open={expandedId != null}
           onClose={() => setExpandedId(null)}
-          title={expandedId ? WIDGET_CATALOG[expandedId].title : ''}
+          title={sheetId ? WIDGET_CATALOG[sheetId].title : ''}
+          onCloseAutoFocus={(event) => {
+            const mark = pendingJump.current;
+            pendingJump.current = null;
+            if (!mark) return;
+            event.preventDefault();
+            jumpToCheckpoint(mark);
+          }}
         >
-          {expandedId && renderWidget(expandedId, true)}
+          {sheetId && renderWidget(sheetId, true)}
         </Sheet>
       )}
     </>

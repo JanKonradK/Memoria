@@ -227,9 +227,18 @@ describe('the quick card', () => {
     const { host } = showCard();
     const pin = screen.getByRole('button', { name: 'Keep on top' });
     expect(pin).toHaveAttribute('aria-pressed', 'true');
+    // The shared thin-stroke caption glyphs, not Segoe icon-font characters: filled while pinned.
+    const pinShape = () => pin.querySelector('svg[aria-hidden="true"] path')!;
+    expect(pinShape()).toHaveAttribute('fill', 'currentColor');
+    expect(screen.getByRole('banner').textContent).not.toMatch(/[-]/);
+    expect(screen.getByRole('button', { name: 'Close quick card' }).querySelector('svg')).toHaveAttribute(
+      'stroke-width',
+      '1.4',
+    );
     fireEvent.click(pin);
     expect(host.setCompactPin).toHaveBeenCalledWith(false);
     expect(pin).toHaveAttribute('aria-pressed', 'false');
+    expect(pinShape()).not.toHaveAttribute('fill');
 
     fireEvent.click(screen.getByRole('button', { name: 'Open in Memoria' }));
     expect(host.exitCompact).toHaveBeenLastCalledWith({ openGameId: 'genshin', toTray: false });

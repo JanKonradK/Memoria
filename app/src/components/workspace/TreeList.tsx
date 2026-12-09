@@ -1,4 +1,5 @@
 import {
+  memo,
   useCallback,
   useEffect,
   useLayoutEffect,
@@ -8,7 +9,9 @@ import {
   type KeyboardEvent,
   type ReactNode,
 } from 'react';
+import { prefersReducedMotion } from '../../flip';
 import { useMediaQuery } from '../../hooks';
+import { cssEasing, duration, easing } from '../../motion';
 import { Chevron, Pill, Row, ROW_MAX_INDENT, Tick } from '../primitives';
 import { useContextMenu, type ContextMenuEntry } from './ContextMenu';
 
@@ -87,7 +90,21 @@ function siblingPositions(rows: readonly TreeListRow[]): Array<{ pos: number; si
 
 const STATUS_CHECKED = { done: 'true', partial: 'mixed', todo: 'false', skipped: 'false' } as const;
 
-function TreeRowItem({
+/** More rows than this changing place at once is a new view, not an expand: they jump. */
+const FLIP_MAX_CHANGED = 40;
+/** New children fade in one after another, the last of them no later than this many steps. */
+const FLIP_MAX_STAGGER = 6;
+
+/** The rows to mount, in order: the window, plus the active row wherever it is, so Tab always has a stop. */
+function mountedIndexes(start: number, end: number, activeIndex: number, count: number): number[] {
+  const out: number[] = [];
+  if (activeIndex < start && activeIndex < count) out.push(activeIndex);
+  for (let index = start; index < end; index += 1) out.push(index);
+  if (activeIndex >= end && activeIndex < count) out.push(activeIndex);
+  return out;
+}
+
+const TreeRowItem = memo(function TreeRowItem({
   row,
   index,
   active,
@@ -117,7 +134,7 @@ function TreeRowItem({
   onOpen?: (row: TreeListRow) => void;
   onToggleExpand: (row: TreeListRow) => void;
   onTick: (row: TreeListRow) => void;
-  onZoom: (ref: string | null) => void;
+  onZoom: (ref: string | null, focusRef?: string) => void;
   onJumpRef?: (ref: string) => void;
 }) {
   const done = row.status === 'done';
@@ -184,7 +201,8 @@ function TreeRowItem({
       aria-expanded={row.hasChildren ? row.expanded : undefined}
       aria-checked={STATUS_CHECKED[row.status]}
       className="ws-tree-item"
-      style={{ height: rowHeight, transform: `translateY(${index * rowHeight}px)` }}
+      // `translate`, not `transform`: an expand's glide animates `transform` on top of the row's place.
+      style={{ height: rowHeight, translate: `0 ${index * rowHeight}px` }}
       indent={row.indent}
       done={done}
       derived={row.derived}
@@ -340,7 +358,7 @@ function TreeRowItem({
       }
     />
   );
-}
+});
 
 /**
  * A long tree as one flat, windowed list: only the rows in view (and ten
@@ -360,6 +378,8 @@ export function TreeList({
   onOpen,
   onJumpRef,
   selectedRef,
+  focusRef,
+  onFocusHandled,
   getRowMenu,
   rowHeight = TREE_ROW_HEIGHT,
   overscan = TREE_OVERSCAN,
@@ -372,11 +392,18 @@ export function TreeList({
   activeNow?: readonly ActiveNowChip[];
   onTick: (row: TreeListRow) => void;
   onToggleExpand: (row: TreeListRow) => void;
-  onZoom: (ref: string | null) => void;
+  /** Zooms to a branch (null: the top). `focusRef` is the row to focus once the new view is drawn. */
+  onZoom: (ref: string | null, focusRef?: string) => void;
   onOpen?: (row: TreeListRow) => void;
   /** Moves to another node (a prerequisite, a related row); the list's own buttons stay out of the tree items. */
   onJumpRef?: (ref: string) => void;
   selectedRef?: string | null;
+  /**
+   * A row to take focus when it is in this list: the zoom root just climbed out
+   * of, focused in the view that replaced it. `onFocusHandled` runs once it is.
+   */
+  focusRef?: string | null;
+  onFocusHandled?: () => void;
   getRowMenu?: (row: TreeListRow) => readonly ContextMenuEntry[] | null;
   rowHeight?: number;
   overscan?: number;
@@ -387,7 +414,6 @@ export function TreeList({
   const phone = useMediaQuery('(max-width: 767px)');
   const effectiveRowHeight = phone ? Math.max(rowHeight, TREE_PHONE_ROW_HEIGHT) : rowHeight;
   const viewportRef = useRef<HTMLDivElement>(null);
-  const [scrollTop, setScrollTop] = useState(0);
   const [measured, setMeasured] = useState(0);
   const [pageRange, setPageRange] = useState<{ start: number; end: number }>(() =>
     treeWindow(rows.length, 0, viewportHeight, effectiveRowHeight, Math.min(overscan, 6)),
@@ -398,14 +424,81 @@ export function TreeList({
   const total = rows.length * effectiveRowHeight;
   const height = Math.min(total, viewportHeight);
   const viewport = measured || height;
-  const desktopRange = treeWindow(rows.length, scrollTop, viewport, effectiveRowHeight, overscan);
-  const rawRange = phone ? pageRange : desktopRange;
+  // Desktop scrolls inside the list: only the window is state, set at most once a frame.
+  const [scrollRange, setScrollRange] = useState<{ start: number; end: number }>(() =>
+    treeWindow(rows.length, 0, viewportHeight, effectiveRowHeight, overscan),
+  );
+  const rawRange = phone ? pageRange : scrollRange;
   const start = Math.min(rawRange.start, rows.length);
   const end = Math.min(rawRange.end, rows.length);
   const activeIndex = Math.max(
     0,
     rows.findIndex((row) => row.ref === activeRef),
   );
+
+  /** The window for where the list is scrolled now; kept as it was when that is the same. */
+  const syncScrollRange = useCallback(() => {
+    const element = viewportRef.current;
+    if (!element) return;
+    const next = treeWindow(rows.length, element.scrollTop, viewport, effectiveRowHeight, overscan);
+    setScrollRange((prev) => (prev.start === next.start && prev.end === next.end ? prev : next));
+  }, [rows.length, viewport, effectiveRowHeight, overscan]);
+  // The rows, the height or the row size changed: the window follows before the frame is drawn.
+  useLayoutEffect(() => {
+    if (!phone) syncScrollRange();
+  }, [phone, syncScrollRange]);
+  // Expand and collapse glide: rows below slide from where they were, new children fade in.
+  // Indexes only, never a layout read: a row's place is its index times the row height.
+  const orderKey = useMemo(() => rows.map((row) => row.ref).join('\n'), [rows]);
+  const crumbKey = breadcrumbs.map((crumb) => crumb.ref ?? '').join('\n');
+  const lastOrder = useRef<{ crumbs: string; index: Map<string, number> } | null>(null);
+  useLayoutEffect(() => {
+    const index = new Map((orderKey ? orderKey.split('\n') : []).map((ref, at) => [ref, at]));
+    const previous = lastOrder.current;
+    lastOrder.current = { crumbs: crumbKey, index };
+    const element = viewportRef.current;
+    // A first draw or another zoom is a new view, not a move.
+    if (!previous || previous.crumbs !== crumbKey || !element || prefersReducedMotion()) return;
+    const moved: { ref: string; dy: number }[] = [];
+    const added: string[] = [];
+    for (const [ref, at] of index) {
+      const was = previous.index.get(ref);
+      if (was === undefined) added.push(ref);
+      else if (was !== at) moved.push({ ref, dy: (was - at) * effectiveRowHeight });
+    }
+    const changed = moved.length + added.length;
+    if (changed === 0 || changed > FLIP_MAX_CHANGED) return;
+    const nodeOf = (ref: string) => element.querySelector<HTMLElement>(`[data-ref="${CSS.escape(ref)}"]`);
+    for (const { ref, dy } of moved) {
+      const node = nodeOf(ref);
+      // jsdom has no Web Animations API; the rows simply land in their places there.
+      if (typeof node?.animate !== 'function') continue;
+      node.animate([{ transform: `translateY(${dy}px)` }, { transform: 'none' }], {
+        duration: duration[3] * 1000,
+        easing: cssEasing(easing.move),
+      });
+    }
+    added.forEach((ref, order) => {
+      const node = nodeOf(ref);
+      if (typeof node?.animate !== 'function') return;
+      node.animate([{ opacity: 0 }, { opacity: 1 }], {
+        duration: duration[2] * 1000,
+        delay: Math.min(order, FLIP_MAX_STAGGER) * duration.stagger * 1000,
+        easing: cssEasing(easing.enter),
+        fill: 'backwards',
+      });
+    });
+  }, [orderKey, crumbKey, effectiveRowHeight]);
+
+  const scrollFrame = useRef(0);
+  useEffect(() => () => cancelAnimationFrame(scrollFrame.current), []);
+  const onScroll = () => {
+    if (scrollFrame.current) return;
+    scrollFrame.current = requestAnimationFrame(() => {
+      scrollFrame.current = 0;
+      syncScrollRange();
+    });
+  };
 
   const computePageRange = useCallback(() => {
     const element = viewportRef.current;
@@ -467,10 +560,39 @@ export function TreeList({
     const rowTop = rect.top + idx * effectiveRowHeight;
     const vh = window.innerHeight || viewportHeight;
     if (rowTop < 80 || rowTop + effectiveRowHeight > vh - 80) {
-      window.scrollTo({ top: Math.max(0, window.scrollY + rowTop - vh / 2) });
+      window.scrollTo({
+        top: Math.max(0, window.scrollY + rowTop - vh / 2),
+        behavior: prefersReducedMotion() ? 'auto' : 'smooth',
+      });
       computePageRange();
     }
   }, [phone, selectedRef, rows, effectiveRowHeight, viewportHeight, computePageRange]);
+
+  // A newly selected row on desktop (a click, a jump, a deep link): scroll the list to it once,
+  // when it changes or first appears, and not again until it changes, so a later scroll stays put.
+  const placedSelection = useRef<string | null>(null);
+  useEffect(() => {
+    if (phone || !selectedRef) {
+      placedSelection.current = null;
+      return;
+    }
+    if (placedSelection.current === selectedRef) return;
+    const idx = rows.findIndex((row) => row.ref === selectedRef);
+    const element = viewportRef.current;
+    if (idx < 0 || !element) return;
+    placedSelection.current = selectedRef;
+    const rowTop = idx * effectiveRowHeight;
+    const top = element.scrollTop;
+    // Written straight to the element: the scroll event's frame derives the window from here.
+    if (rowTop < top || rowTop + effectiveRowHeight > top + viewport)
+      element.scrollTop = Math.max(0, rowTop - viewport / 2);
+    // And the list itself onto the screen, when the row would be off it.
+    const onScreen = element.getBoundingClientRect().top + rowTop - element.scrollTop;
+    if (onScreen < 0 || onScreen + effectiveRowHeight > (window.innerHeight || viewportHeight)) {
+      element.scrollIntoView?.({ block: 'nearest', behavior: prefersReducedMotion() ? 'auto' : 'smooth' });
+    }
+    setActiveRef(selectedRef);
+  }, [phone, selectedRef, rows, effectiveRowHeight, viewport, viewportHeight]);
 
   useEffect(() => {
     if (!focusPending.current) return;
@@ -500,13 +622,32 @@ export function TreeList({
         else if (at + effectiveRowHeight > next + viewport) next = at + effectiveRowHeight - viewport;
         if (next !== element.scrollTop) {
           element.scrollTop = next;
-          setScrollTop(next);
+          syncScrollRange();
         }
       }
     }
     focusPending.current = true;
     setActiveRef(row.ref);
   };
+  const moveToRef = useRef(moveTo);
+  useLayoutEffect(() => {
+    moveToRef.current = moveTo;
+  });
+
+  // Focus handed over from the view this one replaced (the zoom just climbed out of).
+  const handedFocus = useRef<string | null>(null);
+  useEffect(() => {
+    if (!focusRef) {
+      handedFocus.current = null;
+      return;
+    }
+    if (handedFocus.current === focusRef) return;
+    const idx = rows.findIndex((row) => row.ref === focusRef);
+    if (idx < 0) return;
+    handedFocus.current = focusRef;
+    moveToRef.current(idx);
+    onFocusHandled?.();
+  }, [focusRef, rows, onFocusHandled]);
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     const row = rows[activeIndex];
@@ -541,6 +682,11 @@ export function TreeList({
         handled();
         if (row.hasChildren && row.expanded) {
           onToggleExpand(row);
+          break;
+        }
+        // At the top of a zoomed view: climb out one level, and land on the branch just left.
+        if (row.indent === 0 && breadcrumbs.length > 1) {
+          onZoom(breadcrumbs.at(-2)!.ref, breadcrumbs.at(-1)!.ref ?? undefined);
           break;
         }
         for (let index = activeIndex - 1; index >= 0; index -= 1) {
@@ -599,12 +745,12 @@ export function TreeList({
         className="ws-tree-viewport"
         data-page-scroll={phone || undefined}
         style={phone ? undefined : { height }}
-        onScroll={phone ? undefined : (event) => setScrollTop(event.currentTarget.scrollTop)}
+        onScroll={phone ? undefined : onScroll}
         onKeyDown={onKeyDown}
       >
         <div className="ws-tree-space" style={{ height: total }}>
-          {rows.slice(start, end).map((row, offset) => {
-            const index = start + offset;
+          {mountedIndexes(start, end, activeIndex, rows.length).map((index) => {
+            const row = rows[index]!;
             return (
               <TreeRowItem
                 key={row.ref}

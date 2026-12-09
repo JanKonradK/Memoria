@@ -2,7 +2,7 @@
 // The snip window: the frozen screen, and up to eight numbered rectangles the
 // player drags on it. Enter (or the Read button) reads every rectangle in
 // order, or the whole screen when there are none. It may call only
-// screenshot_snip_data, _commit and _cancel (capabilities/snip.json).
+// screenshot_snip_data, _shown, _commit and _cancel (capabilities/snip.json).
 (() => {
   const invoke = (command, args) => {
     const internals = window.__TAURI_INTERNALS__;
@@ -103,6 +103,21 @@
     );
   };
 
+  /** Whether a rectangle in CSS pixels meets the toolbar's. */
+  const meetsBar = (box, rect) =>
+    box.x < rect.right && box.x + box.width > rect.left && box.y < rect.bottom && box.y + box.height > rect.top;
+
+  // A region drawn under the toolbar (a game's HUD is often top centre) sends it to the bottom edge.
+  const dock = () => {
+    const regions = dragging ? [...boxes, dragging] : boxes;
+    const docked = bar.dataset.dock === 'bottom';
+    // Measured at the top, where it would return to, so it never flips back and forth.
+    if (docked) delete bar.dataset.dock;
+    const rect = bar.getBoundingClientRect();
+    if (regions.some((box) => meetsBar(box, rect))) bar.dataset.dock = 'bottom';
+    else if (docked) delete bar.dataset.dock;
+  };
+
   const render = () => {
     const count = boxes.length;
     renderBoxes();
@@ -124,6 +139,7 @@
     } else {
       hint.textContent = HINT;
     }
+    dock();
   };
 
   const cancel = () => {
@@ -272,15 +288,27 @@
 
   render();
 
+  // The frozen screen arrives as raw BMP bytes. The window stays hidden until
+  // the image is decoded, then asks to be shown: no black frame first.
+  let shotUrl = '';
+  window.addEventListener('pagehide', () => {
+    if (shotUrl) URL.revokeObjectURL(shotUrl);
+    shotUrl = '';
+  });
   invoke('screenshot_snip_data')
-    .then((data) => {
-      if (typeof data?.dataUrl !== 'string' || !data.dataUrl.startsWith('data:image/')) throw new Error('No capture');
+    .then(async (data) => {
+      const bytes = data instanceof ArrayBuffer ? data : ArrayBuffer.isView(data) ? data : null;
+      if (!bytes || bytes.byteLength === 0) throw new Error('No capture');
+      if (shotUrl) URL.revokeObjectURL(shotUrl);
+      shotUrl = URL.createObjectURL(new Blob([bytes], { type: 'image/bmp' }));
       const shot = document.createElement('img');
       shot.id = 'shot';
       shot.alt = '';
       shot.draggable = false;
-      shot.src = data.dataUrl;
+      shot.src = shotUrl;
+      await shot.decode();
       body.prepend(shot);
+      await invoke('screenshot_snip_shown');
       window.focus();
     })
     .catch(cancel);

@@ -1,5 +1,5 @@
 import { Activity } from './settings/Activity';
-import { lazy, Suspense, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { detectLocalTz, normalizeState, presetForGame, safeParseAppState } from '@memoria/shared';
 import { useApp } from '../store';
 import { PageBar, PageTitle } from './shell/PageBar';
@@ -187,6 +187,23 @@ export function SettingsPage() {
     titled: split,
   });
   const activeLabel = sections.find((section) => section.key === active)?.label ?? 'Settings';
+  // A push lands on the new page's title; Back lands on the section it left.
+  // Either way a page scrolled past the menu starts again from the top.
+  const layoutRef = useRef<HTMLDivElement>(null);
+  const shown = useRef({ menu, active });
+  useLayoutEffect(() => {
+    const was = shown.current;
+    shown.current = { menu, active };
+    const layout = layoutRef.current;
+    if (!layout || (was.menu === menu && was.active === active)) return;
+    const target = menu
+      ? layout.querySelector<HTMLElement>('.settings-nav-item[aria-current]')
+      : (layout.querySelector<HTMLElement>('.settings-pane-heading h2') ??
+        layout.closest('.settings-page')?.querySelector<HTMLElement>('.page-title h1'));
+    const navTop = layout.getBoundingClientRect().top + window.scrollY;
+    if (window.scrollY > navTop) window.scrollTo({ top: 0 });
+    target?.focus({ preventScroll: true });
+  }, [menu, active]);
   const syncAvailable = deviceSyncAvailable();
 
   return (
@@ -202,7 +219,7 @@ export function SettingsPage() {
         <PageTitle>{split || menu ? 'Settings' : activeLabel}</PageTitle>
       </PageBar>
       <div className="settings-shell">
-        <div className="settings-layout" data-step={split ? undefined : step.way}>
+        <div ref={layoutRef} className="settings-layout" data-step={split ? undefined : step.way}>
           {(split || menu) && (
             <nav className={`settings-nav ${menu ? 'settings-menu' : ''}`} aria-label="Settings sections">
               <ul>
@@ -608,7 +625,7 @@ function SettingsPane({
     >
       {titled ? (
         <div className="settings-pane-heading">
-          <h2 id={`settings-${id}-heading`} className="font-semibold text-fg-soft">
+          <h2 id={`settings-${id}-heading`} tabIndex={-1} className="font-semibold text-fg-soft">
             {title}
           </h2>
           <span aria-hidden />

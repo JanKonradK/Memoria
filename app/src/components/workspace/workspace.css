@@ -28,10 +28,13 @@
 .ws-row[role='treeitem'] {
   cursor: pointer;
 }
-.ws-row[data-activatable]:hover,
-.ws-row[role='button']:hover,
-.ws-row[role='treeitem']:hover {
-  background: var(--color-fill-2);
+/* Hover is a lighter fill than selected (fill-2 + accent bar), and only where a pointer hovers. */
+@media (hover: hover) {
+  .ws-row[data-activatable]:hover,
+  .ws-row[role='button']:hover,
+  .ws-row[role='treeitem']:hover {
+    background: var(--color-fill-1);
+  }
 }
 .ws-row:is([data-activatable], [role='button'], [role='treeitem']):active:not(:has(button:active)) {
   scale: 0.992;
@@ -198,9 +201,12 @@
 .ws-section-action {
   margin-left: auto;
 }
-.ws-section[data-collapsible] > .ws-section-body:not([hidden]),
 .ws-drawer-panel {
   animation: wsReveal var(--dur-2) var(--ease-enter);
+}
+/* Paint stays inside a section only while its body folds or unfolds, never at rest. */
+.ws-section[data-animating] {
+  contain: layout paint;
 }
 @keyframes wsReveal {
   from {
@@ -236,28 +242,43 @@
   flex: 1;
 }
 
-/* Scope chip */
+/* Scope chip: the same box as a ghost Btn beside it — --control-h tall, a
+   full pill, fill-2 at rest, one hairline, fill-3 under the pointer. */
 .ws-scope {
   display: inline-flex;
+  height: var(--control-h);
   min-height: var(--control-h);
   max-width: 16rem;
   align-items: center;
-  gap: 5px;
-  padding: 0 12px;
-  border: 1px solid var(--color-line-edge);
+  gap: 6px;
+  padding: 0 12px 0 14px;
+  border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-full);
-  background: var(--color-fill-1);
+  background: var(--color-fill-2);
   color: var(--color-fg-soft);
   font-size: var(--text-meta);
   font-weight: 600;
+  line-height: 1;
+  white-space: nowrap;
   transition:
     background-color var(--dur-fast) var(--ease-out),
     border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
     scale var(--dur-fast) var(--ease-out);
 }
-.ws-scope:hover,
+/* A chosen game leads with its coin, which carries its own edge. */
+.ws-scope:has(> :first-child:not(.ws-scope-name)) {
+  padding-left: 8px;
+}
+@media (hover: hover) {
+  .ws-scope:hover {
+    background: var(--color-fill-3);
+    color: var(--color-fg);
+  }
+}
 .ws-scope[data-state='open'] {
-  background: var(--color-fill-2);
+  background: var(--color-fill-3);
+  color: var(--color-fg);
 }
 .ws-scope:active {
   scale: 0.97;
@@ -272,6 +293,7 @@
   .ws-scope {
     position: relative;
     isolation: isolate;
+    height: 44px;
     min-height: 44px;
     border-color: transparent;
     background: transparent;
@@ -282,14 +304,13 @@
     inset: 4px 0;
     z-index: -1;
     border-radius: var(--radius-ui-full);
-    border: 1px solid var(--color-line-edge);
-    background: var(--color-fill-1);
-    box-shadow: inset 0 1px 0 var(--rim-hi);
+    border: 1px solid var(--color-line-hairline);
+    background: var(--color-fill-2);
     pointer-events: none;
   }
   .ws-scope[data-state='open']::before,
   .ws-scope:active::before {
-    background: var(--color-fill-2);
+    background: var(--color-fill-3);
   }
 }
 .ws-scope-name {
@@ -406,8 +427,10 @@
   border-radius: var(--radius-ui-sm);
   color: inherit;
 }
-.ws-crumbs button:hover {
-  color: var(--color-fg);
+@media (hover: hover) {
+  .ws-crumbs button:hover {
+    color: var(--color-fg);
+  }
 }
 .ws-crumbs [aria-current] {
   color: var(--color-fg);
@@ -614,12 +637,12 @@
   left: 0;
   z-index: 40;
   min-width: 14rem;
-  padding: 10px 12px;
+  padding: 14px 16px;
   border-radius: var(--radius-ui-lg);
   background: var(--color-popover);
   box-shadow:
     var(--shadow-float),
-    0 0 0 1px var(--color-line-strong);
+    0 0 0 1px var(--color-line-edge);
   color: var(--color-fg-soft);
   font-size: var(--text-meta);
 }
@@ -711,8 +734,10 @@
   border-radius: var(--radius-ui-full);
   box-shadow: inset 0 0 0 1px var(--color-fill-3);
 }
-.ws-swatch-dot:hover {
-  border-color: var(--color-line-edge);
+@media (hover: hover) {
+  .ws-swatch-dot:hover {
+    border-color: var(--color-line-edge);
+  }
 }
 .ws-swatch-dot[data-state='on'] {
   border-color: var(--color-fg);
@@ -739,38 +764,26 @@
   flex-direction: column;
   gap: 8px;
 }
-.ws-palette-field {
-  position: relative;
-  display: flex;
-  align-items: center;
-}
-.ws-palette-icon {
-  position: absolute;
-  left: 12px;
-  pointer-events: none;
-  color: var(--color-muted);
-}
-.ws-palette-input {
-  width: 100%;
-  height: var(--control-h);
-  padding: 0 12px 0 36px;
-  border: 1px solid var(--color-line-strong);
-  border-radius: var(--radius-ui-md);
-  background: var(--color-surface-1);
-  color: var(--color-fg);
-  font-size: var(--text-body);
-}
-.ws-palette-input:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
-}
 .ws-palette-list {
   display: flex;
   max-height: min(60vh, 28rem);
   flex-direction: column;
-  gap: 2px;
+  gap: 6px;
   overflow-y: auto;
   overscroll-behavior: contain;
+}
+/* One group: its name, then its rows. */
+.ws-palette-section,
+.ws-palette-options {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.ws-palette-heading {
+  padding: 4px 10px 0;
+  color: var(--color-muted);
+  font-size: var(--text-caption);
+  font-weight: 600;
 }
 .ws-palette-option,
 .ws-palette-empty {
@@ -811,11 +824,6 @@
   color: var(--color-muted);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.ws-palette-group {
-  margin-left: auto;
-  color: var(--color-muted);
-  font-size: var(--text-caption);
 }
 .ws-palette-empty {
   color: var(--color-muted);
@@ -878,15 +886,14 @@
     min-height: 44px;
   }
 }
-@media (hover: hover) {
-  .ws-context-item:hover:not(:disabled) {
-    background: var(--color-fill-2);
-    color: var(--color-fg);
-  }
-}
-.ws-context-item:focus-visible {
+/* The pointer moves focus with it, so the focused item is the one highlighted;
+   only a keyboard's focus also draws the ring. */
+.ws-context-item:focus {
   background: var(--color-fill-2);
   color: var(--color-fg);
+  outline: none;
+}
+.ws-context-item:focus-visible {
   outline: var(--focus-ring-width) solid var(--focus-ring-color);
   outline-offset: -2px;
 }
@@ -900,12 +907,9 @@
 .ws-context-item[data-tone='danger'] {
   color: var(--color-danger-fg);
 }
-@media (hover: hover) {
-  .ws-context-item[data-tone='danger']:hover:not(:disabled),
-  .ws-context-item[data-tone='danger']:focus-visible {
-    background: color-mix(in srgb, var(--color-danger) 14%, transparent);
-    color: var(--color-danger-fg);
-  }
+.ws-context-item[data-tone='danger']:focus {
+  background: color-mix(in srgb, var(--color-danger) 14%, transparent);
+  color: var(--color-danger-fg);
 }
 .ws-context-check {
   width: 14px;
@@ -935,6 +939,24 @@
   background: var(--color-line-hairline);
 }
 
+/* Achievements run to thousands of rows: the ones off screen skip layout and paint. */
+.ws-ach-row {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 36px;
+}
+/* Paint containment would clip a row's open popover. */
+.ws-ach-row:has([aria-expanded='true']) {
+  content-visibility: visible;
+}
+@media (pointer: coarse) {
+  .ws-ach-row {
+    contain-intrinsic-size: auto 44px;
+  }
+}
+.ws-ach-more {
+  margin: 4px 0 0 8px;
+}
+
 /* Tactile hold cue on touch long-press and repeating steppers */
 [data-holdable] {
   -webkit-touch-callout: none;
@@ -956,7 +978,8 @@
   background: var(--color-accent);
   transform-origin: left;
   pointer-events: none;
-  animation: wsHoldProgress 310ms linear forwards;
+  /* hold.ts sets --hold-progress to the hold's own length, so the bar fills as the hold lands. */
+  animation: wsHoldProgress var(--hold-progress, var(--dur-4)) linear forwards;
 }
 .rail-game[data-holding] {
   background: var(--color-fill-2);
@@ -976,6 +999,15 @@
   box-shadow: inset 0 0 0 1.5px var(--color-accent);
   scale: 0.94;
 }
+/* The squeeze rides the motion ladder, with the step's own fades kept. */
+.energy-step[data-holding] {
+  transition:
+    width var(--dur-fast) var(--ease-out),
+    opacity var(--dur-fast) var(--ease-out),
+    background-color var(--dur-fast) var(--ease-out),
+    box-shadow var(--dur-fast) var(--ease-out),
+    scale var(--dur-1) var(--ease-enter);
+}
 @keyframes wsHoldProgress {
   from {
     opacity: 0.55;
@@ -993,7 +1025,6 @@
   .ws-context-item {
     transition: none;
   }
-  .ws-section[data-collapsible] > .ws-section-body:not([hidden]),
   .ws-drawer-panel {
     animation: none;
   }

@@ -49,6 +49,7 @@ test("browser Back and Forward use the same workspace and focus path as the rail
   await today.click();
   await expect(card).toBeFocused();
   await expect(today).toHaveAttribute('aria-keyshortcuts', key);
+  await expect.poll(() => page.evaluate(() => history.state.memoriaWorkspace)).toBeNull();
   await page.goForward();
   await expect(heading).toBeFocused();
   await page.keyboard.press('Alt+ArrowLeft');

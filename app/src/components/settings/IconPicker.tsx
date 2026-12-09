@@ -123,6 +123,13 @@ export function GameIconsRow() {
               const style = choice.style ?? logoStyle;
               const portraits = portraitsForGame(game.presetKey);
               const activePortrait = choice.portrait ?? portraits[0]?.id;
+              const choose = (id: string) =>
+                setGameIcon(key, { ...choice, portrait: id === portraits[0]?.id ? undefined : id });
+              // One tab stop, on the chosen portrait; arrows move the choice like any radio group.
+              const stop = Math.max(
+                0,
+                portraits.findIndex((entry) => entry.id === activePortrait),
+              );
               return (
                 <li key={key} className="game-icon-row">
                   <GameLogo game={game} size={40} />
@@ -155,8 +162,19 @@ export function GameIconsRow() {
                     />
                   )}
                   {style === 'coin' && portraits.length > 0 && (
-                    <div className="portrait-picker" role="radiogroup" aria-label={`${game.name} character icon`}>
-                      {portraits.map((entry) => {
+                    <div
+                      className="portrait-picker"
+                      role="radiogroup"
+                      aria-label={`${game.name} character icon`}
+                      onKeyDown={(event) => {
+                        const next = radioKeyTarget(event.key, stop, portraits.length);
+                        if (next < 0) return;
+                        event.preventDefault();
+                        choose(portraits[next]!.id);
+                        event.currentTarget.querySelectorAll<HTMLElement>('[role="radio"]')[next]?.focus();
+                      }}
+                    >
+                      {portraits.map((entry, index) => {
                         const selected = activePortrait === entry.id;
                         return (
                           <Tooltip key={entry.id} content={entry.name}>
@@ -165,14 +183,10 @@ export function GameIconsRow() {
                               role="radio"
                               aria-checked={selected}
                               aria-label={`${game.name}: ${entry.name}`}
+                              tabIndex={index === stop ? 0 : -1}
                               className="portrait-choice"
                               data-selected={selected || undefined}
-                              onClick={() =>
-                                setGameIcon(key, {
-                                  ...choice,
-                                  portrait: entry.id === portraits[0]?.id ? undefined : entry.id,
-                                })
-                              }
+                              onClick={() => choose(entry.id)}
                             >
                               <GameLogo game={game} size={34} variant="coin" portrait={entry.id} />
                             </button>
@@ -189,6 +203,15 @@ export function GameIconsRow() {
       )}
     </>
   );
+}
+
+/** Where an arrow, Home or End key moves a radio group's choice, or -1 for any other key. */
+const RADIO_STEP: Record<string, number | undefined> = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 };
+function radioKeyTarget(key: string, index: number, count: number): number {
+  if (key === 'Home') return 0;
+  if (key === 'End') return count - 1;
+  const step = RADIO_STEP[key];
+  return step === undefined ? -1 : (index + step + count) % count;
 }
 
 function GlyphPicker({ game, value, onChange }: { game: Game; value: GlyphId; onChange: (glyph: GlyphId) => void }) {

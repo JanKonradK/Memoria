@@ -62,6 +62,8 @@
   }
   @media (pointer: coarse), (prefers-reduced-transparency: reduce) {
     :scope {
+      --dock-blur: none;
+      --look-bar-blur: none;
       --dock-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
       --rail-fill: color-mix(in oklch, var(--color-surface-1) 84%, transparent);
       --look-bar-bg: color-mix(in oklch, var(--color-surface-0) 84%, transparent);

@@ -39,7 +39,7 @@ function Coin({ game, size = 32 }: { game: Sample; size?: number }) {
 function Meter({ value, ink, full = false }: { value: number; ink: string; full?: boolean }) {
   return (
     <span className="guide-meter" data-full={full || undefined} aria-hidden>
-      <i style={{ transform: `scaleX(${value})`, background: ink }} />
+      <i style={{ transform: `translateX(${(value - 1) * 100}%)`, background: ink }} />
     </span>
   );
 }
@@ -213,6 +213,14 @@ export function Guide({ open }: { open: boolean }) {
   const cards = cardsFor(touch);
   const [at, setAt] = useState(0);
   const dots = useRef<(HTMLButtonElement | null)[]>([]);
+  const nextRef = useRef<HTMLButtonElement>(null);
+  // Back on the second card removes itself; focus goes to Next rather than the page.
+  const [backedToStart, setBackedToStart] = useState(false);
+  useEffect(() => {
+    if (!backedToStart) return;
+    setBackedToStart(false);
+    nextRef.current?.focus({ preventScroll: true });
+  }, [backedToStart]);
   const card = cards[at]!;
   const Demo = card.demo;
   const last = at === cards.length - 1;
@@ -263,25 +271,34 @@ export function Guide({ open }: { open: boolean }) {
               />
             ))}
           </div>
-          {at > 0 && <Btn onClick={() => setAt(at - 1)}>Back</Btn>}
-          <Btn kind="primary" onClick={() => (last ? closeSheet() : setAt(at + 1))}>
+          {at > 0 && (
+            <Btn
+              onClick={() => {
+                setAt(at - 1);
+                if (at - 1 === 0) setBackedToStart(true);
+              }}
+            >
+              Back
+            </Btn>
+          )}
+          <Btn ref={nextRef} kind="primary" onClick={() => (last ? closeSheet() : setAt(at + 1))}>
             {last ? 'Done' : 'Next'}
           </Btn>
         </div>
       }
     >
-      <section
-        className="guide-card"
-        role="tabpanel"
-        id={PANEL_ID}
-        aria-labelledby={`guide-tab-${at}`}
-        aria-live="polite"
-      >
-        <div className="guide-stage" key={at}>
-          <Demo />
+      <section className="guide-card" role="tabpanel" id={PANEL_ID} aria-labelledby={`guide-tab-${at}`}>
+        {/* Only the words are announced; the miniature is decoration. */}
+        <p className="sr-only" aria-live="polite">
+          {card.title}. {card.line}
+        </p>
+        <div className="guide-slide" key={at}>
+          <div className="guide-stage" aria-hidden>
+            <Demo />
+          </div>
+          <h2 className="guide-title">{card.title}</h2>
+          <p className="guide-line">{card.line}</p>
         </div>
-        <h2 className="guide-title">{card.title}</h2>
-        <p className="guide-line">{card.line}</p>
         {last && !touch && (
           <Btn className="mt-2" onClick={() => openSheet({ kind: 'shortcuts' })}>
             Keyboard shortcuts

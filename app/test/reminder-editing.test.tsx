@@ -93,11 +93,13 @@ it('keeps a new reminder time fixed when home timezone changes and uses the new 
   useApp.setState({ state: { ...state, settings: { ...state.settings, localTz: 'Etc/UTC' } } });
   const { rerender } = render(<ReminderSheet open />);
   fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Fixed reminder time' } });
-  fireEvent.change(screen.getByLabelText('When'), { target: { value: '2026-10-07T10:00' } });
+  // Well ahead of the clock, so the time is still to come whenever this runs.
+  const year = new Date().getUTCFullYear() + 1;
+  fireEvent.change(screen.getByLabelText('When'), { target: { value: `${year}-10-07T10:00` } });
   act(() => useApp.getState().updateSettings({ localTz: 'Asia/Tokyo' }));
   expect(screen.getByText('Times in Etc/UTC')).toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Add reminder', exact: true }));
-  expect(useApp.getState().state.reminders[0]?.at).toBe(Date.UTC(2026, 9, 7, 10));
+  expect(useApp.getState().state.reminders[0]?.at).toBe(Date.UTC(year, 9, 7, 10));
 
   rerender(<ReminderSheet open={false} />);
   rerender(<ReminderSheet open />);
@@ -142,4 +144,40 @@ it('asks in the app before Cancel throws away an edited reminder', async () => {
   fireEvent.click(within(question).getByRole('button', { name: 'Discard' }));
   await waitFor(() => expect(screen.getByLabelText('Reminder message')).toHaveValue(''));
   expect(useApp.getState().state.reminders[0]?.message).toBe('Claim rewards');
+});
+
+it('refuses a one-off time that has passed, but starts a repeating one at its next turn', () => {
+  const state = emptyState();
+  useApp.setState({ state: { ...state, settings: { ...state.settings, localTz: 'Etc/UTC' } } });
+  render(<ReminderSheet open />);
+  fireEvent.change(screen.getByLabelText('Message'), { target: { value: 'Daily login' } });
+  const past = Date.now() - 2 * 86_400_000 - 3_600_000;
+  const pastText = new Date(past).toISOString().slice(0, 16);
+  fireEvent.change(screen.getByLabelText('When'), { target: { value: pastText } });
+  expect(screen.getByLabelText('When')).toHaveAccessibleDescription('That time has passed.');
+  expect(screen.getByRole('button', { name: 'Add reminder', exact: true })).toBeDisabled();
+
+  fireEvent.keyDown(screen.getByRole('combobox', { name: 'Repeat' }), { key: 'Enter' });
+  fireEvent.click(screen.getByRole('option', { name: 'Every day' }));
+  expect(screen.queryByText('That time has passed.')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Add reminder', exact: true }));
+  const saved = useApp.getState().state.reminders[0]!;
+  expect(saved.repeatDays).toBe(1);
+  // Rolled forward in whole days: still on the same minute of the day, and in the next 24 hours.
+  expect(saved.at).toBeGreaterThan(Date.now());
+  expect(saved.at - Date.now()).toBeLessThanOrEqual(86_400_000);
+  expect((saved.at - Date.parse(`${pastText}Z`)) % 86_400_000).toBe(0);
+});
+
+it('sets the time from the quick choices, in the sheet zone', () => {
+  const state = emptyState();
+  useApp.setState({ state: { ...state, settings: { ...state.settings, localTz: 'Etc/UTC' } } });
+  render(<ReminderSheet open />);
+  const quick = screen.getByRole('group', { name: 'Quick times' });
+  fireEvent.click(within(quick).getByRole('button', { name: 'Tomorrow at 09:00' }));
+  const tomorrow = new Date(Date.now() + 86_400_000).toISOString().slice(0, 10);
+  expect(screen.getByLabelText('When')).toHaveValue(`${tomorrow}T09:00`);
+  fireEvent.click(within(quick).getByRole('button', { name: 'In three hours' }));
+  const when = Date.parse(`${(screen.getByLabelText('When') as HTMLInputElement).value}Z`);
+  expect(Math.abs(when - (Date.now() + 3 * 3_600_000))).toBeLessThan(60_000);
 });

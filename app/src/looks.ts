@@ -59,12 +59,7 @@ const PARTS: Record<Exclude<LookId, 'classic'>, () => Promise<unknown>> = {
       import('@fontsource/space-mono/latin-700.css'),
     ]),
   hud: () => import('./looks/hud.css'),
-  clean: () =>
-    Promise.all([
-      import('./looks/clean.css'),
-      import('@fontsource/dm-sans/700.css'),
-      import('@fontsource/dm-sans/800.css'),
-    ]),
+  clean: () => import('./looks/clean.css'),
   glass: () => import('./looks/glass.css'),
   arcade: () =>
     Promise.all([

@@ -17,7 +17,7 @@ import { useGround } from '../../theme';
 import { useAchievementCatalogs, type LoadedAchievementCatalog } from '../../data/achievement-catalogs';
 import { useQuestCatalogs } from '../../data/quest-catalogs';
 import { Meter, Pill, Popover, Row, Section, Tick, Toolbar } from '../primitives';
-import { Btn, Select } from '../ui';
+import { Btn, SearchInput, Select } from '../ui';
 import { gameAccountTag, rosterGames, useIdentityColors } from '../roster';
 import { useContextMenu, type ContextMenuEntry } from './ContextMenu';
 import '../backlog.css';
@@ -32,6 +32,8 @@ export interface AchievementsViewProps {
 }
 
 const ALL = 'all';
+/** A category draws this many rows at first; the rest wait behind "Show N more". */
+const ROW_CAP = 60;
 
 const fold = (value: string) =>
   value
@@ -99,6 +101,8 @@ export function AchievementsView({ games, scopedGame, onOpenImport }: Achievemen
   const [hideDone, setHideDone] = useState(false);
   const [category, setCategory] = useState(ALL);
   const [opened, setOpened] = useState<Record<string, boolean>>({});
+  /** How many rows each category draws, past the first ROW_CAP. */
+  const [limits, setLimits] = useState<Record<string, number>>({});
 
   const categoryNames = useMemo(() => {
     const names = new Set<string>();
@@ -153,9 +157,8 @@ export function AchievementsView({ games, scopedGame, onOpenImport }: Achievemen
       <Toolbar
         label="Achievements"
         leading={
-          <input
-            type="search"
-            className="backlog-search"
+          <SearchInput
+            containerClassName="backlog-search"
             placeholder="Search achievements"
             aria-label="Search achievements"
             value={query}
@@ -164,14 +167,15 @@ export function AchievementsView({ games, scopedGame, onOpenImport }: Achievemen
         }
         filters={
           <>
-            <button
-              type="button"
-              className="backlog-toggle"
+            <Btn
+              kind="quiet"
+              size="md"
+              className="backlog-filter"
               aria-pressed={hideDone}
               onClick={() => setHideDone((value) => !value)}
             >
               Hide done
-            </button>
+            </Btn>
             {categoryNames.length > 1 && (
               <Select
                 aria-label="Category"
@@ -236,6 +240,8 @@ export function AchievementsView({ games, scopedGame, onOpenImport }: Achievemen
                 {categories.map((group) => {
                   const key = `${game.id}\n${group.name}`;
                   const open = opened[key] ?? filtering;
+                  const limit = limits[key] ?? ROW_CAP;
+                  const rest = group.rows.length - limit;
                   return (
                     <Section
                       key={key}
@@ -251,7 +257,19 @@ export function AchievementsView({ games, scopedGame, onOpenImport }: Achievemen
                       }
                     >
                       {open &&
-                        group.rows.map((row) => <AchievementRow key={row.ach.id} game={game} row={row} color={ink} />)}
+                        group.rows
+                          .slice(0, limit)
+                          .map((row) => <AchievementRow key={row.ach.id} game={game} row={row} color={ink} />)}
+                      {open && rest > 0 && (
+                        <Btn
+                          kind="quiet"
+                          size="sm"
+                          className="ws-ach-more"
+                          onClick={() => setLimits((current) => ({ ...current, [key]: limit + ROW_CAP }))}
+                        >
+                          Show {Math.min(rest, ROW_CAP)} more
+                        </Btn>
+                      )}
                     </Section>
                   );
                 })}
@@ -270,7 +288,34 @@ function AchievementRow({ game, row, color }: { game: Game; row: ShownAchievemen
   const done = status === 'done';
   const [open, setOpen] = useState(false);
   const quest = via ?? 'its quest';
-  const meta = [ach.ver ? `v${ach.ver}` : null, ach.tip].filter(Boolean).join(' · ');
+  // Facts read as the second line; Hidden and the reward are facts, not flags.
+  const facts = [
+    ach.ver ? `v${ach.ver}` : null,
+    ach.tip,
+    ach.hidden ? 'Hidden' : null,
+    ach.reward ? `+${ach.reward}` : null,
+  ].filter((fact): fact is string => Boolean(fact));
+  const meta = facts.length
+    ? facts.map((fact, index) => (
+        <span key={fact}>
+          {index > 0 && ' · '}
+          <span>{fact}</span>
+        </span>
+      ))
+    : undefined;
+  // One pill at most, the most pressing: missable, then a mark of its own, then where it came from.
+  const pill =
+    ach.grant === 'action' ? (
+      <span className="ws-tree-missable" data-missable>
+        <Pill variant="warn">★ missable</Pill>
+      </span>
+    ) : status === 'skipped' ? (
+      <Pill variant="muted">Skipped</Pill>
+    ) : status === 'partial' ? (
+      <Pill variant="muted">Partly</Pill>
+    ) : derived ? (
+      <Pill>via {via ?? 'quest'}</Pill>
+    ) : null;
   const act = (run: () => void) => () => {
     setOpen(false);
     run();
@@ -309,9 +354,11 @@ function AchievementRow({ game, row, color }: { game: Game; row: ShownAchievemen
   return (
     <Row
       density="compact"
+      className="ws-ach-row"
       done={done}
       derived={derived}
       data-ach={ach.id}
+      data-status={status ?? 'todo'}
       {...menu}
       leading={
         derived ? (
@@ -354,26 +401,13 @@ function AchievementRow({ game, row, color }: { game: Game; row: ShownAchievemen
             className="backlog-tick"
             onClick={() => markAchievement(game, ach, done ? null : 'done')}
           >
-            <Tick color={color} checked={done} checkEnter="auto" />
+            <Tick color={color} checked={done} fraction={status === 'partial' ? 0.5 : undefined} checkEnter="auto" />
           </button>
         )
       }
       title={ach.title}
-      meta={meta || undefined}
-      trailing={
-        <>
-          {ach.grant === 'action' && (
-            <span className="ws-tree-missable" data-missable>
-              <Pill variant="warn">★ missable</Pill>
-            </span>
-          )}
-          {status === 'skipped' && <Pill variant="muted">Skipped</Pill>}
-          {status === 'partial' && <Pill variant="muted">Partly</Pill>}
-          {derived && <Pill>via {via ?? 'quest'}</Pill>}
-          {ach.hidden && <Pill variant="muted">Hidden</Pill>}
-          {ach.reward ? <Pill>+{ach.reward}</Pill> : null}
-        </>
-      }
+      meta={meta}
+      trailing={pill ?? undefined}
     />
   );
 }

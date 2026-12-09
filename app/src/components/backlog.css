@@ -26,10 +26,13 @@
   min-width: 0;
 }
 
-/* The peek stays beside the list while it scrolls. */
+/* The peek stays beside the list while it scrolls, and scrolls itself when taller than the screen. */
 .backlog-peek {
   position: sticky;
   top: calc(var(--app-bar-h, 0px) + 8px);
+  max-height: calc(100dvh - var(--app-bar-h, 0px) - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 12px;
   border: 1px solid var(--color-line-hairline);
   border-radius: var(--radius-ui-lg);
@@ -69,50 +72,91 @@
   white-space: pre-wrap;
 }
 
+/* The desktop toolbar is one height: search, the two filters and the trophy select all sit at --control-h. */
 .backlog-search {
   width: min(220px, 40vw);
-  height: var(--control-h-sm);
-  padding: 0 10px;
-  border: 1px solid var(--color-line-hairline);
-  border-radius: var(--radius-ui-full);
-  background: var(--color-surface-1);
-  color: var(--color-fg);
-  font-size: var(--text-meta);
 }
-.backlog-search:focus-visible,
-.backlog-toggle:focus-visible,
-.backlog-tick:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
+.backlog-ach-select {
+  width: 8.5rem;
+  flex: none;
 }
-
-.backlog-toggle {
-  height: var(--control-h-sm);
-  padding: 0 10px;
-  border-radius: var(--radius-ui-full);
-  color: var(--color-muted);
-  font-size: var(--text-meta);
+/* Hide done / New this patch: quiet buttons that hold a fill while on. */
+.backlog-filter {
   white-space: nowrap;
-  transition:
-    background-color var(--dur-fast) var(--ease-out),
-    color var(--dur-fast) var(--ease-out),
-    scale var(--dur-fast) var(--ease-out);
 }
-.backlog-toggle:hover {
-  background: var(--color-fill-2);
-  color: var(--color-fg-soft);
-}
-.backlog-toggle:active {
-  scale: 0.97;
-}
-.backlog-toggle[aria-pressed='true'] {
+.backlog-filter[aria-pressed='true'] {
   background: var(--color-fill-2);
   color: var(--color-fg);
+}
+@media (hover: hover) {
+  .backlog-filter[aria-pressed='true']:hover {
+    background: var(--color-fill-3);
+  }
 }
 
 .backlog-tick {
   display: inline-flex;
   border-radius: var(--radius-ui-sm);
+}
+/* A finger gets a 44px target; the negative margin keeps the row where it was. */
+@media (pointer: coarse) {
+  .backlog-tick {
+    min-width: 44px;
+    min-height: 44px;
+    align-items: center;
+    justify-content: center;
+    margin-inline: -12px;
+  }
+}
+
+/* Ticked on a deadline list: the check lands, then the row slides out. */
+.backlog-deadline[data-leaving] {
+  opacity: 0;
+  translate: 8px 0;
+  transition:
+    opacity var(--dur-2) var(--ease-exit) var(--dur-1),
+    translate var(--dur-2) var(--ease-exit) var(--dur-1);
+}
+.backlog-deadlines:focus {
+  outline: none;
+}
+
+/* A view slides in from the side of its tab. */
+.backlog-body {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+.backlog-body[data-direction='1'] {
+  animation: pageEnterForward var(--dur-3) var(--ease-enter);
+}
+.backlog-body[data-direction='-1'] {
+  animation: pageEnterBack var(--dur-3) var(--ease-enter);
+}
+
+/* Achievements loading: three quiet rows where the list will be. */
+.backlog-skeleton {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  animation: wsReveal var(--dur-2) var(--ease-enter);
+}
+.backlog-skeleton > span {
+  height: 36px;
+  border-radius: var(--radius-ui-md);
+  background: var(--color-fill-1);
+}
+
+/* Search and filters left nothing: say so, and offer the way back. */
+.backlog-nomatch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 8px;
+  color: var(--color-muted);
+  font-size: var(--text-meta);
 }
 
 .backlog-empty {
@@ -139,11 +183,13 @@
   flex-direction: column;
   gap: 2px;
 }
-.backlog-add-options .backlog-toggle {
+.backlog-add-option {
+  display: block;
   width: 100%;
   overflow: hidden;
   text-align: start;
   text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .backlog-peek-links {
   display: flex;
@@ -207,33 +253,8 @@
   font-size: var(--text-meta);
 }
 .backlog-select {
-  appearance: none;
   max-width: 100%;
   min-width: 0;
-  padding-right: 26px;
-  border: 1px solid var(--color-line-edge);
-  background-color: var(--color-surface-1);
-  background-image:
-    linear-gradient(45deg, transparent 50%, var(--color-muted) 50%),
-    linear-gradient(135deg, var(--color-muted) 50%, transparent 50%);
-  background-position:
-    calc(100% - 14px) 50%,
-    calc(100% - 9px) 50%;
-  background-repeat: no-repeat;
-  background-size:
-    5px 5px,
-    5px 5px;
-  color: var(--color-fg);
-  cursor: pointer;
-  text-overflow: ellipsis;
-}
-.backlog-select option {
-  background: var(--color-popover);
-  color: var(--color-fg);
-}
-.backlog-select:focus-visible {
-  outline: var(--focus-ring-width) solid var(--focus-ring-color);
-  outline-offset: 2px;
 }
 
 .backlog-start {
@@ -257,6 +278,7 @@
 }
 .backlog-start-pick .backlog-select {
   flex: 1 1 12rem;
+  width: auto;
 }
 
 /* Compact phone toolbar and collapsed first-run banner so rows start above the fold. */
@@ -267,9 +289,10 @@
   min-width: 0;
 }
 .backlog-phone-search {
-  width: auto;
   flex: 1 1 0;
   min-width: 0;
+}
+.backlog-phone-search input {
   min-height: 44px;
 }
 .backlog-phone-filter-btn {
@@ -298,14 +321,12 @@
   flex-wrap: wrap;
   gap: 8px;
 }
-.backlog-filter-sheet .backlog-toggle {
-  min-height: 44px;
-  padding: 0 14px;
-  border: 1px solid var(--color-line-edge);
+.backlog-filter-sheet .backlog-catchup-step {
+  align-items: stretch;
 }
-.backlog-filter-sheet .backlog-select {
-  width: 100%;
+.backlog-filter-sheet .backlog-filter {
   min-height: 44px;
+  padding-inline: 14px;
 }
 .backlog-game > .ws-section-head .ws-section-title {
   color: var(--color-fg);
@@ -344,13 +365,13 @@
 @media (prefers-reduced-motion: reduce) {
   .backlog-peek-body,
   .backlog-prompt,
-  .backlog-start {
+  .backlog-start,
+  .backlog-body[data-direction],
+  .backlog-skeleton {
     animation: none;
   }
-  .backlog-toggle {
+  .backlog-deadline[data-leaving] {
+    translate: none;
     transition: none;
-  }
-  .backlog-toggle:active {
-    scale: none;
   }
 }

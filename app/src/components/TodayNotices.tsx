@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { missingPresetTasks } from '@memoria/shared';
 import '../surfaces.css';
 import { useApp } from '../store';
@@ -12,6 +12,8 @@ import {
   useNotifications,
 } from '../notifications';
 import { setPresence, usePresence } from '../presence';
+import { Reveal } from './primitives';
+import { handOffNoticeFocus } from './today/leaving';
 
 const PRESET_GAP_KEY = 'memoria-preset-gap-dismissed';
 /** The key this counter shipped under before the rename. */
@@ -105,7 +107,20 @@ function useReminderProblem(): ReminderProblem | null {
 }
 
 function readDismissedGap(): number {
-  return Number(localStorage.getItem(PRESET_GAP_KEY) ?? localStorage.getItem(LEGACY_PRESET_GAP_KEY) ?? '0');
+  try {
+    return Number(localStorage.getItem(PRESET_GAP_KEY) ?? localStorage.getItem(LEGACY_PRESET_GAP_KEY) ?? '0') || 0;
+  } catch {
+    return 0;
+  }
+}
+
+/** Remembers a dismissal on this device; without storage the notice simply returns next launch. */
+function remember(key: string, value: string): void {
+  try {
+    localStorage.setItem(key, value);
+  } catch {
+    // Storage blocked or full: the dismissal holds for this session only.
+  }
 }
 
 /**
@@ -114,6 +129,9 @@ function readDismissedGap(): number {
  *
  * Both notices are the same object — a sentence, a verb and an ✕ — so they are
  * one component rather than two copies that can drift a padding apart.
+ *
+ * Dismissing remembers it at once, then folds the notice away; `onGone` fires
+ * once it has. Focus inside moves on first, to the next notice or the steps.
  */
 function Notice({
   label,
@@ -123,6 +141,7 @@ function Notice({
   onAction,
   dismissLabel,
   onDismiss,
+  onGone,
 }: {
   /** Names the region for assistive tech; the visible title is the heading line. */
   label: string;
@@ -132,31 +151,41 @@ function Notice({
   onAction: () => void;
   dismissLabel: string;
   onDismiss: () => void;
+  onGone: () => void;
 }) {
+  const [open, setOpen] = useState(true);
+  const ref = useRef<HTMLElement>(null);
   return (
-    <section className="surface-notice mb-3" aria-label={label}>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="min-w-0 flex-1">
-          <p className="text-body font-medium text-fg">{title}</p>
-          <p className="aside mt-0.5 text-meta text-muted">{detail}</p>
+    <Reveal open={open} onClosed={onGone}>
+      <section ref={ref} className="surface-notice" aria-label={label}>
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="min-w-0 flex-1">
+            <p className="text-body font-medium text-fg">{title}</p>
+            <p className="aside mt-0.5 text-meta text-muted">{detail}</p>
+          </div>
+          <button
+            type="button"
+            onClick={onAction}
+            className="min-h-11 shrink-0 rounded-ui-md border border-line-strong bg-inset px-3 py-1 text-meta font-medium text-fg transition-colors hover:border-line-strong hover:bg-surface-2"
+          >
+            {action}
+          </button>
+          <button
+            type="button"
+            data-notice-dismiss
+            onClick={() => {
+              handOffNoticeFocus(ref.current);
+              onDismiss();
+              setOpen(false);
+            }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-md text-muted transition-colors hover:text-fg"
+            aria-label={dismissLabel}
+          >
+            ✕
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={onAction}
-          className="min-h-11 shrink-0 rounded-ui-md border border-line-strong bg-inset px-3 py-1 text-meta font-medium text-fg transition-colors hover:border-line-strong hover:bg-surface-2"
-        >
-          {action}
-        </button>
-        <button
-          type="button"
-          onClick={onDismiss}
-          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-ui-md text-muted transition-colors hover:text-fg"
-          aria-label={dismissLabel}
-        >
-          ✕
-        </button>
-      </div>
-    </section>
+      </section>
+    </Reveal>
   );
 }
 
@@ -193,6 +222,7 @@ export function TodayNotices() {
     <div className="today-notices">
       {showReminder && (
         <Notice
+          key={reminderProblem.id}
           label="Reminders"
           title={reminderProblem.title}
           detail={reminderError || reminderProblem.detail}
@@ -208,15 +238,8 @@ export function TodayNotices() {
               );
           }}
           dismissLabel="Not now: reminders"
-          onDismiss={() => {
-            const next = [...reminderDismissed, reminderProblem.id];
-            try {
-              localStorage.setItem(REMINDER_PROMPT_KEY, JSON.stringify(next));
-            } catch {
-              // Without storage the prompt returns next launch.
-            }
-            setReminderDismissed(next);
-          }}
+          onDismiss={() => remember(REMINDER_PROMPT_KEY, JSON.stringify([...reminderDismissed, reminderProblem.id]))}
+          onGone={() => setReminderDismissed((current) => [...current, reminderProblem.id])}
         />
       )}
       {showPresetGap && (
@@ -229,10 +252,8 @@ export function TodayNotices() {
           action="Add them"
           onAction={() => addMissingPresetTasksEverywhere()}
           dismissLabel="Dismiss new routines"
-          onDismiss={() => {
-            localStorage.setItem(PRESET_GAP_KEY, String(presetGap));
-            setDismissedGap(presetGap);
-          }}
+          onDismiss={() => remember(PRESET_GAP_KEY, String(presetGap))}
+          onGone={() => setDismissedGap(presetGap)}
         />
       )}
     </div>

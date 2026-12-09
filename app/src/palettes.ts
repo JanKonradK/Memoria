@@ -440,6 +440,8 @@ export function paletteVars(palette: string, theme: Theme, accent: string | null
   const warnBg = mix(hues.orange, ground, dark ? 0.14 : 0.1);
   const muted = text(variant.muted);
   const soft = text(variant.soft ?? mix(variant.fg, variant.muted, 0.6));
+  const fg = text(variant.fg);
+  const gold = text(hues.yellow);
 
   return {
     '--color-surface-0': ground,
@@ -449,7 +451,7 @@ export function paletteVars(palette: string, theme: Theme, accent: string | null
     '--color-popover': dark ? raised : panel,
     '--panel-hi': panel,
     '--panel-lo': panel,
-    '--color-fg': text(variant.fg),
+    '--color-fg': fg,
     '--color-fg-soft': soft,
     '--color-muted': muted,
     '--color-dim': muted,
@@ -464,7 +466,9 @@ export function paletteVars(palette: string, theme: Theme, accent: string | null
     '--color-later': muted,
     '--color-danger-bg': dangerBg,
     '--color-warn-bg': warnBg,
-    '--color-gold': text(hues.yellow),
+    '--color-gold': gold,
+    '--color-gold-hi': mix(gold, fg, 0.65),
+    '--color-gold-lo': mix(gold, ground, 0.7),
     '--color-cyan': text(hues.teal),
     '--color-rose': text(hues.pink),
     '--color-tag-event': text(hues.blue),
