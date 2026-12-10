@@ -66,20 +66,6 @@ export function tabForRoute(route: Route): Tab {
   }
 }
 
-/** A tab as a route. */
-export function routeForTab(tab: Tab): Route {
-  if (tab === 'timeline') return { place: 'calendar' };
-  if (tab === 'home') return { place: 'games' };
-  if (tab === 'notes') return { place: 'backlog', preset: 'notes' };
-  return { place: tab };
-}
-
-/** Alt+<digit>, or undefined when the digit names no place. */
-export function routeForAltDigit(digit: string): Route | undefined {
-  const place = ALT_PLACES[Number(digit) - 1];
-  return place ? { place } : undefined;
-}
-
 export function backlogPresetFor(preset: string | null | undefined): BacklogPreset | undefined {
   return BACKLOG_PRESET_IDS.find((known) => known === preset);
 }

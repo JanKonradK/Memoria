@@ -72,9 +72,6 @@ export function initEntitlements(): Promise<EntitlementStatus> {
   return asking;
 }
 
-/** The Google Play build: Play updates it, so it never checks GitHub or installs an APK. */
-export const isPlayStoreBuild = (): boolean => useEntitlements.getState().distribution === 'play';
-
 export interface StoreFeatureMeta {
   /** A stable key, and the entitlement id the store SKU will carry. */
   id: string;

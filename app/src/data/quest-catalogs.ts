@@ -28,11 +28,6 @@ const empty = (key: string, error = ''): LoadedCatalog => ({
   error,
 });
 
-/** A catalog already loaded this session, without waiting. */
-export function cachedQuestCatalog(key: string): LoadedCatalog | undefined {
-  return cache.get(key);
-}
-
 /**
  * The bundled catalog of one preset, validated quest by quest so one bad entry
  * costs only itself. Loaded once per session; a preset without a catalog gives

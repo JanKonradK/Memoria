@@ -78,9 +78,6 @@ export function applyWidgetActions(raw: string, now: number): string[] {
   return applied;
 }
 
-/** The name older callers use. */
-export const applyWidgetTicks = applyWidgetActions;
-
 async function takeWidgetTicks() {
   const { queue } = await HomeWidget.takeQueue();
   const run = () => applyWidgetActions(queue, Date.now());

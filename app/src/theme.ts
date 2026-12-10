@@ -21,20 +21,6 @@ import { THEME_GROUND, useUI, type Theme } from './ui-store';
 export { THEME_GROUND };
 export type { Theme };
 
-/** Must match --color-inset for each theme in index.css. */
-export const THEME_INSET: Record<Theme, string> = { dark: '#0d0e11', light: '#eceef3' };
-
-/** The neutral panel each game's wash is mixed into: --panel-hi, --panel-lo. */
-export const THEME_PANEL: Record<Theme, [string, string]> = {
-  dark: ['#1a1b20', '#17181d'],
-  light: ['#ffffff', '#fafafc'],
-};
-
-/** The theme itself, for the few callers that need more than a ground. */
-export function useTheme(): Theme {
-  return useUI((store) => store.theme);
-}
-
 /** The current palette's surfaces under the current theme. */
 export function useSurfaces(): Surfaces & { theme: Theme } {
   const theme = useUI((store) => store.theme);
@@ -45,11 +31,6 @@ export function useSurfaces(): Surfaces & { theme: Theme } {
 /** The page ground under the current theme. The argument every trio helper wants. */
 export function useGround(): string {
   return useSurfaces().ground;
-}
-
-/** The inset well under the current theme — timeline bars mix down into this. */
-export function useInset(): string {
-  return useSurfaces().inset;
 }
 
 /** One identity palette for a game's page: its wash and readable ink. */

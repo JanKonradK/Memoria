@@ -38,8 +38,8 @@ Memoria is a personal planner for recurring schedules, limits and deadlines, eac
 
 ## Quality
 
-- 186 test and spec files: Vitest unit tests for the shared core, the app and the desktop bundle; Playwright end-to-end tests for responsive layouts, keyboard control and accessibility (axe-core); Rust tests via `cargo test`.
-- `npm run check` runs lint, formatting, type checks, all unit and Rust tests, builds and PWA checks in one command.
+- Core unit tests cover the shared domain core (`shared/test/`), app store/sync/data logic (`app/test/`), desktop bundle (`desktop/test/`), and Rust host (`cargo test`).
+- `npm run check` runs lint, formatting, type checks, all unit and Rust tests, and builds in one command.
 
 ## Install
 
@@ -53,7 +53,6 @@ The [user guide](docs/guide.md) covers syncing a phone, reminders and backups.
 ```sh
 npm install && npm run dev       # web app
 npm run check                    # lint, types, unit + Rust tests, builds
-npm run test:e2e                 # Playwright
 npm run desktop                  # Rust/Tauri Windows host
 npm run build:android            # signed APK (JDK 21, Android SDK)
 ```

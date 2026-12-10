@@ -115,17 +115,6 @@ export function clock(at: number, tz: string): string {
 
 export { NightMark } from '../NightMark';
 
-/** A day's heading: Today, Tomorrow, or its weekday, with the date beside it. */
-export function dayTitle(start: number, now: number, tz: string): { title: string; date: string } {
-  const day = DateTime.fromMillis(start, { zone: tz });
-  const today = DateTime.fromMillis(now, { zone: tz }).startOf('day');
-  const offset = Math.round(day.startOf('day').diff(today, 'days').days);
-  const year = day.year !== today.year ? ' yyyy' : '';
-  if (offset === 0) return { title: 'Today', date: day.toFormat(`cccc d LLLL${year}`) };
-  if (offset === 1) return { title: 'Tomorrow', date: day.toFormat(`cccc d LLLL${year}`) };
-  return { title: day.toFormat('cccc'), date: day.toFormat(`d LLLL${year}`) };
-}
-
 /** The mark in a row's icon column: the game's logo, a diamond for a livestream, a hatch for maintenance. */
 export function MomentMark({
   event,

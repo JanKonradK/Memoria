@@ -30,11 +30,6 @@ const empty = (key: string, error = ''): LoadedAchievementCatalog => ({
   error,
 });
 
-/** A catalog already loaded this session, without waiting. */
-export function cachedAchievementCatalog(key: string): LoadedAchievementCatalog | undefined {
-  return cache.get(key);
-}
-
 /**
  * The bundled achievement catalog of one game, validated entry by entry so one
  * bad row costs only itself. Loaded once per session; a game without a
@@ -123,10 +118,4 @@ export function useAchievementCatalogs(
     }
     return out;
   }, [wanted, loaded]);
-}
-
-/** One game's catalog; null until it has loaded (or when `key` is null). */
-export function useAchievementCatalog(key: string | null | undefined): LoadedAchievementCatalog | null {
-  const catalogs = useAchievementCatalogs([key]);
-  return key ? (catalogs[key] ?? null) : null;
 }

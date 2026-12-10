@@ -38,11 +38,6 @@ export const flingExitDuration = (velocity = 0): number =>
  */
 export type SheetPresence = { velocity: number; handoff: boolean };
 
-export const slideIn: Variants = {
-  hidden: { opacity: 0, x: -12 },
-  visible: { opacity: 1, x: 0, transition: { duration: duration.base, ease: easing.out } },
-};
-
 /** Handing over to the next sheet, the panel only fades where it stands. */
 const handoffExit = { opacity: 0, transition: { duration: duration.fast, ease: easing.exit } };
 

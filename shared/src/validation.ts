@@ -394,10 +394,6 @@ export const AppStateSchema = z.object({
   settings,
 });
 
-export function parseAppState(input: unknown): AppState {
-  return AppStateSchema.parse(input) as AppState;
-}
-
 export function safeParseAppState(
   input: unknown,
 ): { success: true; data: AppState } | { success: false; error: string } {

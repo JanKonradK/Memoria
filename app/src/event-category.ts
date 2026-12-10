@@ -1,11 +1,6 @@
 import { presetForGame, type BannerKind, type Game, type GameEvent } from '@memoria/shared';
 import { SEED_EVENTS } from './data/seed-feed';
 
-export const EVENT_CATEGORY_LABELS = {
-  teyvat: 'Teyvat',
-  miliastra: 'Miliastra Wonderland',
-  shared: 'Game-wide',
-} as const;
 const seedCategories = new Map(
   SEED_EVENTS.filter((event) => event.category).map((event) => [event.sourceKey, event.category]),
 );

@@ -68,11 +68,6 @@ export function startSession(gameId: string, at = Date.now()): void {
   useSession.setState({ session: { gameId, startedAt: at, passed: {}, nudged: false } });
 }
 
-export function endSession(gameId?: string): void {
-  const { session } = useSession.getState();
-  if (session && (gameId == null || session.gameId === gameId)) useSession.setState({ session: null });
-}
-
 /** The player dealt with a step, or moved past it by doing the next one. */
 export function passSession(gameId: string, ...steps: SessionNeed[]): void {
   const { session } = useSession.getState();

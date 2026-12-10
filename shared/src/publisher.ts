@@ -51,9 +51,6 @@ export function verifyPublished<T>(
   }
 }
 
-export function publisherFingerprint(): string {
-  return bytesToHex(sha256(hexToBytes(PUBLISHER_KEY)));
-}
 export function signedBytes(context: string, sequence: number, data: unknown): Uint8Array {
   return utf8.encode(JSON.stringify({ context, sequence, data }));
 }

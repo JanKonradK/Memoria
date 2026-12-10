@@ -64,14 +64,6 @@ export function contrast(a: string, b: string): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-/**
- * Picks black or white ink for a filled swatch. Game colours span lime to deep
- * teal, so a single hard-coded ink is unreadable on half of them.
- */
-export function onColor(hex: string): string {
-  return relativeLuminance(hex) > 0.42 ? '#0a0a0b' : '#f4f4f6';
-}
-
 /** Keeps a palette role intact, lifting only as far as legibility demands. */
 export function legible(color: string, ground: string, minimum = 3): string {
   if (contrast(color, ground) >= minimum) return color;

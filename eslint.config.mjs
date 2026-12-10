@@ -20,12 +20,6 @@ export default [
       'crates/target/**',
       'crates/*/target/**',
       'apps/*/target/**',
-      // Vendored AI-harness tooling (impeccable, agent configs). Third-party
-      // source we do not own and must not gate our own lint run on.
-      '.claude/**',
-      '.agents/**',
-      '.github/skills/**',
-      '.github/hooks/**',
     ],
   },
   {

@@ -940,11 +940,6 @@ function openAndroidImage(res: AndroidImageResult, capture: OcrCapture, source: 
   });
 }
 
-/** Whether this phone can scan with its camera: the Android app only. */
-export function canScanWithCamera(): boolean {
-  return Boolean(android());
-}
-
 /** Android: the camera viewfinder, read on the phone, then the confirmation sheet. */
 export async function scanWithCamera(): Promise<void> {
   const native = android();

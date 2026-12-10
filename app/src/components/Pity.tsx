@@ -38,11 +38,6 @@ const OUTCOME_LABEL: Record<PityFiveStar['outcome'], string> = {
   standard: '5★',
 };
 
-/** Games Memoria has no pity rules for, so the page can say so. */
-export function hasPityRules(game: Game): boolean {
-  return pityRulesFor(presetForGame(game)?.key).length > 0;
-}
-
 /**
  * One account's pity: a panel per banner track. The player taps in pulls as
  * they make them and records each 5★; Memoria keeps the count, the 50/50

@@ -1,112 +1,111 @@
 import {
-  assertSyncProtocol,
-  boundHistory,
+  ACTION_SPECS,
+  AppActionSchema,
+  applyAction,
+  applyConnectorObservation as applyObservation,
+  checklistFor,
   checkpoint,
+  collapseSourceTwins,
   compactState,
+  CUSTOM_QUEST_PREFIX,
+  effectiveCountTarget,
+  effectiveTimerDurationMinutes,
   emptyHistory,
-  localDayKey,
-  presetTaskAnchor,
+  emptyState,
+  eventPartsPatch,
+  eventProgressPatch,
+  eventStatus,
+  isTickableDaily,
+  mergeState,
+  nextNoteSort,
+  normalizeState,
   recordAction,
   restoreCheckpoint,
-  sameValue,
+  safeParseAppState,
   stampChanges,
   thinStateSnapshots,
   TOMBSTONE_RETENTION_MS,
   undoAction,
-  checklistFor,
-  eventPartsPatch,
-  eventProgressPatch,
-  eventRef,
-  eventStatus,
-  isTickableDaily,
-  type EventProgress,
-  type LocalHistory,
-  ACTION_SPECS,
-  AppActionSchema,
-  applyAction,
   type ActionProvenance,
+  type AlertRule,
   type AppAction,
+  type AppState,
+  type Cadence,
+  type ConnectorObservation,
+  type CustomQuest,
+  type EventProgress,
+  type Game,
+  type GameCode,
+  type GamePreset,
+  type LocalHistory,
+  type Note,
+  type NotificationStyle,
+  type ObservationProvenance,
+  type QuestState,
+  type QuickChip,
+  type Reminder,
+  type RemoteEventImportResult,
+  type Resource,
+  type Settings,
+  type Task,
 } from '@memoria/shared';
 import { create } from 'zustand';
-import {
-  del as idbDel,
-  delMany as idbDelMany,
-  get as idbGet,
-  getMany as idbGetMany,
-  set as idbSet,
-  setMany as idbSetMany,
-} from 'idb-keyval';
-import type {
-  AlertRule,
-  AppState,
-  Cadence,
-  Game,
-  GameCode,
-  GameEvent,
-  GamePreset,
-  RemoteEventImportResult,
-  CustomQuest,
-  Note,
-  NotificationStyle,
-  QuestState,
-  Reminder,
-  Resource,
-  Settings,
-  SettingsField,
-  Snapshot,
-  QuickChip,
-  Task,
-} from '@memoria/shared';
-import { adoptGameNotes, collapseSourceTwins, CUSTOM_QUEST_PREFIX, nextNoteSort, sourceEventId } from '@memoria/shared';
-import {
-  completionId,
-  assertStateCapacity,
-  COMPLETION_RETENTION_MS,
-  effectiveCountTarget,
-  effectiveResourceKind,
-  effectiveTimerDurationMinutes,
-  emptyState,
-  latestSnapshots,
-  mergeState,
-  normalizeState,
-  pruneCompletions,
-  safeParseAppState,
-  seedMissingRegenSnapshots,
-  settingsFieldClocks,
-  projectEnergy,
-  missingPresetTasks,
-  presetForGame,
-  RemoteEventFeedSchema,
-  MAX_EVENT_FEED_BYTES,
-  applyConnectorObservation as applyObservation,
-  taskPeriodKey,
-  defaultRedeemUrl,
-  MAX_CODE_LENGTH,
-  type ConnectorObservation,
-  type ObservationProvenance,
-} from '@memoria/shared';
-import {
-  planSeedImport,
-  pruneRetiredSeedEvents,
-  SEED_RETENTION_MS,
-  SEED_UPDATED,
-  type PlannedSeed,
-  type SeedBundle,
-} from './data/seed-events';
 import { uid } from './util';
-import { launcherFetch, servedByLauncher } from './launcher';
-import { assembleSlices, dirtySlices, SLICE_KEYS, SLICE_META_KEY } from './state-slices';
+import {
+  adjustEnergyGainState,
+  applyScreenshotReadingsState,
+  moveResourceState,
+  upsertResourceState,
+  type ScreenshotReadingsInput,
+} from './store/energy';
+import {
+  applyEventUpsert,
+  importRemoteEventsAction,
+  liveEvent,
+  seedBundledEvents,
+  writeEventProgress,
+  type EventUpsert,
+} from './store/events';
+import {
+  addBlankGameState,
+  addGameFromPresetState,
+  buildAddedGameCodes,
+  collectMissingPresetTasks,
+  completeDailiesState,
+  completeTimerTaskState,
+  deleteGameState,
+  type GameCodeEntry,
+  type GamePresetOverrides,
+} from './store/games';
+import {
+  actionProvenance,
+  manualCompletion,
+  now,
+  patchEntity,
+  patchIn,
+  patchSettings,
+  sameJson,
+  tombstone,
+  tombstoneEntity,
+  upsert,
+} from './store/helpers';
+import {
+  announceMutation,
+  bindPersistenceStore,
+  clearStoredData,
+  closeTabSyncForTest,
+  ensureDailyCheckpoint,
+  flushPersist,
+  loadStoredDocument,
+  needsLegacyRepair,
+  persist,
+} from './store/persistence';
 
-/**
- * The whole document under one key: what builds before the sliced layout
- * (state-slices.ts) wrote, and where an adopted or PC-served document lands
- * before its first sliced write retires it.
- */
-const IDB_KEY = 'memoria-state';
-const IDB_HISTORY_KEY = 'memoria-history';
-/** Matches the merge-side retention. */
-const SNAPSHOTS_KEPT = 200;
+export { closeTabSyncForTest, flushPersist, seedBundledEvents };
+export type { GameCodeEntry, ScreenshotReadingsInput };
+
 type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error';
+
 /**
  * Cloud-folder sync (cloud-sync.ts) reports separately from the launcher sync
  * above. The two are independent — a launcher window may also be syncing a file
@@ -114,56 +113,6 @@ type SyncStatus = 'idle' | 'syncing' | 'ok' | 'error';
  * look like the other's.
  */
 export type CloudStatus = 'unsupported' | 'off' | 'needs-permission' | 'idle' | 'syncing' | 'ok' | 'error';
-
-function now(): number {
-  return Date.now();
-}
-
-/** Used for both new accounts and missing routines on existing accounts. */
-function tasksFromPreset(tasks: GamePreset['tasks'], gameId: string, at: number, sortBase = 0): Task[] {
-  return tasks.map((task, index) => ({
-    id: uid(),
-    gameId,
-    name: task.name,
-    cadence: task.cadence,
-    intervalDays: task.intervalDays ?? 1,
-    anchorAt: presetTaskAnchor(task, at),
-    mode: task.mode ?? 'check',
-    ...(task.timerDurationMinutes !== undefined ? { timerDurationMinutes: task.timerDurationMinutes } : {}),
-    ...(task.timerStepMinutes !== undefined ? { timerStepMinutes: task.timerStepMinutes } : {}),
-    ...(task.countTarget !== undefined ? { countTarget: task.countTarget } : {}),
-    ...(task.mode === 'timer' ? { timerEndsAt: null } : {}),
-    ...(task.core !== undefined ? { core: task.core } : {}),
-    ...(task.timelineLinked !== undefined ? { timelineLinked: task.timelineLinked } : {}),
-    ...(task.key !== undefined ? { presetTaskKey: task.key } : {}),
-    sort: sortBase + index,
-    updatedAt: at,
-  }));
-}
-
-function upsert<T extends { id: string }>(list: T[], item: T): T[] {
-  const i = list.findIndex((x) => x.id === item.id);
-  if (i < 0) return [...list, item];
-  const next = list.slice();
-  next[i] = item;
-  return next;
-}
-
-function patchIn<T extends { id: string; updatedAt: number }>(list: T[], id: string, patch: Partial<T>): T[] {
-  return list.map((x) => (x.id === id ? { ...x, ...patch, updatedAt: now() } : x));
-}
-
-type EventUpsert = Partial<GameEvent> & { gameId: string };
-
-/** Most codes one game keeps; matches GameSchema. */
-const MAX_GAME_CODES = 200;
-
-export interface GameCodeEntry {
-  code: string;
-  rewards?: string;
-  expiresAt?: number;
-  redeemUrl?: string;
-}
 
 /** Replaces one live game's saved codes under `label`, so the change lands in history and Undo. */
 function patchGameCodes(
@@ -175,549 +124,8 @@ function patchGameCodes(
   batch((s) => {
     const game = s.games.find((item) => item.id === gameId && !item.deleted);
     if (!game) return s;
-    return { ...s, games: patchIn(s.games, gameId, { codes: change(game.codes ?? []) }) };
+    return patchEntity(s, 'games', gameId, { codes: change(game.codes ?? []) });
   }, label);
-}
-
-function applyEventUpsert(byId: Map<string, GameEvent>, ev: EventUpsert): void {
-  if (ev.id) {
-    const existing = byId.get(ev.id);
-    if (existing) {
-      byId.set(ev.id, { ...existing, ...ev, updatedAt: now() });
-      return;
-    }
-  }
-  const t = now();
-  const item: GameEvent = {
-    id: ev.id ?? uid(),
-    gameId: ev.gameId,
-    name: ev.name ?? 'Event',
-    type: ev.type ?? 'event',
-    category: ev.category,
-    bannerKind: ev.bannerKind,
-    sort: ev.sort,
-    start: ev.start ?? t,
-    end: ev.end ?? t + 7 * 86_400_000,
-    dailyTouch: ev.dailyTouch ?? false,
-    notify: ev.notify ?? true,
-    done: ev.done,
-    notes: ev.notes ?? '',
-    sourceKey: ev.sourceKey,
-    // Only the bundled feed sets this. A hand-made event stays unstamped, which
-    // is what keeps the refresh from ever considering it its own to rewrite.
-    ...(ev.seedHash === undefined ? {} : { seedHash: ev.seedHash }),
-    updatedAt: t,
-  };
-  byId.set(item.id, item);
-}
-
-function liveEvent(state: AppState, id: string): GameEvent | undefined {
-  return state.events.find((event) => event.id === id && !event.deleted);
-}
-
-/**
- * Saves an event's progress in one change: the row's `done` / `partsDone` for
- * older readers, and its `ev:` mark, which eventStatus treats as the authority
- * (Schema 14).
- */
-function writeEventProgress(
-  state: AppState,
-  eventId: string,
-  patch: (event: GameEvent) => { parts?: number; partsDone: number; done: boolean },
-): AppState {
-  const event = liveEvent(state, eventId);
-  if (!event) return state;
-  const fields = patch(event);
-  const byId = new Map(state.events.map((item) => [item.id, item]));
-  applyEventUpsert(byId, { id: event.id, gameId: event.gameId, ...fields });
-  const rowed = { ...state, events: [...byId.values()] };
-  const mark = fields.done ? 'done' : fields.partsDone > 0 ? 'partial' : null;
-  return applyAction(
-    rowed,
-    { kind: 'track.mark', gameId: event.gameId, ref: eventRef(event), state: mark },
-    { via: 'ui', now: now(), makeId: uid },
-  ).state;
-}
-
-function tombstone<T extends { id: string; updatedAt: number; deleted?: boolean }>(
-  list: T[],
-  match: (x: T) => boolean,
-): T[] {
-  return list.map((x) => (match(x) ? { ...x, deleted: true, updatedAt: now() } : x));
-}
-
-/** Manual readings and resource-rule edits use the same ordering and retention. */
-function recordEnergySnapshot(
-  state: AppState,
-  reading: Omit<Snapshot, 'id' | 'takenAt'>,
-  at: number,
-  takenAtOverride?: number,
-): AppState {
-  const mine = state.snapshots.filter((snapshot) => snapshot.resourceId === reading.resourceId);
-  mine.sort((a, b) => b.takenAt - a.takenAt);
-  // A new reading must win even when a seed or earlier edit has the same timestamp.
-  const prevTakenAt = mine.find((item) => item.provenance?.kind !== 'estimate')?.takenAt ?? 0;
-  const snapshot: Snapshot = {
-    ...reading,
-    provenance: reading.provenance ?? { kind: 'manual', observedAt: at, importedAt: at },
-    id: uid(),
-    takenAt: Math.max(takenAtOverride ?? at, prevTakenAt + 1),
-  };
-  const keep = new Set(mine.slice(0, SNAPSHOTS_KEPT - 1).map((item) => item.id));
-  return {
-    ...state,
-    snapshots: [
-      ...state.snapshots.filter((item) => item.resourceId !== reading.resourceId || keep.has(item.id)),
-      snapshot,
-    ],
-  };
-}
-
-export interface ScreenshotReadingsInput {
-  gameId: string;
-  observedAt: number;
-  provider: string;
-  readings: Array<{ resourceId: string; value: number; reserve?: number }>;
-  tasks: Array<{ taskId: string; action: 'done' | 'count'; countDone?: number }>;
-  savings?: { currency?: number; tickets?: number };
-  /** Endgame cycles (Spiral Abyss, Memory of Chaos…) the screenshot showed progress on. */
-  events?: Array<{ eventId: string; progress: EventProgress }>;
-}
-
-const MAX_SAVINGS_AMOUNT = 100_000_000;
-
-function clampInt(value: number, max: number): number | undefined {
-  return Number.isFinite(value) ? Math.min(max, Math.max(0, Math.round(value))) : undefined;
-}
-
-let persistTimer: ReturnType<typeof setTimeout> | undefined;
-type LegacyStoredDocument = AppState & { localHistory?: LocalHistory };
-let pendingState: AppState | null = null;
-let pendingHistory: LocalHistory | null = null;
-let pendingBroadcast = false;
-let lastWrittenState: AppState | null = null;
-let lastWrittenHistory: LocalHistory | null = null;
-let persistInFlight: Promise<void> | null = null;
-let storageEpoch = 0;
-let storedReadInFlight: { epoch: number; promise: Promise<StoredRead | undefined> } | null = null;
-let migrationWriteInFlight: Promise<void> | null = null;
-let clearInFlight: Promise<void> | null = null;
-/** The loaded document came from the single key: the next full sliced write retires it. */
-let retireSingleKey = false;
-const TAB_ID = uid();
-let tabChannel: BroadcastChannel | null = null;
-
-function withIdbLock<T>(fn: () => Promise<T>): Promise<T> {
-  if (typeof navigator !== 'undefined' && navigator.locks && typeof navigator.locks.request === 'function') {
-    return navigator.locks.request('memoria-idb-write', () => fn());
-  }
-  return fn();
-}
-
-function ensureTabChannel(): void {
-  if (tabChannel || servedByLauncher() || typeof BroadcastChannel === 'undefined') return;
-  const channel = new BroadcastChannel('memoria-state');
-  channel.addEventListener('message', (event: MessageEvent<{ type?: unknown; sender?: unknown }>) => {
-    const data = event.data;
-    if (!data || typeof data !== 'object' || data.sender === TAB_ID) return;
-    if (data.type === 'cleared') {
-      void useApp.getState().load();
-      return;
-    }
-    if (data.type === 'saved') {
-      const epoch = storageEpoch;
-      void readCurrentDocument()
-        .then((latest) => {
-          if (epoch !== storageEpoch || !latest) return;
-          const parsed = safeParseAppState(latest.raw);
-          if (!parsed.success) return;
-          useApp.getState().replaceState(mergeState(useApp.getState().state, normalizeState(parsed.data)));
-        })
-        .catch(() => undefined);
-    }
-  });
-  tabChannel = channel;
-}
-
-function notifyOtherTabs(type: 'saved' | 'cleared'): void {
-  if (servedByLauncher()) return;
-  ensureTabChannel();
-  try {
-    tabChannel?.postMessage({ type, sender: TAB_ID });
-  } catch {
-    tabChannel = null;
-  }
-}
-
-export function closeTabSyncForTest(): void {
-  try {
-    tabChannel?.close();
-  } catch {
-    // Ignore already-closed test channels.
-  }
-  tabChannel = null;
-}
-
-function ensureDailyCheckpoint(
-  history: LocalHistory,
-  state: AppState,
-  at: number,
-): { history: LocalHistory; added: boolean } {
-  const day = localDayKey(at, state.settings.localTz);
-  if (
-    history.checkpoints.some(
-      (item) => item.label === 'Daily checkpoint' && localDayKey(item.at, state.settings.localTz) === day,
-    )
-  ) {
-    return { history, added: false };
-  }
-  return { history: checkpoint(history, state, 'Daily checkpoint', at, uid()), added: true };
-}
-
-function persist(
-  state: AppState,
-  history: LocalHistory = useApp.getState().history,
-  options: { broadcast?: boolean } = {},
-): void {
-  clearTimeout(persistTimer);
-  pendingState = state;
-  pendingHistory = history;
-  if (options.broadcast) pendingBroadcast = true;
-  persistTimer = setTimeout(() => {
-    void flushPersist().catch(() => undefined);
-  }, 120);
-}
-
-/**
- * Flush the pending IndexedDB write on lifecycle boundaries. IndexedDB has no
- * synchronous API, so an instant process kill still leaves a small residual loss window.
- */
-export async function flushPersist(): Promise<void> {
-  clearTimeout(persistTimer);
-  persistTimer = undefined;
-  if (persistInFlight) {
-    await persistInFlight;
-    return flushPersist();
-  }
-  const state = pendingState;
-  const history = pendingHistory;
-  const broadcast = pendingBroadcast;
-  if (!state && !history) return;
-  pendingState = null;
-  pendingHistory = null;
-  pendingBroadcast = false;
-  // This is the last boundary shared by every local writer. Keeping the guard
-  // here preserves debounce performance while making an invalid disk write
-  // impossible even if a future mutation forgets its own range check.
-  persistInFlight = (async () => {
-    let wroteState = false;
-    try {
-      await withIdbLock(async () => {
-        if (state && state !== lastWrittenState) {
-          // A reading log over the limit is thinned on its way to disk. Any
-          // other collection over capacity still refuses the write. Every path
-          // into memory (load, import, sync, restore) has already normalized,
-          // so an edit writes only the collections it changed, in one
-          // transaction.
-          const fitted = thinStateSnapshots(state);
-          assertStateCapacity(fitted);
-          const full = lastWrittenState === null;
-          const entries = dirtySlices(fitted, lastWrittenState);
-          if (entries.length) await idbSetMany(entries);
-          // The single-key copy goes only once the sliced copy is known to be there.
-          if (full && retireSingleKey && (await idbGet(SLICE_META_KEY)) !== undefined) {
-            await idbDel(IDB_KEY);
-            retireSingleKey = false;
-          }
-          lastWrittenState = fitted;
-          wroteState = true;
-        }
-        if (history && history !== lastWrittenHistory) {
-          await idbSet(IDB_HISTORY_KEY, history);
-          lastWrittenHistory = history;
-        }
-      });
-      if (useApp.getState().saveError) useApp.setState({ saveError: '' });
-      if (broadcast && wroteState) notifyOtherTabs('saved');
-    } catch (error) {
-      // A newer edit takes priority. Otherwise retain unfinished writes for retry.
-      if (!wroteState && state) pendingState ??= state;
-      if (history && history !== lastWrittenHistory) pendingHistory ??= history;
-      pendingBroadcast ||= broadcast;
-      useApp.setState({
-        saveError: error instanceof Error ? error.message : 'The device could not save your changes.',
-      });
-      throw error;
-    }
-  })();
-  try {
-    await persistInFlight;
-  } finally {
-    persistInFlight = null;
-  }
-  if (pendingState || pendingHistory) await flushPersist();
-}
-
-function sameJson(left: unknown, right: unknown): boolean {
-  try {
-    return sameValue(left, right);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Whether anything legacy-import.ts repairs is present: a preset game with no
- * preset key, or Genshin's retired badge or palette. Checked here so that
- * module loads only when there is work for it.
- */
-function needsLegacyRepair(state: AppState): boolean {
-  return state.games.some((game) => {
-    const preset = presetForGame(game);
-    if (!preset) return false;
-    if (!game.deleted && !game.presetKey) return true;
-    return preset.key === 'genshin' && (game.short.toLowerCase() === 'gi' || game.color.toLowerCase() === '#fefef3');
-  });
-}
-
-/** Applies the legacy repairs when there are any, loading their module only then. */
-async function repairLegacy(state: AppState): Promise<{ state: AppState; repaired: boolean }> {
-  if (!needsLegacyRepair(state)) return { state, repaired: false };
-  const { migrateGenshinBadge, migrateLegacyIdentity } = await import('./legacy-import');
-  const badge = migrateGenshinBadge(state, now());
-  const identity = migrateLegacyIdentity(badge.state, now());
-  return { state: identity.state, repaired: badge.repaired || identity.repaired };
-}
-
-/**
- * Quick spends arrived in the presets after many games were added. A game with
- * no quick-spend rows at all, not even deleted ones, gets its preset's. The ids
- * are fixed, so two devices doing this before they sync still agree.
- */
-function seedPresetChips(state: AppState): AppState {
-  const added: QuickChip[] = [];
-  for (const game of state.games) {
-    if (game.deleted || state.chips.some((chip) => chip.gameId === game.id)) continue;
-    const chips = presetForGame(game)?.chips ?? [];
-    chips.forEach((chip, sort) =>
-      added.push({ ...chip, id: `preset-chip:${game.id}:${sort}`, gameId: game.id, sort, updatedAt: 1 }),
-    );
-  }
-  return added.length ? { ...state, chips: [...state.chips, ...added] } : state;
-}
-
-async function stateForStorage(raw: unknown): Promise<{ state: AppState; repaired: boolean }> {
-  const normalized = seedMissingRegenSnapshots(normalizeState(raw), now(), uid);
-  const pruned = pruneCompletions(normalized, now() - COMPLETION_RETENTION_MS);
-  const swept = pruneRetiredSeedEvents(pruned, now() - SEED_RETENTION_MS);
-  const legacy = await repairLegacy(swept);
-  const state = seedPresetChips(collapseSourceTwins(legacy.state, now()));
-  const parsed = safeParseAppState(raw);
-  // Successful transforms matter too: future clocks and inferred legacy fields
-  // are safe in memory only after repair, so leave no poisoned original on disk.
-  const schemaChanged =
-    raw !== undefined && (!parsed.success || !sameJson(parsed.data, raw) || !sameJson(parsed.data, normalized));
-  return {
-    state,
-    repaired:
-      schemaChanged ||
-      legacy.repaired ||
-      state !== legacy.state ||
-      state.completions.length !== normalized.completions.length ||
-      // A sweep that is not written back runs again on every single load.
-      state.events.length !== normalized.events.length,
-  };
-}
-
-function applySeedPlan(state: AppState, plan: PlannedSeed[], version = SEED_UPDATED): AppState {
-  const byId = new Map(state.events.map((event) => [event.id, event]));
-  for (const item of plan) {
-    // A row the bundle has withdrawn. Tombstoned rather than dropped, so the
-    // withdrawal survives a merge instead of the row reappearing from a peer.
-    if (item.kind === 'remove') {
-      const existing = item.eventId ? byId.get(item.eventId) : undefined;
-      if (existing) byId.set(existing.id, { ...existing, deleted: true, updatedAt: now() });
-      continue;
-    }
-    // Baseline-only: record what the bundle believes without rewriting the row,
-    // so an existing note or muted alert is not the price of getting stamped.
-    if (item.kind === 'stamp') {
-      const existing = item.eventId ? byId.get(item.eventId) : undefined;
-      if (existing) byId.set(existing.id, { ...existing, seedHash: item.hash, updatedAt: now() });
-      continue;
-    }
-    const seed = item.seed;
-    if (!seed || item.start === undefined || item.end === undefined) continue;
-    const existing = item.eventId ? byId.get(item.eventId) : undefined;
-    if (existing && existing.seedHash === undefined) {
-      // Legacy rows have no baseline. Correct only the historical importer fields;
-      // notes and alert preferences may already belong to the user.
-      applyEventUpsert(byId, {
-        id: existing.id,
-        gameId: item.gameId,
-        name: seed.name,
-        start: item.start,
-        end: item.end,
-        seedHash: item.hash,
-      });
-      continue;
-    }
-    applyEventUpsert(byId, {
-      id: item.eventId ?? sourceEventId(item.gameId, seed.sourceKey),
-      gameId: item.gameId,
-      name: seed.name,
-      type: seed.type,
-      category: seed.category,
-      bannerKind: seed.bannerKind,
-      start: item.start,
-      end: item.end,
-      dailyTouch: seed.dailyTouch ?? false,
-      reward: seed.reward,
-      notify: seed.notify ?? true,
-      notes: seed.notes ?? '',
-      sourceKey: seed.sourceKey,
-      // Records what the bundle wrote, so the next refresh can recognise an
-      // untouched row and, just as importantly, recognise an edited one.
-      seedHash: item.hash,
-    });
-  }
-  const events = [...byId.values()];
-  if (state.settings.seedImportedVersion === version) return { ...state, events };
-  // Record the stamp so the refresh pass does not re-apply the bundled name and
-  // dates over a user's edit on every subsequent load.
-  return {
-    ...state,
-    events,
-    settings: {
-      ...state.settings,
-      seedImportedVersion: version,
-      fieldUpdatedAt: settingsFieldClocks(state.settings),
-      updatedAt: now(),
-    },
-  };
-}
-
-/**
- * Plan against the full document. The refresh stamp is global, so scoping this
- * to one new game could mark older accounts refreshed before they get fixes.
- */
-export function seedBundledEvents(state: AppState, at: number, bundle?: SeedBundle): AppState {
-  const plan = planSeedImport(state, at, undefined, bundle);
-  return plan.length > 0 ? applySeedPlan(state, plan, bundle?.updated) : state;
-}
-
-type StoredRead = { raw: unknown; layout: 'sliced' | 'single' };
-
-/** The current document: the sliced copy when there is one, else the single key. */
-async function readCurrentDocument(): Promise<StoredRead | undefined> {
-  const sliced = assembleSlices(await idbGetMany([...SLICE_KEYS]));
-  if (sliced) return { raw: sliced, layout: 'sliced' };
-  const single = await idbGet(IDB_KEY);
-  return single !== undefined ? { raw: single, layout: 'single' } : undefined;
-}
-
-async function readStoredState(epoch: number): Promise<StoredRead | undefined> {
-  // StrictMode and Refresh can overlap. Share adoption work within one storage
-  // lifetime, while allowing a new lifetime to ignore a stale pending read.
-  if (storedReadInFlight?.epoch === epoch) return storedReadInFlight.promise;
-  const promise = readAndAdoptStoredState(epoch);
-  storedReadInFlight = { epoch, promise };
-  try {
-    return await promise;
-  } finally {
-    if (storedReadInFlight?.promise === promise) storedReadInFlight = null;
-  }
-}
-
-async function readAndAdoptStoredState(epoch: number): Promise<StoredRead | undefined> {
-  const existing = await readCurrentDocument();
-  if (epoch !== storageEpoch) return undefined;
-  if (existing !== undefined) return existing;
-
-  // Only a device with no current document reads the names before the last rename.
-  const { legacyCandidates } = await import('./legacy-import');
-  const candidates = await legacyCandidates();
-  if (epoch !== storageEpoch) return undefined;
-  for (const candidate of candidates) {
-    // Re-check immediately before writing so an already-created value wins.
-    const current = await readCurrentDocument();
-    if (epoch !== storageEpoch) return undefined;
-    if (current !== undefined) return current;
-
-    const write = idbSet(IDB_KEY, candidate.value);
-    migrationWriteInFlight = write;
-    try {
-      await write;
-    } finally {
-      if (migrationWriteInFlight === write) migrationWriteInFlight = null;
-    }
-    if (epoch !== storageEpoch) return undefined;
-    const migrated = await idbGet(IDB_KEY);
-    if (epoch !== storageEpoch) return undefined;
-    if (migrated === undefined) continue;
-
-    // Only the key that was actually adopted is cleared. Any other identity's
-    // document stays exactly where it is: it is not what this build loads, but
-    // deleting someone's only copy of data we chose not to adopt is worse than
-    // leaving a stale key behind.
-    try {
-      await idbDel(candidate.key);
-    } catch {
-      // The new copy is durable; leaving the old one makes a later retry safe.
-    }
-    return { raw: migrated, layout: 'single' };
-  }
-  if (servedByLauncher()) {
-    // A new desktop profile must read the existing PC document before its first
-    // sync write. Merging fresh defaults first can replace zero-clock settings.
-    // A failed read stays on the recovery screen instead of posting an empty app.
-    const response = await launcherFetch('/api/state', { signal: AbortSignal.timeout(30_000) });
-    if (!response.ok) throw new Error(`The PC data could not be opened (HTTP ${response.status}).`);
-    const body = (await response.json()) as { state?: unknown } | null;
-    assertSyncProtocol(body?.state);
-    const parsed = safeParseAppState(body?.state);
-    if (!parsed.success) throw new Error('The PC data is invalid. Update Memoria and try again.');
-    if (epoch !== storageEpoch) return undefined;
-    // Clear or another writer may have filled the key during the request.
-    const current = await readCurrentDocument();
-    if (epoch !== storageEpoch) return undefined;
-    if (current !== undefined) return current;
-    const write = idbSet(IDB_KEY, parsed.data);
-    migrationWriteInFlight = write;
-    try {
-      await write;
-    } finally {
-      if (migrationWriteInFlight === write) migrationWriteInFlight = null;
-    }
-    if (epoch !== storageEpoch) return undefined;
-    return { raw: parsed.data, layout: 'single' };
-  }
-  return undefined;
-}
-
-let purgeScheduled = false;
-
-/**
- * Plaintext credentials from retired notification channels (legacy-import.ts)
- * are purged once per session, while the app idles, so startup never waits on it.
- */
-function schedulePurgeRetiredSecrets(): void {
-  if (purgeScheduled) return;
-  purgeScheduled = true;
-  const run = () =>
-    void import('./legacy-import').then((legacy) => legacy.purgeRetiredSecrets()).catch(() => (purgeScheduled = false));
-  if (typeof requestIdleCallback === 'function') requestIdleCallback(run, { timeout: 5000 });
-  else setTimeout(run, 0);
-}
-
-/** How a reading's provenance is told to a shared action. */
-function actionProvenance(provenance: ObservationProvenance | undefined): ActionProvenance {
-  if (!provenance || provenance.kind === 'manual' || provenance.kind === 'estimate') return { via: 'ui' };
-  return {
-    via: provenance.kind === 'screenshot' ? 'ocr' : 'connector',
-    observedAt: provenance.observedAt,
-    ...(provenance.provider ? { provider: provenance.provider } : {}),
-  };
 }
 
 /**
@@ -734,19 +142,6 @@ function runAction(action: AppAction, provenance: ActionProvenance, label: strin
     return result.state;
   }, label);
   return undo;
-}
-
-function announceMutation(): void {
-  document.dispatchEvent(new CustomEvent('tg-mutated'));
-}
-
-if (typeof window !== 'undefined' && typeof document !== 'undefined') {
-  window.addEventListener('pagehide', () => {
-    void flushPersist().catch(() => undefined);
-  });
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) void flushPersist().catch(() => undefined);
-  });
 }
 
 export interface AppStore {
@@ -782,17 +177,7 @@ export interface AppStore {
    */
   dispatchAction(action: AppAction, provenance?: ActionProvenance): AppAction | undefined;
 
-  addGameFromPreset(
-    preset: GamePreset,
-    over: {
-      tz?: string;
-      server?: string;
-      capOverrides?: Record<number, number>;
-      name?: string;
-      short?: string;
-      accountLabel?: string;
-    },
-  ): string;
+  addGameFromPreset(preset: GamePreset, over: GamePresetOverrides): string;
   addBlankGame(name: string): string;
   updateGame(id: string, patch: Partial<Game>): void;
   deleteGame(id: string): void;
@@ -865,1161 +250,503 @@ export interface AppStore {
   importJson(text: string): boolean;
 }
 
-export const useApp = create<AppStore>((set, get) => ({
-  history: emptyHistory(uid()),
-  state: emptyState(),
-  loaded: false,
-  loadError: '',
-  saveError: '',
-  syncStatus: 'idle',
-  syncError: '',
-  lastSyncAt: null,
-  cloudStatus: 'off',
-  cloudError: '',
-  cloudFileName: '',
-  lastCloudSyncAt: null,
-
-  async load() {
-    // A refresh started during Clear must read the result of Clear, not adopt
-    // a legacy key while the deletion is still working through those keys.
-    if (clearInFlight) await clearInFlight;
-    const epoch = storageEpoch;
-    set({ loadError: '' });
-    schedulePurgeRetiredSecrets();
-    const before = get().state;
-    // Refresh must not replace an edit made during the debounce window.
-    try {
-      await flushPersist();
-    } catch {
-      // Keep the current view available so the user can retry or export it.
-      if (get().loaded) return;
-    }
-    if (epoch !== storageEpoch) return;
-    try {
-      ensureTabChannel();
-      const [read, storedHistory] = await Promise.all([readStoredState(epoch), idbGet<LocalHistory>(IDB_HISTORY_KEY)]);
-      const disk = read?.raw;
-      const legacyHistory = (disk as LegacyStoredDocument | undefined)?.localHistory;
-      const raw =
-        disk && typeof disk === 'object'
-          ? Object.fromEntries(Object.entries(disk).filter(([key]) => key !== 'localHistory'))
-          : disk;
-      const stored = await stateForStorage(raw);
-      if (epoch !== storageEpoch) return;
-      const at = now();
-      const editedWhileLoading = get().loaded && get().state !== before;
-      const boundedStoredHistory = storedHistory ? boundHistory(storedHistory) : undefined;
-      let history = editedWhileLoading
-        ? get().history
-        : boundedStoredHistory
-          ? boundedStoredHistory
-          : legacyHistory
-            ? boundHistory(legacyHistory)
-            : emptyHistory(uid());
-      let next = editedWhileLoading ? collapseSourceTwins(mergeState(stored.state, get().state), at) : stored.state;
-      if (stored.repaired && raw) {
-        // Keep the original pre-migration document for recovery, including removed fields.
-        const original = { ...(raw as LegacyStoredDocument) };
-        delete original.localHistory;
-        history = checkpoint(history, original as AppState, 'Before migration', at, uid());
-        const baseline = normalizeState(raw);
-        const stamped = stampChanges(baseline, next, history, at);
-        next = stamped.state;
-        history = recordAction({ ...history, clock: stamped.clock }, raw as AppState, next, 'Migration', at, uid());
-      }
-      // The same object when nothing was dropped, slimmed, or pruned, so a
-      // slimmed tombstone is written once and not again on every load.
-      const compacted = compactState(next, at - TOMBSTONE_RETENTION_MS);
-      const compactedSomething = compacted !== next;
-      next = compacted;
-      const daily = ensureDailyCheckpoint(history, next, at);
-      history = daily.history;
-      const stateUnchangedOnDisk =
-        raw !== undefined &&
-        read?.layout === 'sliced' &&
-        !editedWhileLoading &&
-        !stored.repaired &&
-        legacyHistory === undefined &&
-        !compactedSomething;
-      const historyUnchangedOnDisk =
-        raw !== undefined &&
-        !editedWhileLoading &&
-        !stored.repaired &&
-        legacyHistory === undefined &&
-        storedHistory !== undefined &&
-        history === storedHistory;
-      retireSingleKey = read?.layout === 'single';
-      lastWrittenState = stateUnchangedOnDisk ? next : null;
-      lastWrittenHistory = historyUnchangedOnDisk ? history : null;
-      set({ state: next, history, loaded: true, loadError: '' });
-      if (raw !== undefined || editedWhileLoading || legacyHistory !== undefined || storedHistory !== undefined) {
-        persist(next, history, { broadcast: false });
-      }
-      // Each game's old single notes box becomes a note of its own (notes.ts).
-      if (get().state.games.some((game) => game.notes)) get().batch((state) => adoptGameNotes(state, now()), 'Notes');
-      const seedPlan = planSeedImport(get().state, now());
-      if (seedPlan.length > 0) get().batch((state) => applySeedPlan(state, seedPlan), 'Feed import');
-    } catch (error) {
-      if (epoch !== storageEpoch) return;
-      set({
-        loaded: false,
-        loadError: error instanceof Error ? error.message : 'Local data could not be opened.',
-      });
-    }
-  },
-
-  async clearLocalData() {
-    if (clearInFlight) return clearInFlight;
-    ++storageEpoch;
-    clearTimeout(persistTimer);
-    persistTimer = undefined;
-    pendingState = null;
-    pendingHistory = null;
-    pendingBroadcast = false;
-    lastWrittenState = null;
-    lastWrittenHistory = null;
-    retireSingleKey = false;
-    const clearing = (async () => {
-      try {
-        // Finish an older write before deleting, so it cannot restore cleared data.
-        await persistInFlight?.catch(() => undefined);
-        // An adoption write may have already started before this epoch changed.
-        // Wait only for that write; stale reads can finish later and are ignored.
-        await migrationWriteInFlight?.catch(() => undefined);
-        pendingState = null;
-        pendingHistory = null;
-        pendingBroadcast = false;
-        lastWrittenState = null;
-        lastWrittenHistory = null;
-        await idbDelMany([...SLICE_KEYS]);
-        await idbDel(IDB_KEY);
-        await idbDel(IDB_HISTORY_KEY);
-        const { legacyCandidates, purgeRetiredSecrets } = await import('./legacy-import');
-        // Every legacy document, INCLUDING the identity-suffixed ones the reader
-        // deliberately leaves in place. Adoption is conservative because it must
-        // not destroy data; an explicit wipe is the opposite, and leaving another
-        // identity's copy behind here would make "clear local data" a lie.
-        for (const { key } of await legacyCandidates()) await idbDel(key);
-        // The same applies to the retired notification credentials, or the one
-        // action a user takes to wipe the device leaves their bot token behind.
-        purgeRetiredSecrets();
-        try {
-          // Left by the retired readings import and Calendar changes review.
-          localStorage.removeItem('memoria-import-history');
-          localStorage.removeItem('memoria-calendar-changes');
-        } catch {
-          // Restricted localStorage must not prevent clearing the main database.
-        }
-        set({ state: emptyState(), history: emptyHistory(uid()), loaded: true, loadError: '', saveError: '' });
-        notifyOtherTabs('cleared');
-      } catch (error) {
-        set({ loadError: error instanceof Error ? error.message : 'Local data could not be cleared.' });
-      }
-    })();
-    clearInFlight = clearing;
-    try {
-      await clearing;
-    } finally {
-      if (clearInFlight === clearing) clearInFlight = null;
-    }
-  },
-
-  replaceState(next) {
-    // A merge can bring in another device's copy of an imported event. The
-    // repair tombstones it, and that change has to go back out to the peers.
-    const collapsed = collapseSourceTwins(next, now());
-    const repair = collapsed !== next ? stampChanges(next, collapsed, get().history, now()) : null;
-    const repaired = repair?.state ?? next;
-    const before = get().state;
-    if (sameJson(before, repaired)) return;
-    const history = recordAction(
-      repair ? { ...get().history, clock: repair.clock } : get().history,
-      before,
-      repaired,
-      'Sync arrivals',
-      now(),
-      uid(),
-    );
-    set({ state: repaired, history });
-    persist(repaired, history, { broadcast: false });
-    if (repaired !== next) announceMutation();
-  },
-
-  setSyncStatus(status, error = '') {
-    set({ syncStatus: status, syncError: error, ...(status === 'ok' ? { lastSyncAt: now() } : {}) });
-  },
-
-  setCloudStatus(status, error = '') {
-    set({ cloudStatus: status, cloudError: error, ...(status === 'ok' ? { lastCloudSyncAt: now() } : {}) });
-  },
-
-  setCloudFileName(name) {
-    set({ cloudFileName: name });
-  },
-
-  mutate(fn) {
-    get().batch(fn);
-  },
-
-  dispatchAction(action, provenance = { via: 'ui' }) {
-    return runAction(action, provenance, ACTION_SPECS[action.kind]?.label ?? 'Edit');
-  },
-
-  batch(fn, label = 'Edit') {
-    const state = get().state;
-    const changed = fn(state);
-    if (changed === state) return;
-    let history = get().history;
-    const at = now();
-    if (label.includes('import') || label === 'Feed import' || label === 'Restore checkpoint')
-      history = checkpoint(history, state, `Before ${label.toLowerCase()}`, at, uid());
-    const daily = ensureDailyCheckpoint(history, state, at);
-    history = daily.history;
-    const stamped = stampChanges(state, collapseSourceTwins(changed, at), history, at);
-    if (sameJson(state, stamped.state)) return;
-    const recorded = recordAction({ ...history, clock: stamped.clock }, state, stamped.state, label, at, uid());
-    // No entry means no row changed, only their order, so nothing carries the
-    // new clock. Keeping the history object skips rewriting its whole blob.
-    if (recorded.journal !== history.journal) history = recorded;
-    // Retention, not an edit: neither compaction nor reading thinning is journaled.
-    // Thinning here keeps the document every sync sends within the schema limit.
-    const finalState = thinStateSnapshots(
-      daily.added ? compactState(stamped.state, at - TOMBSTONE_RETENTION_MS) : stamped.state,
-    );
-    set({ state: finalState, history });
-    persist(finalState, history, { broadcast: true });
-    announceMutation();
-  },
-
-  undoActivity(id) {
-    const history = get().history;
-    const index = history.journal.findIndex((entry) => entry.id === id);
-    const entry = history.journal[index];
-    if (!entry || entry.undone) return;
-    const next = undoAction(get().state, entry, history.journal.slice(index + 1));
-    // Mark together with the inverse in the same durable document.
-    set({
-      history: {
-        ...history,
-        journal: history.journal.map((item) => (item.id === id ? { ...item, undone: true } : item)),
-      },
-    });
-    get().batch(() => next, `Undo: ${entry.label}`);
-    persist(get().state, get().history, { broadcast: true });
-  },
-
-  restoreSavedCheckpoint(id) {
-    const saved = get().history.checkpoints.find((item) => item.id === id);
-    if (saved) get().batch((state) => restoreCheckpoint(state, normalizeState(saved.state)), 'Restore checkpoint');
-  },
-
-  completeDailies(gameId) {
-    const state = get().state;
-    const game = state.games.find((item) => item.id === gameId && !item.deleted);
-    if (!game || game.paused) return;
-    const tasks = checklistFor(state, game, now()).filter(isTickableDaily);
-    if (!tasks.length) return;
-    get().batch((s) => {
-      const t = now();
-      let completions = s.completions;
-      let stateTasks = s.tasks;
-      for (const item of tasks) {
-        completions = upsert(completions, {
-          id: completionId(item.taskId, item.periodKey),
-          taskId: item.taskId,
-          periodKey: item.periodKey,
-          done: true,
-          updatedAt: t,
-        });
-        // Collect-and-resend, exactly as pressing the row would.
-        if (item.mode === 'timer') {
-          const task = stateTasks.find((entry) => entry.id === item.taskId);
-          if (task)
-            stateTasks = patchIn(stateTasks, task.id, {
-              timerEndsAt: t + effectiveTimerDurationMinutes(task) * 60_000,
-            });
-        }
-      }
-      return { ...s, tasks: stateTasks, completions };
-    }, `Complete dailies: ${game.name}`);
-    return get().history.journal.at(-1)?.id;
-  },
-
-  addGameFromPreset(preset, over) {
-    const gameId = uid();
-    const t = now();
-    get().mutate((s) => {
-      const maxSort = Math.max(0, ...s.games.map((g) => g.sort + 1));
-      const game: Game = {
-        id: gameId,
-        name: over.name ?? preset.name,
-        presetKey: preset.key,
-        accountLabel: over.accountLabel,
-        short: over.short ?? preset.short,
-        color: preset.color,
-        color2: preset.color2,
-        // The accent, which was dropped here for as long as this function has
-        // existed. `gameRim` PREFERS the accent — it is the badge edge and the
-        // card rim, the two things a user picks a game out of a rail by — so
-        // every preset game fell back to its secondary and Genshin's navy
-        // `#2f4078` never reached a pixel. Seven of the nine presets ship an
-        // accent that differs from their secondary. It also kept `sameTrio` in
-        // resolveGameIdentityColors from ever matching a game to its own preset.
-        color3: preset.color3,
-        titleFont: preset.titleFont,
-        icon: preset.icon,
-        platform: preset.platform,
-        server: over.server,
-        tz: over.tz ?? preset.tz,
-        dailyResetHour: preset.dailyResetHour,
-        weeklyResetDay: preset.weeklyResetDay,
-        monthlyResetDay: preset.monthlyResetDay,
-        paused: false,
-        sort: maxSort,
-        notes: preset.notes,
-        processNames: preset.processNames,
-        updatedAt: t,
-      };
-      const resources: Resource[] = preset.resources.map((r, i) => ({
-        id: uid(),
-        gameId,
-        name: r.name,
-        cap: over.capOverrides?.[i] ?? r.cap,
-        regenMinutes: r.regenMinutes,
-        reserveCap: r.reserveCap,
-        reserveRegenMinutes: r.reserveRegenMinutes,
-        kind: r.kind,
-        reserveLabel: r.reserveLabel,
-        sort: i,
-        updatedAt: t,
-      }));
-      const tasks = tasksFromPreset(preset.tasks, gameId, t);
-      const created = seedMissingRegenSnapshots(
-        {
-          ...s,
-          games: [...s.games, game],
-          resources: [...s.resources, ...resources],
-          tasks: [...s.tasks, ...tasks],
-          chips: [
-            ...s.chips,
-            ...(preset.chips ?? []).map((chip, sort) => ({ ...chip, id: uid(), gameId, sort, updatedAt: t })),
-          ],
-        },
-        t,
-        uid,
-      );
-      return seedBundledEvents(created, t);
-    });
-    return gameId;
-  },
-
-  addBlankGame(name) {
-    const gameId = uid();
-    const t = now();
-    get().mutate((s) =>
-      seedMissingRegenSnapshots(
-        {
-          ...s,
-          games: [
-            ...s.games,
-            {
-              id: gameId,
-              name,
-              short: name.slice(0, 4),
-              // Brand accent, so a custom game starts on-system and the user can
-              // change it to whatever that game actually looks like.
-              color: '#7c5cff',
-              icon: '',
-              platform: 'both',
-              tz: 'Etc/UTC',
-              dailyResetHour: 4,
-              weeklyResetDay: 1,
-              monthlyResetDay: 1,
-              paused: false,
-              sort: Math.max(0, ...s.games.map((g) => g.sort + 1)),
-              updatedAt: t,
-            },
-          ],
-          resources: [
-            ...s.resources,
-            {
-              id: uid(),
-              gameId,
-              name: 'Energy',
-              cap: 100,
-              regenMinutes: 6,
-              reserveCap: 0,
-              sort: 0,
-              updatedAt: t,
-            },
-          ],
-        },
-        t,
-        uid,
-      ),
-    );
-    return gameId;
-  },
-
-  updateGame(id, patch) {
-    get().mutate((s) => ({ ...s, games: patchIn(s.games, id, patch) }));
-  },
-
-  addGameCodes(gameId, entries) {
-    const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
-    if (!game) return 0;
-    const presetKey = game.presetKey ?? presetForGame(game)?.key;
-    const existing = game.codes ?? [];
-    const seen = new Set(existing.map((item) => item.code.toLowerCase()));
-    const room = MAX_GAME_CODES - existing.length;
-    const addedAt = now();
-    const added: GameCode[] = [];
-    for (const entry of entries) {
-      if (added.length >= room) break;
-      const code = entry.code.trim();
-      if (!code || code.length > MAX_CODE_LENGTH || seen.has(code.toLowerCase())) continue;
-      seen.add(code.toLowerCase());
-      const rewards = entry.rewards?.trim().slice(0, 200);
-      const link = entry.redeemUrl?.trim();
-      const redeemUrl =
-        link && link.startsWith('https://') && link.length <= 500 ? link : defaultRedeemUrl(presetKey, code);
-      const expiresAt =
-        entry.expiresAt !== undefined && Number.isFinite(entry.expiresAt) && entry.expiresAt > 0
-          ? Math.round(entry.expiresAt)
-          : undefined;
-      added.push({
-        id: uid(),
-        code,
-        addedAt,
-        ...(rewards ? { rewards } : {}),
-        ...(expiresAt !== undefined ? { expiresAt } : {}),
-        ...(redeemUrl ? { redeemUrl } : {}),
-      });
-    }
-    if (added.length === 0) return 0;
-    patchGameCodes(get().batch, gameId, 'Add codes', (codes) => [...codes, ...added]);
-    return added.length;
-  },
-
-  toggleGameCodeRedeemed(gameId, codeId) {
-    const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
-    const code = game?.codes?.find((item) => item.id === codeId);
-    if (!code) return;
-    runAction(
-      { kind: 'code.redeem', gameId, codeId, redeemed: !code.redeemed },
-      { via: 'ui' },
-      code.redeemed ? 'Unmark code' : 'Mark code redeemed',
-    );
-  },
-
-  removeGameCode(gameId, codeId) {
-    const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
-    if (!game?.codes?.some((item) => item.id === codeId)) return;
-    patchGameCodes(get().batch, gameId, 'Remove code', (codes) => codes.filter((item) => item.id !== codeId));
-  },
-
-  deleteGame(id) {
-    get().mutate((s) => ({
-      ...s,
-      games: tombstone(s.games, (g) => g.id === id),
-      resources: tombstone(s.resources, (r) => r.gameId === id),
-      snapshots: s.snapshots.map((reading) =>
-        s.resources.some((resource) => resource.id === reading.resourceId && resource.gameId === id)
-          ? { ...reading, deleted: true }
-          : reading,
-      ),
-      completions: tombstone(s.completions, (completion) =>
-        s.tasks.some((task) => task.id === completion.taskId && task.gameId === id),
-      ),
-      tasks: tombstone(s.tasks, (t) => t.gameId === id),
-      chips: tombstone(s.chips, (c) => c.gameId === id),
-      events: tombstone(s.events, (e) => e.gameId === id),
-      alertRules: tombstone(s.alertRules, (rule) => rule.gameId === id),
-      reminders: tombstone(s.reminders, (reminder) => reminder.gameId === id),
-      questMarks: tombstone(s.questMarks, (mark) => mark.gameId === id),
-      customQuests: tombstone(s.customQuests, (quest) => quest.gameId === id),
-      notes: tombstone(s.notes, (note) => note.gameId === id),
-    }));
-  },
-
-  upsertResource(res) {
-    get().mutate((s) => {
-      const existing = res.id ? s.resources.find((resource) => resource.id === res.id) : undefined;
-      if (existing) {
-        const updated = { ...existing, ...res, updatedAt: now() };
-        const next = { ...s, resources: upsert(s.resources, updated) };
-        const rulesChanged =
-          effectiveResourceKind(existing) !== effectiveResourceKind(updated) ||
-          existing.cap !== updated.cap ||
-          existing.regenMinutes !== updated.regenMinutes ||
-          existing.reserveCap !== updated.reserveCap ||
-          existing.reserveRegenMinutes !== updated.reserveRegenMinutes;
-        if (!rulesChanged || existing.deleted || updated.deleted) return next;
-        const snapshot = latestSnapshots(s.snapshots).get(existing.id);
-        if (!snapshot) return seedMissingRegenSnapshots(next, updated.updatedAt, uid);
-        const game = s.games.find((item) => item.id === existing.gameId);
-        // Apply the old rules until this edit, then begin the new rules from the
-        // current reading. A lower cap must not discard already-held energy or reserve.
-        const projection = projectEnergy(existing, snapshot, updated.updatedAt, game);
-        return recordEnergySnapshot(
-          next,
-          {
-            resourceId: existing.id,
-            value: projection.value,
-            reserve:
-              projection.reserve == null ? snapshot.reserve : Math.max(projection.reserve, snapshot.reserve ?? 0),
-          },
-          updated.updatedAt,
-        );
-      }
-      const item: Resource = {
-        id: res.id ?? uid(),
-        gameId: res.gameId,
-        name: res.name ?? 'Energy',
-        cap: res.cap ?? 100,
-        regenMinutes: res.regenMinutes ?? 6,
-        reserveCap: res.reserveCap ?? 0,
-        reserveRegenMinutes: res.reserveRegenMinutes,
-        kind: res.kind,
-        reserveLabel: res.reserveLabel,
-        sort: res.sort ?? s.resources.filter((r) => r.gameId === res.gameId).length,
-        updatedAt: now(),
-      };
-      return seedMissingRegenSnapshots({ ...s, resources: [...s.resources, item] }, item.updatedAt, uid);
-    });
-  },
-
-  moveResource(id, direction) {
-    get().mutate((s) => {
-      const resource = s.resources.find((item) => item.id === id && !item.deleted);
-      if (!resource) return s;
-      const ordered = s.resources
-        .filter((item) => item.gameId === resource.gameId && !item.deleted)
-        .sort((a, b) => a.sort - b.sort);
-      const index = ordered.findIndex((item) => item.id === id);
-      const other = index + direction;
-      if (other < 0 || other >= ordered.length) return s;
-      [ordered[index], ordered[other]] = [ordered[other]!, ordered[index]!];
-      const positions = new Map(ordered.map((item, position) => [item.id, position]));
-      const updatedAt = now();
-      return {
-        ...s,
-        resources: s.resources.map((item) => {
-          const sort = positions.get(item.id);
-          return sort == null || sort === item.sort ? item : { ...item, sort, updatedAt };
-        }),
-      };
-    });
-  },
-
-  deleteResource(id) {
-    get().mutate((s) => ({ ...s, resources: tombstone(s.resources, (r) => r.id === id) }));
-  },
-
-  upsertChip(chip) {
-    get().mutate((s) => {
-      if (chip.id && s.chips.some((c) => c.id === chip.id)) {
-        return { ...s, chips: patchIn(s.chips, chip.id, chip) };
-      }
-      const item: QuickChip = {
-        id: chip.id ?? uid(),
-        gameId: chip.gameId,
-        label: chip.label ?? 'Spend',
-        delta: chip.delta ?? -20,
-        sort: chip.sort ?? s.chips.filter((c) => c.gameId === chip.gameId && !c.deleted).length,
-        updatedAt: now(),
-      };
-      return { ...s, chips: [...s.chips, item] };
-    });
-  },
-
-  deleteChip(id) {
-    get().mutate((s) => ({ ...s, chips: tombstone(s.chips, (c) => c.id === id) }));
-  },
-
-  setEnergy(resourceId, value, reserve, provenance) {
-    runAction(
-      { kind: 'energy.set', resourceId, value, ...(reserve != null ? { reserve } : {}) },
-      actionProvenance(provenance),
-      'Edit',
-    );
-  },
-
-  applyScreenshotReadings(input) {
-    get().batch((start) => {
-      const game = start.games.find((item) => item.id === input.gameId && !item.deleted);
-      if (!game) return start;
-      const at = now();
-      const observedAt =
-        Number.isFinite(input.observedAt) && input.observedAt > 0 ? Math.min(at, Math.round(input.observedAt)) : at;
-      const provenance: ObservationProvenance = {
-        kind: 'screenshot',
-        provider: input.provider,
-        observedAt,
-        importedAt: at,
-      };
-      let s = start;
-      for (const reading of input.readings) {
-        const res = s.resources.find(
-          (item) => item.id === reading.resourceId && item.gameId === game.id && !item.deleted,
-        );
-        const value = res ? clampInt(reading.value, res.cap) : undefined;
-        if (!res || value == null) continue;
-        let reserve =
-          reading.reserve != null && res.reserveCap > 0 ? clampInt(reading.reserve, res.reserveCap) : undefined;
-        // A reading of the main bar alone carries the projected reserve over, as setEnergy does.
-        if (reserve == null && res.reserveCap > 0) {
-          const snap = latestSnapshots(s.snapshots).get(res.id);
-          const kept = snap ? (projectEnergy(res, snap, at, game).reserve ?? snap.reserve) : undefined;
-          reserve = kept != null ? clampInt(kept, res.reserveCap) : undefined;
-        }
-        s = recordEnergySnapshot(
-          s,
-          { resourceId: res.id, value, ...(reserve != null ? { reserve } : {}), provenance },
-          at,
-          observedAt,
-        );
-      }
-      for (const item of input.tasks) {
-        const task = s.tasks.find((t) => t.id === item.taskId && t.gameId === game.id && !t.deleted);
-        if (!task) continue;
-        // An older screenshot ticks the period it was taken in, not the one open now.
-        const periodKey = taskPeriodKey(game, task, observedAt);
-        const target = effectiveCountTarget(task);
-        const countDone = item.action === 'count' ? clampInt(item.countDone ?? NaN, target) : undefined;
-        if (item.action === 'count' && countDone == null) continue;
-        s = {
-          ...s,
-          completions: upsert(s.completions, {
-            id: completionId(task.id, periodKey),
-            taskId: task.id,
-            periodKey,
-            done: countDone == null ? true : countDone >= target,
-            ...(countDone != null ? { countDone } : {}),
-            updatedAt: at,
-            provenance,
-          }),
-        };
-      }
-      const currency =
-        input.savings?.currency != null ? clampInt(input.savings.currency, MAX_SAVINGS_AMOUNT) : undefined;
-      const tickets = input.savings?.tickets != null ? clampInt(input.savings.tickets, MAX_SAVINGS_AMOUNT) : undefined;
-      if (currency != null || tickets != null) {
-        const current = game.savings;
-        const savings = {
-          ...(current ?? { participation: 1, goals: [] }),
-          currency: currency ?? current?.currency ?? 0,
-          tickets: tickets ?? current?.tickets ?? 0,
-          takenAt: Math.max(1, observedAt),
-        };
-        s = { ...s, games: patchIn(s.games, game.id, { savings }) };
-      }
-      for (const item of input.events ?? []) {
-        const event = s.events.find((ev) => ev.id === item.eventId && ev.gameId === game.id && !ev.deleted);
-        if (event) s = { ...s, events: patchIn(s.events, event.id, eventProgressPatch(event, item.progress)) };
-      }
-      return s;
-    }, 'Screenshot reading');
-  },
-
-  applyConnectorObservation(gameId, obs) {
-    let applied = 0;
-    get().batch((s) => {
-      const result = applyObservation(s, gameId, obs, now(), uid(), uid);
-      applied = result.applied;
-      return result.applied > 0 ? result.state : s;
-    }, 'Live reading sync');
-    return applied;
-  },
-
-  adjustEnergy(resourceId, delta) {
-    // A spend is the shared action; a gain has no action of its own yet.
-    if (delta < 0 && Number.isFinite(delta)) {
-      runAction({ kind: 'energy.spend', resourceId, amount: -delta, opId: uid() }, { via: 'ui' }, 'Edit');
-      return;
-    }
-    get().mutate((s) => {
-      const res = s.resources.find((r) => r.id === resourceId && !r.deleted);
-      if (!res) return s;
-      const game = s.games.find((g) => g.id === res.gameId);
-      const snap = latestSnapshots(s.snapshots).get(resourceId);
-      const at = now();
-      const proj = projectEnergy(res, snap, at, game);
-      const next = Math.max(0, Math.min(res.cap, proj.value + delta));
-      // Persist the PROJECTED reserve, not the snapshot's — reserve keeps growing
-      // while the bar is capped and a quick adjustment must not roll it back.
-      const rawReserve = res.reserveCap > 0 ? (proj.reserve ?? snap?.reserve) : undefined;
-      const clampedReserve =
-        rawReserve != null ? Math.min(res.reserveCap, Math.max(0, Math.round(rawReserve))) : undefined;
-      // Preserve fractional regeneration phase across +/- spends when below cap.
-      let takenAtOverride: number | undefined;
-      if (
-        effectiveResourceKind(res) === 'regen' &&
-        res.regenMinutes > 0 &&
-        snap &&
-        proj.value < res.cap &&
-        next < res.cap
-      ) {
-        const frac = proj.precise - Math.floor(proj.precise);
-        if (frac > 1e-6 && frac < 1 - 1e-6) {
-          takenAtOverride = at - Math.round(frac * res.regenMinutes * 60_000);
-        }
-      }
-      return recordEnergySnapshot(
-        s,
-        { resourceId, value: next, ...(clampedReserve != null ? { reserve: clampedReserve } : {}) },
-        at,
-        takenAtOverride,
-      );
-    });
-  },
-
-  importRemoteEvents(payload) {
-    let bytes = Infinity;
-    try {
-      bytes = new TextEncoder().encode(JSON.stringify(payload)).byteLength;
-    } catch {
-      /* Invalid input is rejected below. */
-    }
-    const parsed = bytes <= MAX_EVENT_FEED_BYTES ? RemoteEventFeedSchema.safeParse(payload) : null;
-    if (!parsed?.success) return { applied: 0, skipped: true, error: 'Event update was invalid. Kept saved events.' };
-    const feed = parsed.data;
-    const at = now();
-    const generatedAt = Date.parse(feed.generatedAt);
-    const current = get().state.settings.remoteFeedVersion;
-    if (generatedAt > at + 300_000 || feed.seedUpdated > new Date(at).toISOString().slice(0, 10))
-      return { applied: 0, skipped: true, error: 'Event update has a future date.' };
-    if (
-      feed.seedUpdated < SEED_UPDATED ||
-      (current && (generatedAt < Date.parse(current.generatedAt) || feed.seedUpdated < current.seedUpdated))
-    )
-      return { applied: 0, skipped: true };
-    // Equal publication time with different contents is ambiguous. A reviewed
-    // correction must carry a later publication timestamp.
-    if (current && generatedAt === Date.parse(current.generatedAt) && feed.revision !== current.revision)
-      return { applied: 0, skipped: true };
-    const plan = planSeedImport(get().state, at, feed);
-    if (!plan.length && current?.revision === feed.revision) return { applied: 0, skipped: true };
-    get().batch((state) => {
-      const next = applySeedPlan(state, plan, feed.seedUpdated);
-      const result = {
-        ...next,
-        settings: {
-          ...next.settings,
-          remoteFeedVersion: {
-            generatedAt: feed.generatedAt,
-            seedUpdated: feed.seedUpdated,
-            revision: feed.revision,
-            receivedAt: at,
-          },
-          fieldUpdatedAt: settingsFieldClocks(state.settings),
-          updatedAt: at,
-        },
-      };
-      assertStateCapacity(result);
-      return result;
-    }, 'Feed import');
-    return { applied: plan.length, skipped: false };
-  },
-
-  setTaskDone(taskId, periodKey, done) {
-    const at = now();
-    get().mutate((s) => ({
-      ...s,
-      completions: upsert(s.completions, {
-        id: completionId(taskId, periodKey),
-        taskId,
-        periodKey,
-        done,
-        updatedAt: at,
-        provenance: { kind: 'manual', observedAt: at, importedAt: at },
-      }),
-    }));
-  },
-
-  /**
-   * One press means one thing: "I have just collected this dispatch and sent it
-   * out again". It records the period as done and restarts the return timer.
-   *
-   * There used to be a separate `startTaskTimer` with a byte-identical body,
-   * chosen by whether a timer happened to be running. The card no longer asks
-   * that question — start, restart and collect are the same user act — so the
-   * twin is gone.
-   */
-  restartTaskTimer(taskId, periodKey) {
-    const t = now();
-    const task = get().state.tasks.find((item) => item.id === taskId);
-    if (!task) return;
-    const duration = effectiveTimerDurationMinutes(task) * 60_000;
-    get().mutate((s) => ({
-      ...s,
-      tasks: patchIn(s.tasks, taskId, { timerEndsAt: t + duration }),
-      completions: upsert(s.completions, {
-        id: completionId(taskId, periodKey),
-        taskId,
-        periodKey,
-        done: true,
-        updatedAt: t,
-        provenance: { kind: 'manual', observedAt: t, importedAt: t },
-      }),
-    }));
-  },
-
-  advanceTaskTimer(taskId, periodKey, minutes) {
-    const t = now();
-    const task = get().state.tasks.find((item) => item.id === taskId);
-    if (!task) return;
-    if (task.timerStepMinutes == null) {
-      get().restartTaskTimer(taskId, periodKey);
-      return;
-    }
-    if (task.timerEndsAt == null || !Number.isFinite(minutes) || minutes <= 0) return;
-    const timerEndsAt = Math.max(t, task.timerEndsAt - minutes * 60_000);
-    get().mutate((s) => ({
-      ...s,
-      tasks: patchIn(s.tasks, taskId, { timerEndsAt }),
-      completions: upsert(s.completions, {
-        id: completionId(taskId, periodKey),
-        taskId,
-        periodKey,
-        done: true,
-        updatedAt: t,
-        provenance: { kind: 'manual', observedAt: t, importedAt: t },
-      }),
-    }));
-  },
-
-  setTaskCount(taskId, periodKey, countDone) {
-    const at = now();
-    const task = get().state.tasks.find((item) => item.id === taskId);
-    const target = task ? effectiveCountTarget(task) : 1;
-    const done = countDone >= target;
-    get().mutate((s) => ({
-      ...s,
-      completions: upsert(s.completions, {
-        id: completionId(taskId, periodKey),
-        taskId,
-        periodKey,
-        done,
-        countDone,
-        updatedAt: at,
-        provenance: { kind: 'manual', observedAt: at, importedAt: at },
-      }),
-    }));
-  },
-
-  addTask(gameId, name, cadence, intervalDays = 2) {
-    const t = now();
-    get().mutate((s) => ({
-      ...s,
-      tasks: [
-        ...s.tasks,
-        {
-          id: uid(),
-          gameId,
-          name,
-          cadence,
-          intervalDays,
-          anchorAt: t,
-          sort: s.tasks.filter((x) => x.gameId === gameId).length,
-          updatedAt: t,
-        },
-      ],
-    }));
-  },
-
-  addMissingPresetTasks(gameId) {
-    const state = get().state;
-    const game = state.games.find((candidate) => candidate.id === gameId);
-    if (!game) return 0;
-    const existing = state.tasks.filter((task) => task.gameId === gameId);
-    const missing = missingPresetTasks(game, existing);
-    if (missing.length === 0) return 0;
-
-    const t = now();
-    get().mutate((s) => {
-      const sortBase = Math.max(0, ...existing.map((task) => task.sort + 1));
-      const added = tasksFromPreset(missing, gameId, t, sortBase);
-      return { ...s, tasks: [...s.tasks, ...added] };
-    });
-    return missing.length;
-  },
-
-  addMissingPresetTasksEverywhere() {
-    const state = get().state;
-    const t = now();
-    const added: Task[] = [];
-    for (const game of state.games) {
-      if (game.deleted) continue;
-      const existing = state.tasks.filter((task) => task.gameId === game.id);
-      const missing = missingPresetTasks(game, existing);
-      const sortBase = Math.max(0, ...existing.map((task) => task.sort + 1));
-      added.push(...tasksFromPreset(missing, game.id, t, sortBase));
-    }
+export const useApp = create<AppStore>((set, get) => {
+  const addMissingForGames = (games: Game[]): number => {
+    const added = collectMissingPresetTasks(get().state, games, now());
     if (added.length === 0) return 0;
     get().mutate((s) => ({ ...s, tasks: [...s.tasks, ...added] }));
     return added.length;
-  },
+  };
 
-  updateTask(id, patch) {
-    get().mutate((s) => ({ ...s, tasks: patchIn(s.tasks, id, patch) }));
-  },
+  const handle = { getState: get, setState: set };
 
-  deleteTask(id) {
-    get().mutate((s) => ({ ...s, tasks: tombstone(s.tasks, (t) => t.id === id) }));
-  },
+  return {
+    history: emptyHistory(uid()),
+    state: emptyState(),
+    loaded: false,
+    loadError: '',
+    saveError: '',
+    syncStatus: 'idle',
+    syncError: '',
+    lastSyncAt: null,
+    cloudStatus: 'off',
+    cloudError: '',
+    cloudFileName: '',
+    lastCloudSyncAt: null,
 
-  upsertEvent(ev) {
-    get().upsertEvents([ev]);
-  },
+    load: () => loadStoredDocument(handle),
+    clearLocalData: () => clearStoredData(handle),
 
-  upsertEvents(list) {
-    if (list.length === 0) return;
-    get().batch((s) => {
-      const byId = new Map(s.events.map((event) => [event.id, event]));
-      for (const event of list) applyEventUpsert(byId, event);
-      return { ...s, events: [...byId.values()] };
-    });
-  },
+    replaceState(next) {
+      // A merge can bring in another device's copy of an imported event. The
+      // repair tombstones it, and that change has to go back out to the peers.
+      const collapsed = collapseSourceTwins(next, now());
+      const repair = collapsed !== next ? stampChanges(next, collapsed, get().history, now()) : null;
+      const repaired = repair?.state ?? next;
+      const before = get().state;
+      if (sameJson(before, repaired)) return;
+      const history = recordAction(
+        repair ? { ...get().history, clock: repair.clock } : get().history,
+        before,
+        repaired,
+        'Sync arrivals',
+        now(),
+        uid(),
+      );
+      set({ state: repaired, history });
+      persist(repaired, history, { broadcast: false });
+      if (repaired !== next) announceMutation();
+    },
 
-  deleteEvent(id) {
-    get().mutate((s) => ({ ...s, events: tombstone(s.events, (e) => e.id === id) }));
-  },
+    setSyncStatus(status, error = '') {
+      set({ syncStatus: status, syncError: error, ...(status === 'ok' ? { lastSyncAt: now() } : {}) });
+    },
 
-  setEventProgress(eventId, progress) {
-    get().batch((s) => writeEventProgress(s, eventId, (event) => eventProgressPatch(event, progress)));
-  },
+    setCloudStatus(status, error = '') {
+      set({ cloudStatus: status, cloudError: error, ...(status === 'ok' ? { lastCloudSyncAt: now() } : {}) });
+    },
 
-  toggleEventDone(eventId) {
-    const state = get().state;
-    const event = liveEvent(state, eventId);
-    if (event) get().setEventProgress(eventId, eventStatus(state, event) === 'done' ? 'none' : 'done');
-  },
+    setCloudFileName(name) {
+      set({ cloudFileName: name });
+    },
 
-  setEventPartsDone(eventId, partsDone) {
-    get().batch((s) => writeEventProgress(s, eventId, (event) => eventPartsPatch(event, partsDone)));
-  },
+    mutate(fn) {
+      get().batch(fn);
+    },
 
-  upsertRule(rule) {
-    get().mutate((s) => {
-      const existing = s.alertRules.find((r) => r.type === rule.type && r.gameId === rule.gameId && !r.deleted);
-      if (existing) {
-        return { ...s, alertRules: patchIn(s.alertRules, existing.id, rule) };
-      }
-      const item: AlertRule = {
-        id: uid(),
-        gameId: rule.gameId,
-        type: rule.type,
-        thresholdMinutes: rule.thresholdMinutes ?? 120,
-        enabled: rule.enabled ?? true,
-        updatedAt: now(),
-      };
-      return { ...s, alertRules: [...s.alertRules, item] };
-    });
-  },
+    dispatchAction(action, provenance = { via: 'ui' }) {
+      return runAction(action, provenance, ACTION_SPECS[action.kind]?.label ?? 'Edit');
+    },
 
-  clearRule(type, gameId) {
-    get().mutate((s) => ({
-      ...s,
-      alertRules: tombstone(s.alertRules, (r) => r.type === type && r.gameId === gameId && !r.deleted),
-    }));
-  },
+    batch(fn, label = 'Edit') {
+      const state = get().state;
+      const changed = fn(state);
+      if (changed === state) return;
+      let history = get().history;
+      const at = now();
+      if (label.includes('import') || label === 'Feed import' || label === 'Restore checkpoint')
+        history = checkpoint(history, state, `Before ${label.toLowerCase()}`, at, uid());
+      const daily = ensureDailyCheckpoint(history, state, at);
+      history = daily.history;
+      const stamped = stampChanges(state, collapseSourceTwins(changed, at), history, at);
+      if (sameJson(state, stamped.state)) return;
+      const recorded = recordAction({ ...history, clock: stamped.clock }, state, stamped.state, label, at, uid());
+      // No entry means no row changed, only their order, so nothing carries the
+      // new clock. Keeping the history object skips rewriting its whole blob.
+      if (recorded.journal !== history.journal) history = recorded;
+      // Retention, not an edit: neither compaction nor reading thinning is journaled.
+      // Thinning here keeps the document every sync sends within the schema limit.
+      const finalState = thinStateSnapshots(
+        daily.added ? compactState(stamped.state, at - TOMBSTONE_RETENTION_MS) : stamped.state,
+      );
+      set({ state: finalState, history });
+      persist(finalState, history, { broadcast: true });
+      announceMutation();
+    },
 
-  addReminder(message, at, gameId, repeatDays, style) {
-    const repeat = repeatDays && repeatDays >= 1 ? { repeatDays: Math.min(365, Math.round(repeatDays)) } : {};
-    // A repeating reminder set in the past starts at its next turn still to come.
-    const t = now();
-    const every = (repeat.repeatDays ?? 0) * 86_400_000;
-    const first = every && at <= t ? at + Math.ceil((t - at + 1) / every) * every : at;
-    get().mutate((s) => ({
-      ...s,
-      reminders: [
-        ...s.reminders,
-        {
-          id: uid(),
-          gameId,
-          message,
-          at: first,
-          ...repeat,
-          ...(style ? { style } : {}),
+    undoActivity(id) {
+      const history = get().history;
+      const index = history.journal.findIndex((entry) => entry.id === id);
+      const entry = history.journal[index];
+      if (!entry || entry.undone) return;
+      const next = undoAction(get().state, entry, history.journal.slice(index + 1));
+      // Mark together with the inverse in the same durable document.
+      set({
+        history: {
+          ...history,
+          journal: history.journal.map((item) => (item.id === id ? { ...item, undone: true } : item)),
+        },
+      });
+      get().batch(() => next, `Undo: ${entry.label}`);
+      persist(get().state, get().history, { broadcast: true });
+    },
+
+    restoreSavedCheckpoint(id) {
+      const saved = get().history.checkpoints.find((item) => item.id === id);
+      if (saved) get().batch((state) => restoreCheckpoint(state, normalizeState(saved.state)), 'Restore checkpoint');
+    },
+
+    completeDailies(gameId) {
+      const state = get().state;
+      const game = state.games.find((item) => item.id === gameId && !item.deleted);
+      if (!game || game.paused) return;
+      const tasks = checklistFor(state, game, now()).filter(isTickableDaily);
+      if (!tasks.length) return;
+      get().batch((s) => completeDailiesState(s, tasks, now()), `Complete dailies: ${game.name}`);
+      return get().history.journal.at(-1)?.id;
+    },
+
+    addGameFromPreset(preset, over) {
+      const gameId = uid();
+      const t = now();
+      get().mutate((s) => addGameFromPresetState(s, gameId, preset, over, t));
+      return gameId;
+    },
+
+    addBlankGame(name) {
+      const gameId = uid();
+      const t = now();
+      get().mutate((s) => addBlankGameState(s, gameId, name, t));
+      return gameId;
+    },
+
+    updateGame: (id, patch) => get().mutate((s) => patchEntity(s, 'games', id, patch)),
+    deleteGame: (id) => get().mutate((s) => deleteGameState(s, id)),
+
+    addGameCodes(gameId, entries) {
+      const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
+      if (!game) return 0;
+      const added = buildAddedGameCodes(game, entries, now());
+      if (added.length === 0) return 0;
+      patchGameCodes(get().batch, gameId, 'Add codes', (codes) => [...codes, ...added]);
+      return added.length;
+    },
+
+    toggleGameCodeRedeemed(gameId, codeId) {
+      const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
+      const code = game?.codes?.find((item) => item.id === codeId);
+      if (!code) return;
+      runAction(
+        { kind: 'code.redeem', gameId, codeId, redeemed: !code.redeemed },
+        { via: 'ui' },
+        code.redeemed ? 'Unmark code' : 'Mark code redeemed',
+      );
+    },
+
+    removeGameCode(gameId, codeId) {
+      const game = get().state.games.find((item) => item.id === gameId && !item.deleted);
+      if (!game?.codes?.some((item) => item.id === codeId)) return;
+      patchGameCodes(get().batch, gameId, 'Remove code', (codes) => codes.filter((item) => item.id !== codeId));
+    },
+
+    upsertResource: (res) => get().mutate((s) => upsertResourceState(s, res)),
+    moveResource: (id, direction) => get().mutate((s) => moveResourceState(s, id, direction)),
+    deleteResource: (id) => get().mutate((s) => tombstoneEntity(s, 'resources', id)),
+
+    upsertChip(chip) {
+      get().mutate((s) => {
+        if (chip.id && s.chips.some((c) => c.id === chip.id)) return patchEntity(s, 'chips', chip.id, chip);
+        const item: QuickChip = {
+          id: chip.id ?? uid(),
+          gameId: chip.gameId,
+          label: chip.label ?? 'Spend',
+          delta: chip.delta ?? -20,
+          sort: chip.sort ?? s.chips.filter((c) => c.gameId === chip.gameId && !c.deleted).length,
           updatedAt: now(),
-        } satisfies Reminder,
-      ],
-    }));
-  },
+        };
+        return { ...s, chips: [...s.chips, item] };
+      });
+    },
 
-  updateReminder(id, patch) {
-    if (!patch.message.trim() || !Number.isFinite(patch.at)) return;
-    get().mutate((s) => {
-      if (!s.reminders.some((item) => item.id === id && !item.deleted)) return s;
-      const changes: Partial<Reminder> = { message: patch.message.trim(), at: patch.at };
-      if (patch.repeatDays !== undefined)
-        changes.repeatDays = patch.repeatDays ? Math.min(365, Math.round(patch.repeatDays)) : undefined;
-      if (patch.style !== undefined) changes.style = patch.style ?? undefined;
-      return { ...s, reminders: patchIn(s.reminders, id, changes) };
-    });
-  },
+    deleteChip: (id) => get().mutate((s) => tombstoneEntity(s, 'chips', id)),
 
-  deleteReminder(id) {
-    get().mutate((s) => ({ ...s, reminders: tombstone(s.reminders, (r) => r.id === id) }));
-  },
-
-  setQuestMarks(gameId, marks) {
-    if (!marks.length) return;
-    runAction(
-      {
-        kind: 'track.markMany',
-        gameId,
-        marks: marks.map(({ questId, partId, state }) => ({
-          ref: partId != null ? `${questId}|${partId}` : questId,
-          state,
-        })),
-      },
-      { via: 'ui' },
-      'Edit',
-    );
-  },
-
-  saveCustomQuest(quest) {
-    const id = quest.id ?? uid();
-    get().mutate((s) => {
-      const row: CustomQuest = { ...quest, id, updatedAt: now() };
-      const exists = s.customQuests.some((item) => item.id === id);
-      return {
-        ...s,
-        customQuests: exists ? s.customQuests.map((item) => (item.id === id ? row : item)) : [...s.customQuests, row],
-      };
-    });
-    return id;
-  },
-
-  saveNote(patch) {
-    const id = patch.id ?? uid();
-    get().mutate((s) => {
-      const existing = s.notes.find((note) => note.id === id);
-      const row: Note = existing
-        ? { ...existing, ...patch, id, updatedAt: now() }
-        : {
-            gameId: null,
-            title: '',
-            body: '',
-            sort: nextNoteSort(s.notes),
-            ...patch,
-            id,
-            updatedAt: now(),
-          };
-      // Saving what is already there (a blur with no edit) changes nothing.
-      const same = (Object.keys(patch) as (keyof typeof patch)[]).every((key) =>
-        Object.is(existing?.[key], patch[key]),
+    setEnergy(resourceId, value, reserve, provenance) {
+      runAction(
+        { kind: 'energy.set', resourceId, value, ...(reserve != null ? { reserve } : {}) },
+        actionProvenance(provenance),
+        'Edit',
       );
-      if (existing && !existing.deleted && same) return s;
-      return { ...s, notes: existing ? s.notes.map((note) => (note.id === id ? row : note)) : [...s.notes, row] };
-    });
-    return id;
-  },
+    },
 
-  deleteNote(id) {
-    get().mutate((s) =>
-      s.notes.some((note) => note.id === id && !note.deleted)
-        ? { ...s, notes: tombstone(s.notes, (note) => note.id === id) }
-        : s,
-    );
-  },
+    applyScreenshotReadings: (input) =>
+      get().batch((start) => applyScreenshotReadingsState(start, input), 'Screenshot reading'),
 
-  restoreNote(id) {
-    get().mutate((s) =>
-      s.notes.some((note) => note.id === id && note.deleted)
-        ? {
-            ...s,
-            notes: s.notes.map((note) => (note.id === id ? { ...note, deleted: false, updatedAt: now() } : note)),
-          }
-        : s,
-    );
-  },
+    applyConnectorObservation(gameId, obs) {
+      let applied = 0;
+      get().batch((s) => {
+        const result = applyObservation(s, gameId, obs, now(), uid(), uid);
+        applied = result.applied;
+        return result.applied > 0 ? result.state : s;
+      }, 'Live reading sync');
+      return applied;
+    },
 
-  deleteCustomQuest(id) {
-    get().mutate((s) => {
-      const quest = s.customQuests.find((item) => item.id === id);
-      if (!quest) return s;
-      const lineId = `${CUSTOM_QUEST_PREFIX}${id}`;
-      return {
+    adjustEnergy(resourceId, delta) {
+      // A spend is the shared action; a gain has no action of its own yet.
+      if (delta < 0 && Number.isFinite(delta)) {
+        runAction({ kind: 'energy.spend', resourceId, amount: -delta, opId: uid() }, { via: 'ui' }, 'Edit');
+        return;
+      }
+      get().mutate((s) => adjustEnergyGainState(s, resourceId, delta));
+    },
+
+    importRemoteEvents: (payload) => importRemoteEventsAction(get().state, payload, get().batch),
+
+    setTaskDone(taskId, periodKey, done) {
+      const at = now();
+      get().mutate((s) => ({
         ...s,
-        customQuests: tombstone(s.customQuests, (item) => item.id === id),
-        questMarks: tombstone(
-          s.questMarks,
-          (mark) => mark.gameId === quest.gameId && mark.questId === lineId && !mark.deleted,
-        ),
-      };
-    });
-  },
+        completions: upsert(s.completions, manualCompletion(taskId, periodKey, done, at)),
+      }));
+    },
 
-  updateSettings(patch) {
-    get().mutate((s) => {
-      const updatedAt = now();
-      const fields = Object.keys(patch).filter(
-        (field): field is SettingsField => field !== 'updatedAt' && field !== 'deleted' && field !== 'fieldUpdatedAt',
-      );
-      return {
+    restartTaskTimer(taskId, periodKey) {
+      const t = now();
+      const task = get().state.tasks.find((item) => item.id === taskId);
+      if (!task) return;
+      const timerEndsAt = t + effectiveTimerDurationMinutes(task) * 60_000;
+      get().mutate((s) => completeTimerTaskState(s, taskId, periodKey, timerEndsAt, t));
+    },
+
+    advanceTaskTimer(taskId, periodKey, minutes) {
+      const t = now();
+      const task = get().state.tasks.find((item) => item.id === taskId);
+      if (!task) return;
+      if (task.timerStepMinutes == null) {
+        get().restartTaskTimer(taskId, periodKey);
+        return;
+      }
+      if (task.timerEndsAt == null || !Number.isFinite(minutes) || minutes <= 0) return;
+      const timerEndsAt = Math.max(t, task.timerEndsAt - minutes * 60_000);
+      get().mutate((s) => completeTimerTaskState(s, taskId, periodKey, timerEndsAt, t));
+    },
+
+    setTaskCount(taskId, periodKey, countDone) {
+      const at = now();
+      const task = get().state.tasks.find((item) => item.id === taskId);
+      const done = countDone >= (task ? effectiveCountTarget(task) : 1);
+      get().mutate((s) => ({
         ...s,
-        settings: {
-          ...s.settings,
-          ...patch,
-          updatedAt,
-          fieldUpdatedAt: {
-            ...settingsFieldClocks(s.settings),
-            ...Object.fromEntries(fields.map((field) => [field, updatedAt])),
+        completions: upsert(s.completions, manualCompletion(taskId, periodKey, done, at, { countDone })),
+      }));
+    },
+
+    addTask(gameId, name, cadence, intervalDays = 2) {
+      const t = now();
+      get().mutate((s) => ({
+        ...s,
+        tasks: [
+          ...s.tasks,
+          {
+            id: uid(),
+            gameId,
+            name,
+            cadence,
+            intervalDays,
+            anchorAt: t,
+            sort: s.tasks.filter((x) => x.gameId === gameId).length,
+            updatedAt: t,
           },
-        },
-      };
-    });
-  },
+        ],
+      }));
+    },
 
-  markCatchUpRead(presetKey, keys) {
-    get().mutate((s) => {
-      const current = s.settings.catchUpSeen?.[presetKey] ?? [];
-      const next = [...new Set([...current, ...keys])].sort();
-      if (next.length === current.length) return s;
-      return {
-        ...s,
-        settings: {
-          ...s.settings,
-          catchUpSeen: { ...s.settings.catchUpSeen, [presetKey]: next },
+    addMissingPresetTasks(gameId) {
+      const game = get().state.games.find((candidate) => candidate.id === gameId);
+      return game ? addMissingForGames([game]) : 0;
+    },
+
+    addMissingPresetTasksEverywhere: () => addMissingForGames(get().state.games.filter((game) => !game.deleted)),
+
+    updateTask: (id, patch) => get().mutate((s) => patchEntity(s, 'tasks', id, patch)),
+    deleteTask: (id) => get().mutate((s) => tombstoneEntity(s, 'tasks', id)),
+
+    upsertEvent: (ev) => get().upsertEvents([ev]),
+
+    upsertEvents(list) {
+      if (list.length === 0) return;
+      get().batch((s) => {
+        const byId = new Map(s.events.map((event) => [event.id, event]));
+        for (const event of list) applyEventUpsert(byId, event);
+        return { ...s, events: [...byId.values()] };
+      });
+    },
+
+    deleteEvent: (id) => get().mutate((s) => tombstoneEntity(s, 'events', id)),
+
+    setEventProgress: (eventId, progress) =>
+      get().batch((s) => writeEventProgress(s, eventId, (event) => eventProgressPatch(event, progress))),
+
+    toggleEventDone(eventId) {
+      const state = get().state;
+      const event = liveEvent(state, eventId);
+      if (event) get().setEventProgress(eventId, eventStatus(state, event) === 'done' ? 'none' : 'done');
+    },
+
+    setEventPartsDone: (eventId, partsDone) =>
+      get().batch((s) => writeEventProgress(s, eventId, (event) => eventPartsPatch(event, partsDone))),
+
+    upsertRule(rule) {
+      get().mutate((s) => {
+        const existing = s.alertRules.find((r) => r.type === rule.type && r.gameId === rule.gameId && !r.deleted);
+        if (existing) return patchEntity(s, 'alertRules', existing.id, rule);
+        const item: AlertRule = {
+          id: uid(),
+          gameId: rule.gameId,
+          type: rule.type,
+          thresholdMinutes: rule.thresholdMinutes ?? 120,
+          enabled: rule.enabled ?? true,
           updatedAt: now(),
-          fieldUpdatedAt: settingsFieldClocks(s.settings),
-        },
-      };
-    });
-  },
+        };
+        return { ...s, alertRules: [...s.alertRules, item] };
+      });
+    },
 
-  importJson(text) {
-    try {
-      const raw = JSON.parse(text) as unknown;
-      // Schema-validate the CANDIDATE, not just the preview. Settings.tsx
-      // already validates what it shows the user, but this used to commit the
-      // original object through `normalizeState`, which only coerces — so a
-      // hand-edited or corrupt backup could put values into storage that the
-      // launcher would later reject, leaving the device wedged. Refuse the
-      // whole import instead: unlike a load, there is a real user standing here
-      // who can be told the file is bad, and their existing state is intact.
-      // A backup file is not a peer: an older one is migrated like local data
-      // (the schema refuses a newer one). The protocol gate is for live sync.
-      const parsed = safeParseAppState(raw);
-      if (!parsed.success) return false;
-      // Imports do not go through stateForStorage, so apply the shared schema
-      // migrations at this boundary too. Keep original clocks so impossible
-      // future readings are discarded before merge, as they are for sync.
-      // Schema transforms would promote them to now.
-      const migrated = normalizeState(raw);
-      get().batch((s) => mergeState(s, migrated), 'Backup import');
-      // An old backup's legacy repairs follow once their module has loaded.
-      if (needsLegacyRepair(get().state)) {
-        void import('./legacy-import').then(({ migrateGenshinBadge, migrateLegacyIdentity }) =>
-          get().batch((s) => migrateLegacyIdentity(migrateGenshinBadge(s, now()).state, now()).state, 'Migration'),
+    clearRule: (type, gameId) =>
+      get().mutate((s) =>
+        tombstoneEntity(s, 'alertRules', (r) => r.type === type && r.gameId === gameId && !r.deleted),
+      ),
+
+    addReminder(message, at, gameId, repeatDays, style) {
+      const repeat = repeatDays && repeatDays >= 1 ? { repeatDays: Math.min(365, Math.round(repeatDays)) } : {};
+      // A repeating reminder set in the past starts at its next turn still to come.
+      const t = now();
+      const every = (repeat.repeatDays ?? 0) * 86_400_000;
+      const first = every && at <= t ? at + Math.ceil((t - at + 1) / every) * every : at;
+      get().mutate((s) => ({
+        ...s,
+        reminders: [
+          ...s.reminders,
+          {
+            id: uid(),
+            gameId,
+            message,
+            at: first,
+            ...repeat,
+            ...(style ? { style } : {}),
+            updatedAt: now(),
+          } satisfies Reminder,
+        ],
+      }));
+    },
+
+    updateReminder(id, patch) {
+      if (!patch.message.trim() || !Number.isFinite(patch.at)) return;
+      get().mutate((s) => {
+        if (!s.reminders.some((item) => item.id === id && !item.deleted)) return s;
+        const changes: Partial<Reminder> = { message: patch.message.trim(), at: patch.at };
+        if (patch.repeatDays !== undefined)
+          changes.repeatDays = patch.repeatDays ? Math.min(365, Math.round(patch.repeatDays)) : undefined;
+        if (patch.style !== undefined) changes.style = patch.style ?? undefined;
+        return patchEntity(s, 'reminders', id, changes);
+      });
+    },
+
+    deleteReminder: (id) => get().mutate((s) => tombstoneEntity(s, 'reminders', id)),
+
+    setQuestMarks(gameId, marks) {
+      if (!marks.length) return;
+      runAction(
+        {
+          kind: 'track.markMany',
+          gameId,
+          marks: marks.map(({ questId, partId, state }) => ({
+            ref: partId != null ? `${questId}|${partId}` : questId,
+            state,
+          })),
+        },
+        { via: 'ui' },
+        'Edit',
+      );
+    },
+
+    saveCustomQuest(quest) {
+      const id = quest.id ?? uid();
+      get().mutate((s) => ({
+        ...s,
+        customQuests: upsert(s.customQuests, { ...quest, id, updatedAt: now() }),
+      }));
+      return id;
+    },
+
+    saveNote(patch) {
+      const id = patch.id ?? uid();
+      get().mutate((s) => {
+        const existing = s.notes.find((note) => note.id === id);
+        // Saving what is already there (a blur with no edit) changes nothing.
+        const same = (Object.keys(patch) as (keyof typeof patch)[]).every((key) =>
+          Object.is(existing?.[key], patch[key]),
         );
+        if (existing && !existing.deleted && same) return s;
+        const row: Note = existing
+          ? { ...existing, ...patch, id, updatedAt: now() }
+          : {
+              gameId: null,
+              title: '',
+              body: '',
+              sort: nextNoteSort(s.notes),
+              ...patch,
+              id,
+              updatedAt: now(),
+            };
+        return { ...s, notes: upsert(s.notes, row) };
+      });
+      return id;
+    },
+
+    deleteNote(id) {
+      get().mutate((s) =>
+        s.notes.some((note) => note.id === id && !note.deleted) ? tombstoneEntity(s, 'notes', id) : s,
+      );
+    },
+
+    restoreNote(id) {
+      get().mutate((s) =>
+        s.notes.some((note) => note.id === id && note.deleted)
+          ? { ...s, notes: patchIn(s.notes, id, { deleted: false }) }
+          : s,
+      );
+    },
+
+    deleteCustomQuest(id) {
+      get().mutate((s) => {
+        const quest = s.customQuests.find((item) => item.id === id);
+        if (!quest) return s;
+        const lineId = `${CUSTOM_QUEST_PREFIX}${id}`;
+        return {
+          ...s,
+          customQuests: tombstone(s.customQuests, (item) => item.id === id),
+          questMarks: tombstone(
+            s.questMarks,
+            (mark) => mark.gameId === quest.gameId && mark.questId === lineId && !mark.deleted,
+          ),
+        };
+      });
+    },
+
+    updateSettings: (patch) => get().mutate((s) => patchSettings(s, patch, now(), true)),
+
+    markCatchUpRead(presetKey, keys) {
+      get().mutate((s) => {
+        const current = s.settings.catchUpSeen?.[presetKey] ?? [];
+        const next = [...new Set([...current, ...keys])].sort();
+        if (next.length === current.length) return s;
+        return patchSettings(s, { catchUpSeen: { ...s.settings.catchUpSeen, [presetKey]: next } });
+      });
+    },
+
+    importJson(text) {
+      try {
+        const raw = JSON.parse(text) as unknown;
+        // Schema-validate the CANDIDATE, not just the preview. Settings.tsx
+        // already validates what it shows the user, but this used to commit the
+        // original object through `normalizeState`, which only coerces — so a
+        // hand-edited or corrupt backup could put values into storage that the
+        // launcher would later reject, leaving the device wedged. Refuse the
+        // whole import instead: unlike a load, there is a real user standing here
+        // who can be told the file is bad, and their existing state is intact.
+        // A backup file is not a peer: an older one is migrated like local data
+        // (the schema refuses a newer one). The protocol gate is for live sync.
+        const parsed = safeParseAppState(raw);
+        if (!parsed.success) return false;
+        // Imports do not go through stateForStorage, so apply the shared schema
+        // migrations at this boundary too. Keep original clocks so impossible
+        // future readings are discarded before merge, as they are for sync.
+        // Schema transforms would promote them to now.
+        const migrated = normalizeState(raw);
+        get().batch((s) => mergeState(s, migrated), 'Backup import');
+        // An old backup's legacy repairs follow once their module has loaded.
+        if (needsLegacyRepair(get().state)) {
+          void import('./legacy-import').then(({ migrateGenshinBadge, migrateLegacyIdentity }) =>
+            get().batch((s) => migrateLegacyIdentity(migrateGenshinBadge(s, now()).state, now()).state, 'Migration'),
+          );
+        }
+        return true;
+      } catch {
+        return false;
       }
-      return true;
-    } catch {
-      return false;
-    }
-  },
-}));
+    },
+  };
+});
+
+bindPersistenceStore(useApp);
