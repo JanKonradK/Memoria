@@ -24,7 +24,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "net", "sync",
 axum = { version = "0.8", default-features = false, features = ["http1", "tokio", "json", "query"] }
 tokio-stream = { version = "0.1", features = ["sync"] }
 reqwest = { version = "0.13", default-features = false, features = ["native-tls", "json"] }
-rquickjs = "0.14"
+rquickjs = "0.15"
 sha2 = "0.11"
 hex = "0.4"
 ed25519-dalek = "3"
@@ -36,17 +36,17 @@ rand = "0.10"
 if-addrs = "0.15"
 iana-time-zone = "0.1"
 jiff = "1"
-notify = { version = "8", default-features = false }
+notify = { version = "9", default-features = false }
 
 [target.'cfg(windows)'.dependencies]
 # The same WebView2 bindings Tauri uses, for trimming memory while hidden.
 webview2-com = "0.39"
-windows-core = "0.62"
+windows-core = "0.101"
 winreg = "0.56"
 tauri-winrt-notification = "0.8"
 # The WinRT bindings the toast crate already uses: whether Windows lets Memoria's toasts
 # through, and the built-in OCR engine that reads screenshots for live numbers.
-windows = { version = "0.62", features = [
+windows = { version = "0.101", features = [
   "Foundation",
   "Foundation_Collections",
   "Globalization",
@@ -56,7 +56,7 @@ windows = { version = "0.62", features = [
   "Storage_Streams",
   "UI_Notifications",
 ] }
-windows-sys = { version = "0.61", features = [
+windows-sys = { version = "0.101", features = [
   "Win32_Foundation",
   "Win32_Graphics_Dwm",
   "Win32_Graphics_Gdi",
