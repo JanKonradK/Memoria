@@ -41,6 +41,7 @@ public class MainActivity extends BridgeActivity {
         splashTimer.postDelayed(splashCap, SPLASH_MAX_MS);
         registerPlugin(NativeBackupPlugin.class);
         registerPlugin(PairingScannerPlugin.class);
+        registerPlugin(LanDiscoveryPlugin.class);
         registerPlugin(HomeWidgetPlugin.class);
         registerPlugin(DeviceKeyPlugin.class);
         registerPlugin(ReminderChannelsPlugin.class);

@@ -418,6 +418,22 @@ describe('native LAN sync', () => {
     });
   });
 
+  it('pairs with just the PC address and eight-digit code without requiring a 64-char fingerprint', async () => {
+    native.post
+      .mockResolvedValueOnce(reply({ token, deviceId: 'phone-simple' }))
+      .mockResolvedValueOnce(reply({ state: emptyState() }));
+    await pairLanDevice('https://192.168.1.20', '1234 5678');
+    expect(useLanSync.getState().status).toBe('ok');
+    expect(useLanSync.getState().host).toBe('http://192.168.1.20:17820');
+    expect(useLanSync.getState().deviceId).toBe('phone-simple');
+    await vi.waitFor(() => {
+      const saved = JSON.parse(localStorage.getItem('memoria-wifi-device') ?? 'null') as {
+        fingerprint?: string;
+      } | null;
+      expect(saved?.fingerprint).toBe(fingerprint);
+    });
+  });
+
   it('refuses to store plaintext sync secrets and warns if Android Keystore fails', async () => {
     native.failSeal = true;
     try {

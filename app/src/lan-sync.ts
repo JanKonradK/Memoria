@@ -218,46 +218,73 @@ function relayError(reply: { status: number; data: Record<string, unknown> | nul
   return new LanError(message, reply.status === 503 || reply.status === 504 ? 0 : reply.status);
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  if (typeof value === 'string') {
+    try {
+      const parsed = JSON.parse(value) as unknown;
+      return parsed && typeof parsed === 'object' ? (parsed as Record<string, unknown>) : null;
+    } catch {
+      return null;
+    }
+  }
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
+}
+
 async function request(
   transport: Transport,
   path: string,
   data: unknown,
-  connection?: Pick<Pair, 'secret' | 'fingerprint'>,
+  connection?: Pick<Pair, 'secret'> & { fingerprint?: string },
+  onFingerprint?: (fingerprint: string) => void,
 ): Promise<Record<string, unknown>> {
   if (!isNativeDevice()) throw new Error('Wi-Fi pairing is available in the Android app.');
   if (!connection) throw new Error('Pair this PC again to enable encrypted sync.');
   const { deviceFingerprint, devicePublicKey, lanKeys, sealLan, openLan } = lan ?? (await lanCrypto());
   const unreachable = transport.relayed ? UNREACHABLE_ANYWHERE : UNREACHABLE;
   let response;
+  let responseData: Record<string, unknown> | null;
   let packet: LanPacket;
   let responseKey: Uint8Array;
   try {
     const hello = await transport.send('/hello', {});
-    if (transport.relayed && hello.status !== 200) throw relayError(hello, unreachable);
-    const pc = hello.data?.publicKey;
-    if (
-      hello.status !== 200 ||
-      typeof pc !== 'string' ||
-      !/^[a-f0-9]{64}$/.test(pc) ||
-      deviceFingerprint(pc) !== connection.fingerprint
-    )
+    const helloData = asRecord(hello.data);
+    if (hello.status !== 200) {
+      if (transport.relayed) throw relayError({ status: hello.status, data: helloData }, unreachable);
+      if (hello.status === 404 || hello.status === 408 || hello.status >= 500) throw new LanError(unreachable, 0);
+      throw new LanError(typeof helloData?.error === 'string' ? helloData.error : unreachable, hello.status);
+    }
+    const pc = helloData?.publicKey;
+    if (typeof pc !== 'string' || !/^[a-f0-9]{64}$/.test(pc))
       throw new LanError('The PC key does not match. Scan a new PC code in Settings.', 403);
+    const actualFingerprint = deviceFingerprint(pc);
+    if (connection.fingerprint && actualFingerprint !== connection.fingerprint)
+      throw new LanError('The PC key does not match. Scan a new PC code in Settings.', 403);
+    onFingerprint?.(actualFingerprint);
     const phone = devicePublicKey(connection.secret);
     const keys = lanKeys(connection.secret, pc, pc, phone);
     responseKey = keys.response;
-    packet = sealLan(keys.request, path, phone, String(hello.data?.challenge), data);
+    packet = sealLan(keys.request, path, phone, String(helloData?.challenge), data);
     response = await transport.send(path, packet);
+    responseData = asRecord(response.data);
   } catch (error) {
     if (error instanceof LanError) throw error;
     throw new LanError(unreachable, 0);
   }
   if (transport.relayed && (response.status === 503 || response.status === 504))
-    throw relayError(response, unreachable);
-  if (response.status !== 200)
-    throw new LanError('Encrypted connection failed. Update both devices and pair again.', 403);
+    throw relayError({ status: response.status, data: responseData }, unreachable);
+  if (response.status !== 200) {
+    if (response.status === 408 || response.status === 502 || response.status === 503 || response.status === 504)
+      throw new LanError(typeof responseData?.error === 'string' ? responseData.error : unreachable, 0);
+    throw new LanError(
+      typeof responseData?.error === 'string'
+        ? responseData.error
+        : 'Encrypted connection failed. Update both devices and pair again.',
+      response.status,
+    );
+  }
   let body;
   try {
-    const reply = response.data as LanPacket;
+    const reply = responseData as unknown as LanPacket;
     if (reply.challenge !== packet.challenge) throw new Error();
     body = openLan(responseKey, path, reply, packet.nonce);
   } catch {
@@ -362,9 +389,10 @@ function setStatus(status: LanStatus, error = '') {
     );
 }
 
-export async function pairLanDevice(hostInput: string, code: string, fingerprint: string): Promise<void> {
+export async function pairLanDevice(hostInput: string, code: string, fingerprint = ''): Promise<void> {
   if (pair) throw new Error('Disconnect this PC before pairing another.');
-  return connectToPc([normalizeLanHost(hostInput)], code, fingerprint.replace(/\s/g, '').toLowerCase());
+  const cleanFingerprint = fingerprint.replace(/\s/g, '').toLowerCase();
+  return connectToPc([normalizeLanHost(hostInput)], code, cleanFingerprint || undefined);
 }
 
 export async function pairLanFromQr(text: string): Promise<void> {
@@ -372,14 +400,16 @@ export async function pairLanFromQr(text: string): Promise<void> {
   return connectToPc(payload.addresses, payload.code, payload.fingerprint);
 }
 
-async function connectToPc(hosts: string[], code: string, fingerprint: string): Promise<void> {
+async function connectToPc(hosts: string[], code: string, fingerprint?: string): Promise<void> {
   // Loaded before the checks below, so the in-progress guard is still set without a gap.
   const { newDeviceKey } = lan ?? (await lanCrypto());
   if (pairingInProgress) throw new Error('Already connecting.');
   if (!/^\d{8}$/.test(code.replace(/\s/g, ''))) throw new Error('Enter the eight-digit code from PC Settings.');
-  if (!/^[a-f0-9]{64}$/.test(fingerprint)) throw new Error('Enter the PC key fingerprint from PC Settings.');
+  if (fingerprint !== undefined && !/^[a-f0-9]{64}$/.test(fingerprint))
+    throw new Error('Enter the PC key fingerprint from PC Settings.');
   const secret = newDeviceKey();
-  const credentials = { secret, fingerprint };
+  const credentials = { secret, ...(fingerprint ? { fingerprint } : {}) };
+  let resolvedFingerprint = fingerprint ?? '';
   pairingInProgress = true;
   const previous = pair;
   const current = ++generation;
@@ -395,6 +425,9 @@ async function connectToPc(hosts: string[], code: string, fingerprint: string): 
           '/pair',
           { code: code.replace(/\s/g, ''), name: lanDeviceName() },
           credentials,
+          (actualFingerprint) => {
+            resolvedFingerprint = actualFingerprint;
+          },
         );
         host = candidate;
         break;
@@ -403,7 +436,8 @@ async function connectToPc(hosts: string[], code: string, fingerprint: string): 
       }
     }
     if (current !== generation) return;
-    if (!body || typeof body.deviceId !== 'string') throw new Error('Invalid pairing reply.');
+    if (!body || typeof body.deviceId !== 'string' || !/^[a-f0-9]{64}$/.test(resolvedFingerprint))
+      throw new Error('Invalid pairing reply.');
     localStorage.setItem(FIRST_SYNC_KEY, '1');
     pcStateForChoice = null;
     useLanSync.setState({ choice: null, lastSyncAt: null });
@@ -411,7 +445,7 @@ async function connectToPc(hosts: string[], code: string, fingerprint: string): 
       host,
       hosts: knownHosts(host, hosts, []),
       secret,
-      fingerprint,
+      fingerprint: resolvedFingerprint,
       deviceId: body.deviceId,
     });
     if (previous) {
@@ -576,7 +610,7 @@ export async function syncLanNow(): Promise<void> {
       pcName: typeof response.pc === 'string' ? response.pc : '',
       peers: peersFrom(response.devices),
     });
-    if (typeof response.revision === 'number' && response.revision > lastRevision) lastRevision = response.revision;
+    if (typeof response.revision === 'number') lastRevision = response.revision;
     setStatus('ok');
     success = true;
     if (initialized && watchSupported && !watching && !document.hidden) void runWatchLoop();
@@ -621,7 +655,7 @@ async function runWatchLoop(): Promise<void> {
         const reply = await requestPc(connection, '/watch', { since: lastRevision, waitMs: 20_000 });
         if (current !== generation || pair?.secret !== connection.secret) break;
         backoffMs = 1500;
-        if (typeof reply.revision === 'number' && reply.revision > lastRevision) lastRevision = reply.revision;
+        if (typeof reply.revision === 'number') lastRevision = reply.revision;
         if (reply.changed) await syncLanNow();
       } catch (error) {
         if (current !== generation || pair?.secret !== connection.secret) break;

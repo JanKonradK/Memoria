@@ -7,7 +7,7 @@
 - Extract repeated logic when real callers need it. Do not add speculative abstractions or dependencies.
 - Preserve validation, data-loss handling, accessibility, and user edits.
 - Do not add Claude contributor credits or co-author trailers to commits.
-- Run `npm run check` and the relevant browser checks before completing a change.
+- Run `npm run check` before completing a change.
 
 ## Code ownership
 

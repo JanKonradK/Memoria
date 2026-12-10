@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { encodePairingCode } from '@memoria/shared';
+import { encodePairingCode, formatLanHost } from '@memoria/shared';
 import { launcherFetch, servedByLauncher } from '../../launcher';
 import {
   disconnectLanSync,
@@ -10,7 +10,7 @@ import {
   syncLanNow,
   useLanSync,
 } from '../../lan-sync';
-import { scanPairingCode } from '../../native';
+import { discoverLanPcs, scanPairingCode, type DiscoveredPc } from '../../native';
 import { Btn, ConfirmAction, Field, TextInput } from '../ui';
 import { Ago } from '../Ago';
 
@@ -72,11 +72,11 @@ function RelaySetup({
         >
           <Field label="Relay address" className="min-w-0 flex-1 basis-64">
             <TextInput
-              type="url"
+              type="text"
               inputMode="url"
               autoComplete="off"
               spellCheck={false}
-              placeholder="https://relay.example.com"
+              placeholder="memoria-relay.example.workers.dev"
               value={draft}
               onChange={(event) => setDraft(event.target.value)}
             />
@@ -237,8 +237,8 @@ function FirewallCheck({ enabled }: { enabled: boolean }) {
         // every program on it. The player makes that choice in Windows.
         <>
           <p className="text-body text-fg-soft">
-            If this is your own Wi-Fi, open Windows Settings → Network &amp; internet → Wi-Fi, choose the network’s
-            properties, and set it to Private network. Leave it Public anywhere else.{' '}
+            If this is your own network, open Windows Settings → Network &amp; internet → Wi-Fi or Ethernet, choose the
+            network’s properties, and set it to Private network. Leave it Public anywhere else.{' '}
             <a
               href="https://support.microsoft.com/windows/make-a-wi-fi-network-public-or-private-in-windows-0460117d-8d3e-a7ac-f003-7a0da607448d"
               target="_blank"
@@ -452,11 +452,9 @@ function DesktopConnection() {
                     <p className="font-medium text-fg">PC address</p>
                     {devices.addresses.map((address) => (
                       <p key={address} className="select-all break-all">
-                        {address}
+                        {formatLanHost(address)}
                       </p>
                     ))}
-                    <p className="font-medium text-fg">PC key fingerprint</p>
-                    <p className="select-all break-all">{devices.fingerprint}</p>
                     <p className="font-medium text-fg">Pairing code</p>
                     <p className="select-all text-heading tabular-nums text-fg">
                       {pairingCode ? `${pairingCode.slice(0, 4)} ${pairingCode.slice(4)}` : 'Show a new code first'}
@@ -547,9 +545,38 @@ function PhoneConnection() {
   const connection = useLanSync();
   const [host, setHost] = useState('');
   const [code, setCode] = useState('');
-  const [fingerprint, setFingerprint] = useState('');
+  const [discovered, setDiscovered] = useState<DiscoveredPc[]>([]);
+  const [discovering, setDiscovering] = useState(false);
+  const [selectedPc, setSelectedPc] = useState<DiscoveredPc | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const findPcs = async () => {
+    setDiscovering(true);
+    try {
+      const found = await discoverLanPcs();
+      setDiscovered(found);
+      if (found.length === 1 && !selectedPc) setSelectedPc(found[0]);
+    } finally {
+      setDiscovering(false);
+    }
+  };
+  useEffect(() => {
+    if (connection.host) return;
+    let active = true;
+    setDiscovering(true);
+    void discoverLanPcs()
+      .then((found) => {
+        if (!active) return;
+        setDiscovered(found);
+        if (found.length === 1) setSelectedPc(found[0]);
+      })
+      .finally(() => {
+        if (active) setDiscovering(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [connection.host]);
   const scan = async () => {
     setBusy(true);
     setError('');
@@ -570,6 +597,75 @@ function PhoneConnection() {
           <Btn kind="primary" disabled={busy} onClick={() => void scan()}>
             {busy ? 'Connecting…' : 'Scan PC code'}
           </Btn>
+          {discovered.length > 0 && (
+            <section className="space-y-3 border-t border-line pt-3" aria-labelledby="nearby-pcs-heading">
+              <div className="flex items-center justify-between gap-2">
+                <h3 id="nearby-pcs-heading" className="text-body font-semibold text-fg">
+                  Nearby PCs on Wi-Fi
+                </h3>
+                <Btn kind="ghost" disabled={discovering || busy} onClick={() => void findPcs()}>
+                  {discovering ? 'Searching…' : 'Refresh'}
+                </Btn>
+              </div>
+              <ul className="settings-devices">
+                {discovered.map((pc) => {
+                  const active = selectedPc?.fingerprint === pc.fingerprint;
+                  return (
+                    <li key={pc.fingerprint} className="settings-device">
+                      <span className="settings-device-dot" data-live={pc.pairing || undefined} aria-hidden />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-body font-medium text-fg [overflow-wrap:anywhere]">{pc.name}</span>
+                        <span className="block text-meta text-muted">{formatLanHost(pc.host)}</span>
+                      </span>
+                      <Btn
+                        kind={active ? 'primary' : 'ghost'}
+                        disabled={busy}
+                        onClick={() => {
+                          setSelectedPc(pc);
+                          setError('');
+                        }}
+                      >
+                        {active ? 'Selected' : 'Select'}
+                      </Btn>
+                    </li>
+                  );
+                })}
+              </ul>
+              {selectedPc && (
+                <form
+                  className="space-y-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setBusy(true);
+                    setError('');
+                    void pairLanDevice(selectedPc.host, code, selectedPc.fingerprint)
+                      .then(() => {
+                        setCode('');
+                        setSelectedPc(null);
+                      })
+                      .catch((failure: unknown) => setError(message(failure)))
+                      .finally(() => setBusy(false));
+                  }}
+                >
+                  <Field label={`Pairing code for ${selectedPc.name}`}>
+                    <TextInput
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                      placeholder="Eight-digit code"
+                      inputMode="numeric"
+                      autoComplete="one-time-code"
+                      maxLength={12}
+                      required
+                      disabled={busy}
+                    />
+                  </Field>
+                  <Btn type="submit" kind="primary" disabled={busy}>
+                    {busy ? 'Connecting…' : `Connect to ${selectedPc.name}`}
+                  </Btn>
+                </form>
+              )}
+            </section>
+          )}
           <details className={DETAILS}>
             <summary>Enter a code instead</summary>
             <form
@@ -578,7 +674,7 @@ function PhoneConnection() {
                 event.preventDefault();
                 setBusy(true);
                 setError('');
-                void pairLanDevice(host, code, fingerprint)
+                void pairLanDevice(host, code)
                   .then(() => setCode(''))
                   .catch((failure: unknown) => setError(message(failure)))
                   .finally(() => setBusy(false));
@@ -588,20 +684,10 @@ function PhoneConnection() {
                 <TextInput
                   value={host}
                   onChange={(event) => setHost(event.target.value)}
-                  placeholder="Shown on your PC"
+                  placeholder="192.168.1.x"
                   autoCapitalize="none"
                   autoCorrect="off"
                   inputMode="url"
-                  required
-                  disabled={busy}
-                />
-              </Field>
-              <Field label="PC key fingerprint">
-                <TextInput
-                  value={fingerprint}
-                  onChange={(event) => setFingerprint(event.target.value)}
-                  autoCapitalize="none"
-                  autoCorrect="off"
                   required
                   disabled={busy}
                 />
@@ -697,7 +783,7 @@ function PhoneConnection() {
               <Btn disabled={busy} onClick={() => void scan()}>
                 {busy ? 'Connecting…' : 'Scan a new PC code'}
               </Btn>
-              <p className="break-all text-meta">PC address: {connection.host}</p>
+              <p className="break-all text-meta">PC address: {formatLanHost(connection.host)}</p>
               {/* Pairing again needs the PC's code, so the disconnect asks first. */}
               <ConfirmAction
                 label="Disconnect"

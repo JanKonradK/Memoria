@@ -20,8 +20,10 @@ function syncableAddress(first: number, second: number): boolean {
   );
 }
 
+export const DEFAULT_LAN_PORT = 17820;
+
 export function normalizeLanHost(value: string): string {
-  const match = /^(?:http:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?\/?$/.exec(value.trim());
+  const match = /^(?:https?:\/\/)?(\d{1,3}(?:\.\d{1,3}){3})(?::(\d{1,5}))?\/?$/i.exec(value.trim());
   const address = match?.[1];
   if (!address) {
     throw new Error('Check the PC address. Copy it from Memoria on your computer.');
@@ -29,12 +31,30 @@ export function normalizeLanHost(value: string): string {
   const parts = address.split('.');
   const octets = parts.map(Number);
   const [first = -1, second = -1] = octets;
-  const port = Number(match?.[2] ?? 17820);
+  const port = Number(match?.[2] ?? DEFAULT_LAN_PORT);
   const privateIp = parts.length === 4 && octets.every((octet) => octet <= 255) && syncableAddress(first, second);
   if (!privateIp || port < 1 || port > 65535 || parts.some((part) => part.length > 1 && part.startsWith('0'))) {
     throw new Error('Use the PC address shown in Memoria on your computer.');
   }
   return `http://${octets.join('.')}:${port}`;
+}
+
+/** Displays a LAN address cleanly for people: strips `http://` and the default port. */
+export function formatLanHost(value: string): string {
+  const stripped = value
+    .trim()
+    .replace(/^https?:\/\//i, '')
+    .replace(/\/+$/, '');
+  return stripped.endsWith(`:${DEFAULT_LAN_PORT}`)
+    ? stripped.slice(0, -(String(DEFAULT_LAN_PORT).length + 1))
+    : stripped;
+}
+
+/** A short 8-character check code derived from a PC's 64-character key fingerprint. */
+export function shortFingerprint(fingerprint: string): string {
+  const clean = fingerprint.trim().toLowerCase();
+  if (!/^[a-f0-9]{8,}$/.test(clean)) return '';
+  return `${clean.slice(0, 4)} ${clean.slice(4, 8)}`.toUpperCase();
 }
 
 export function parsePairingCode(text: string): PairingCode {

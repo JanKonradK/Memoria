@@ -19,7 +19,7 @@ use axum::response::{IntoResponse, Response};
 use axum::Router;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tokio::sync::{broadcast, oneshot};
+use tokio::sync::{broadcast, watch};
 
 use crate::core::{Core, CoreError, MAX_STATE_BYTES};
 use crate::lan_crypto as crypto;
@@ -27,6 +27,7 @@ use crate::store;
 use crate::locks::Locked;
 
 pub const LAN_PORT: u16 = 17820;
+const DISCOVERY_PROBE: &[u8] = b"MEMORIA-DISCOVER-V1";
 const CODE_TTL_MS: u64 = 5 * 60_000;
 /// Pairing guesses one address may make each minute.
 const PAIR_ATTEMPTS_PER_SOURCE: usize = 5;
@@ -154,18 +155,26 @@ fn relay_secret(object: &serde_json::Map<String, Value>, key: &str) -> String {
         .unwrap_or_else(crypto::random_hex::<32>)
 }
 
-/// A relay address as saved: https, or http to this machine for testing, with no trailing slash.
+/// A relay address as saved: https (prepended automatically if omitted), or
+/// http to this machine for testing, with no trailing slash.
 pub fn relay_url(input: &str) -> Option<String> {
     let trimmed = input.trim().trim_end_matches('/');
     if trimmed.is_empty() || trimmed.len() > 200 {
         return None;
     }
-    let url = reqwest::Url::parse(trimmed).ok()?;
-    let local = matches!(url.host_str(), Some("localhost" | "127.0.0.1"));
+    let normalized = if trimmed.contains("://") {
+        trimmed.to_string()
+    } else {
+        format!("https://{trimmed}")
+    };
+    let url = reqwest::Url::parse(&normalized).ok()?;
+    let host = url.host_str()?;
+    let local = matches!(host, "localhost" | "127.0.0.1");
+    let valid_host = local || host.contains('.');
     let allowed = url.scheme() == "https" || (url.scheme() == "http" && local);
     let plain =
         url.query().is_none() && url.fragment().is_none() && url.username().is_empty() && url.password().is_none();
-    (allowed && plain).then(|| trimmed.to_string())
+    (valid_host && allowed && plain).then(|| normalized.trim_end_matches('/').to_string())
 }
 
 /// What Settings shows about the relay connection.
@@ -268,8 +277,8 @@ struct Inner {
     /// Recent pairing attempts and where they came from.
     failures: Vec<(u64, IpAddr)>,
     challenges: Vec<(String, IpAddr, u64)>,
-    /// The bound port and the switch that stops the listener.
-    running: Option<(u16, oneshot::Sender<()>)>,
+    /// The bound port and the switch that stops the TCP and UDP listeners.
+    running: Option<(u16, watch::Sender<bool>)>,
     /// When each device last synced, since Memoria started.
     seen: HashMap<String, u64>,
     relay: RelayStatus,
@@ -411,6 +420,7 @@ impl Lan {
 
     /// Starts the listener again if the user left Wi-Fi sync on.
     pub async fn restore(&self) {
+        let _serial = self.control_lock.lock().await;
         let enabled = self.inner.locked().config.enabled;
         if enabled && let Err(error) = self.start().await {
             eprintln!("Wi-Fi sync unavailable: {}", error.message);
@@ -453,7 +463,7 @@ impl Lan {
                     Some(input) => Some(relay_url(input).ok_or_else(|| {
                         fail(
                             400,
-                            "Enter the relay address from your Cloudflare deploy, starting with https://.",
+                            "Enter your Cloudflare relay address (for example, memoria-relay.example.workers.dev).",
                         )
                     })?),
                 };
@@ -510,17 +520,65 @@ impl Lan {
             next.enabled = true;
             self.commit(&mut inner, next)?;
         }
-        let (stop, stopped) = oneshot::channel::<()>();
+        let (stop, mut stopped) = watch::channel(false);
+        let mut udp_stopped = stop.subscribe();
         let router = Router::new().fallback(handle).with_state(self.clone());
         tokio::spawn(async move {
             let _ = axum::serve(listener, router.into_make_service_with_connect_info::<SocketAddr>())
-                .with_graceful_shutdown(async {
-                    let _ = stopped.await;
+                .with_graceful_shutdown(async move {
+                    let _ = stopped.wait_for(|v| *v).await;
                 })
                 .await;
         });
+        let discovery_lan = self.clone();
+        tokio::spawn(async move {
+            let Ok(socket) = tokio::net::UdpSocket::bind(("0.0.0.0", port)).await else {
+                return;
+            };
+            let mut buf = [0u8; 128];
+            loop {
+                tokio::select! {
+                    changed = udp_stopped.changed() => {
+                        if changed.is_err() || *udp_stopped.borrow() {
+                            break;
+                        }
+                    }
+                    received = socket.recv_from(&mut buf) => {
+                        let Ok((len, peer)) = received else {
+                            continue;
+                        };
+                        if buf[..len].trim_ascii() != DISCOVERY_PROBE {
+                            continue;
+                        }
+                        if !admitted(peer.ip(), shared_address_space(peer.ip()) && on_tailnet()) {
+                            continue;
+                        }
+                        let payload = discovery_lan.discovery_reply(port);
+                        if let Ok(bytes) = serde_json::to_vec(&payload) {
+                            let _ = socket.send_to(&bytes, peer).await;
+                        }
+                    }
+                }
+            }
+        });
         self.inner.locked().running = Some((port, stop));
         self.new_code()
+    }
+
+    fn discovery_reply(&self, port: u16) -> Value {
+        let inner = self.inner.locked();
+        let fingerprint = crypto::public(&inner.config.secret)
+            .and_then(|p| crypto::fingerprint(&p))
+            .ok();
+        let pairing = inner.pairing.as_ref().is_some_and(|p| p.expires_at > now_ms());
+        json!({
+            "kind": "memoria-pc",
+            "version": 1,
+            "name": pc_name(),
+            "port": port,
+            "fingerprint": fingerprint,
+            "pairing": pairing,
+        })
     }
 
     fn stop(&self) -> Result<Value, LanError> {
@@ -530,7 +588,7 @@ impl Lan {
         self.commit(&mut inner, next)?;
         inner.pairing = None;
         if let Some((_, stop)) = inner.running.take() {
-            let _ = stop.send(());
+            let _ = stop.send(true);
         }
         Ok(status_of(&inner, self.port))
     }
@@ -731,7 +789,7 @@ impl Lan {
                 .clamp(250, 22_000);
             let mut rx = self.watch_tx.subscribe();
             let current = self.revision();
-            if current > since {
+            if current != since {
                 self.inner.locked().seen.insert(device_id, now_ms());
                 return Ok(json!({ "changed": true, "revision": current }));
             }
@@ -741,7 +799,8 @@ impl Lan {
             }
             self.inner.locked().seen.insert(device_id, now_ms());
             let revision = self.revision();
-            let changed = matches!(woken, Ok(Ok(())) | Ok(Err(broadcast::error::RecvError::Lagged(_)))) || revision > since;
+            let changed =
+                matches!(woken, Ok(Ok(())) | Ok(Err(broadcast::error::RecvError::Lagged(_)))) || revision != since;
             return Ok(json!({ "changed": changed, "revision": revision }));
         }
         let body = serde_json::to_string(&body).map_err(|e| fail(400, e.to_string()))?;
@@ -754,7 +813,7 @@ impl Lan {
         if !self.active(&device_id) {
             return Err(fail(401, "This device was disconnected."));
         }
-        let revision = self.bump_revision();
+        let revision = self.revision();
         self.inner.locked().seen.insert(device_id, now_ms());
         let state: Value = serde_json::from_str(&merged).map_err(|e| fail(500, e.to_string()))?;
         // The phone keeps the address list, so it still finds the PC after its
@@ -1164,6 +1223,53 @@ mod tests {
         let saved = store::read_json(&dir.join("devices.json")).unwrap();
         assert_eq!(saved["enabled"], false);
         assert_eq!(saved["devices"].as_array().unwrap().len(), 0);
+    }
+
+    #[test]
+    fn relay_url_accepts_bare_hostnames_and_rejects_insecure_http() {
+        assert_eq!(
+            relay_url("memoria-relay.example.workers.dev/").as_deref(),
+            Some("https://memoria-relay.example.workers.dev")
+        );
+        assert_eq!(
+            relay_url("https://memoria-relay.example.workers.dev").as_deref(),
+            Some("https://memoria-relay.example.workers.dev")
+        );
+        assert_eq!(
+            relay_url("http://127.0.0.1:8787").as_deref(),
+            Some("http://127.0.0.1:8787")
+        );
+        assert!(relay_url("http://relay.example").is_none());
+        assert!(relay_url("not-a-host").is_none());
+    }
+
+    #[tokio::test]
+    async fn udp_discovery_replies_to_local_probe() {
+        let dir = scratch("discover");
+        let core = Core::start(dir.join("state.json"), broadcast::channel(4).0);
+        let lan = Lan::new(dir, core, 0);
+        let status = lan.control(&json!({ "action": "start" })).await.unwrap();
+        let port = status["port"].as_u64().unwrap() as u16;
+        let expected_fp = status["fingerprint"].as_str().unwrap().to_string();
+
+        let socket = tokio::net::UdpSocket::bind("127.0.0.1:0").await.unwrap();
+        let mut reply_buf = [0u8; 512];
+        let mut received = None;
+        for _ in 0..5 {
+            socket.send_to(DISCOVERY_PROBE, ("127.0.0.1", port)).await.unwrap();
+            if let Ok(Ok((len, _))) =
+                tokio::time::timeout(Duration::from_millis(200), socket.recv_from(&mut reply_buf)).await
+            {
+                received = Some(serde_json::from_slice::<Value>(&reply_buf[..len]).unwrap());
+                break;
+            }
+        }
+        let reply = received.expect("UDP discovery should reply");
+        assert_eq!(reply["kind"], "memoria-pc");
+        assert_eq!(reply["port"], port);
+        assert_eq!(reply["fingerprint"], expected_fp);
+        assert_eq!(reply["pairing"], true);
+        lan.control(&json!({ "action": "stop" })).await.unwrap();
     }
 
     #[tokio::test]

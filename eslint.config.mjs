@@ -14,9 +14,6 @@ export default [
     ignores: [
       '**/dist/**',
       '**/node_modules/**',
-      '**/playwright-report/**',
-      '**/test-results/**',
-      '**/test-results-*/**',
       'android/**',
       'desktop/tauri/target/**',
       'desktop/tauri/gen/**',
@@ -57,7 +54,7 @@ export default [
     },
   },
   {
-    files: ['app/e2e/**/*.ts', 'app/*.config.ts', 'shared/test/**/*.ts'],
+    files: ['app/*.config.ts', 'shared/test/**/*.ts'],
     languageOptions: {
       globals: { ...globals.node },
     },

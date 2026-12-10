@@ -1,6 +1,6 @@
 [package]
 name = "memoria"
-version = "0.9.5"
+version = "0.9.6"
 description = "Memoria for Windows"
 edition = "2024"
 publish = false

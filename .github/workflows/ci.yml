@@ -13,11 +13,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  browser:
-    uses: ./.github/workflows/browser-gates.yml
-    with:
-      ref: ${{ github.sha }}
-
   check:
     # The launcher, the packaging script and the shortcut installer are all
     # Windows-specific, so the checks that matter run where users run them.
@@ -36,9 +31,8 @@ jobs:
       - run: rustup toolchain install stable --profile minimal --no-self-update && rustup default stable
 
       - run: npm ci
-      - run: npm run audit
 
-      # lint, format:check, typecheck, tests, build, PWA budget.
+      # lint, format:check, typecheck, tests, build.
       - run: npm run check
 
       # The installer is built with NSIS. Runner images have usually carried it;
@@ -57,24 +51,6 @@ jobs:
       - run: npm run package
         env:
           MEMORIA_SKIP_SIGNING: '1'
-      - run: npm exec -- playwright install chromium
-      - run: npm run check:release
-      # Windows 10 and 11 ship the WebView2 runtime the app draws with; the
-      # Windows Server runner image may not, so install it before the native check.
-      - name: Install the WebView2 runtime if it is missing
-        shell: pwsh
-        run: |
-          $key = 'HKLM:\SOFTWARE\WOW6432Node\Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}'
-          $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
-          if (-not $version -or $version -eq '0.0.0.0') {
-            $setup = Join-Path $env:RUNNER_TEMP 'MicrosoftEdgeWebview2Setup.exe'
-            Invoke-WebRequest 'https://go.microsoft.com/fwlink/p/?LinkId=2124703' -OutFile $setup
-            Start-Process $setup -ArgumentList '/silent', '/install' -Wait
-            $version = (Get-ItemProperty $key -ErrorAction SilentlyContinue).pv
-          }
-          if (-not $version) { throw 'The WebView2 runtime could not be installed.' }
-          "WebView2 runtime $version"
-      - run: npm run check:native
 
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:

@@ -1,7 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import { encodePairingCode, parsePairingCode } from '../src/pairing';
+import { encodePairingCode, formatLanHost, normalizeLanHost, parsePairingCode, shortFingerprint } from '../src/pairing';
 
 describe('phone connection codes', () => {
+  it('accepts bare IPs, http, and https prefixes and formats them cleanly', () => {
+    expect(normalizeLanHost('192.168.1.20')).toBe('http://192.168.1.20:17820');
+    expect(normalizeLanHost('https://192.168.1.20')).toBe('http://192.168.1.20:17820');
+    expect(normalizeLanHost('HTTPS://192.168.1.20:18000/')).toBe('http://192.168.1.20:18000');
+    expect(formatLanHost('http://192.168.1.20:17820')).toBe('192.168.1.20');
+    expect(formatLanHost('http://192.168.1.20:18000')).toBe('192.168.1.20:18000');
+    expect(shortFingerprint('a1b2c3d4' + '0'.repeat(56))).toBe('A1B2 C3D4');
+  });
+
   it('round trips private addresses and a single-use code without credentials', () => {
     const text = encodePairingCode(
       ['192.168.1.20', 'http://10.0.0.2:17820', '192.168.1.20'],

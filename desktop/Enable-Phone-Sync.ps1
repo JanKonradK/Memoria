@@ -14,7 +14,6 @@ $common = @{
   Action = 'Allow'
   Enabled = 'True'
   Program = $program
-  Protocol = 'TCP'
   LocalPort = 17820
   EdgeTraversalPolicy = 'Block'
   Group = 'Memoria'
@@ -24,13 +23,16 @@ $common = @{
 $rules = @(
   # Tailscale's address range only, on any profile, so sync away from home keeps working.
   @{ Name = 'Memoria-Native-Phone-Sync-Tailscale-17820'; DisplayName = 'Memoria phone sync (Tailscale)';
-     Profile = 'Any'; RemoteAddress = '100.64.0.0/10' },
+     Protocol = 'TCP'; Profile = 'Any'; RemoteAddress = '100.64.0.0/10' },
   # Home Wi-Fi: devices on the same subnet, on networks Windows marks Private.
   @{ Name = 'Memoria-Native-Phone-Sync-17820'; DisplayName = 'Memoria phone sync (private network)';
-     Profile = 'Private'; RemoteAddress = 'LocalSubnet' }
+     Protocol = 'TCP'; Profile = 'Private'; RemoteAddress = 'LocalSubnet' },
+  # Home Wi-Fi auto-discovery: lets phones find this PC without typing its IP.
+  @{ Name = 'Memoria-Native-Phone-Sync-Discovery-17820'; DisplayName = 'Memoria phone discovery (private network)';
+     Protocol = 'UDP'; Profile = 'Private'; RemoteAddress = 'LocalSubnet' }
 )
 foreach ($rule in $rules) {
-  $options = $common + @{ Profile = $rule.Profile; RemoteAddress = $rule.RemoteAddress }
+  $options = $common + @{ Protocol = $rule.Protocol; Profile = $rule.Profile; RemoteAddress = $rule.RemoteAddress }
   if (Get-NetFirewallRule -Name $rule.Name -ErrorAction SilentlyContinue) {
     $options.Remove('Group')
     Set-NetFirewallRule -Name $rule.Name -NewDisplayName $rule.DisplayName @options | Out-Null

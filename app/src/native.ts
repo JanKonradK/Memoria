@@ -25,10 +25,29 @@ const NativeBackup = registerPlugin<{
 }>('NativeBackup');
 const PairingScanner = registerPlugin<{ scan(): Promise<{ text: string }> }>('PairingScanner');
 
+export interface DiscoveredPc {
+  name: string;
+  host: string;
+  fingerprint: string;
+  pairing: boolean;
+}
+const LanDiscovery = registerPlugin<{ discover(): Promise<{ devices: DiscoveredPc[] }> }>('LanDiscovery');
+
 /** Return the exact scan text; pairing validation belongs to the sync client. */
 export async function scanPairingCode(): Promise<string> {
   const result = await PairingScanner.scan();
   return result.text;
+}
+
+/** Finds Memoria PCs on the same Wi-Fi network without typing an IP address. */
+export async function discoverLanPcs(): Promise<DiscoveredPc[]> {
+  if (!isNativeApp) return [];
+  try {
+    const result = await LanDiscovery.discover();
+    return Array.isArray(result?.devices) ? result.devices : [];
+  } catch {
+    return [];
+  }
 }
 
 export function exportNativeBackup(text: string, fileName: string): Promise<void> {
