@@ -2405,6 +2405,104 @@
       "notify": false,
       "notes": "Version 3.4 ends 01-13 06:00 (UTC+8). The 5-hour length is estimated.",
       "sourceKey": "seed:zzz:3.5-maint"
+    },
+    {
+      "game": "genshin",
+      "name": "Stygian Onslaught Event: Disturbance-affected Ley Line challenges",
+      "type": "event",
+      "start": "2026-12-23 10:00",
+      "end": "2027-01-26 03:59",
+      "notes": "",
+      "sourceKey": "genshin:21168"
+    },
+    {
+      "game": "genshin",
+      "name": "Miliastra Wonderland Creator Contest: Where Stars Meet",
+      "type": "event",
+      "start": "2026-12-16 11:00",
+      "end": "2027-01-18 11:59",
+      "notes": "",
+      "sourceKey": "genshin:22061",
+      "timezone": "UTC+8"
+    },
+    {
+      "game": "genshin",
+      "name": "A Study in Divergence",
+      "type": "event",
+      "start": "2026-12-18 10:00",
+      "end": "2026-12-28 03:59",
+      "notes": "",
+      "sourceKey": "genshin:22044"
+    },
+    {
+      "game": "genshin",
+      "name": "Event Wish \"Darkest Night Turns to Dawn\"",
+      "type": "banner",
+      "start": "2026-12-16 11:00",
+      "end": "2027-01-05 17:59",
+      "notes": "",
+      "sourceKey": "genshin:22037",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "genshin",
+      "name": "Event Wish \"In the Pale Star's Service\"",
+      "type": "banner",
+      "start": "2026-12-16 11:00",
+      "end": "2027-01-05 17:59",
+      "notes": "",
+      "sourceKey": "genshin:22038",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "genshin",
+      "name": "Event Wish \"Epitome Invocation\"",
+      "type": "banner",
+      "start": "2026-12-16 11:00",
+      "end": "2027-01-05 17:59",
+      "notes": "",
+      "sourceKey": "genshin:22043",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "genshin",
+      "name": "Adventurer's Booster Bundles",
+      "type": "event",
+      "start": "2026-12-16 11:00",
+      "end": "2026-12-30 23:59",
+      "notes": "",
+      "sourceKey": "genshin:22041",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "genshin",
+      "name": "Bequeathed Bounty",
+      "type": "event",
+      "start": "2026-12-16 11:00",
+      "end": "2027-01-25 03:59",
+      "notes": "",
+      "sourceKey": "genshin:22042",
+      "startTimezone": "UTC+8"
+    },
+    {
+      "game": "hsr",
+      "name": "Version 4.8 Event Warp: Phase I",
+      "type": "banner",
+      "start": "2026-12-23 11:00",
+      "end": "2027-02-01 03:59",
+      "notes": "",
+      "sourceKey": "hsr:1433",
+      "timezone": "UTC+8"
+    },
+    {
+      "game": "hsr",
+      "name": "Planarcadia Reverie",
+      "type": "event",
+      "start": "2026-12-23 11:00",
+      "end": "2027-02-01 03:59",
+      "notes": "",
+      "sourceKey": "hsr:1441",
+      "timezone": "UTC+8"
     }
   ],
   "codes": [
